@@ -27,7 +27,7 @@ using std::max;
 // prefetch 2 and O_KRAW. Not separately tuned for gqa 2.
 #define B_OPT  20207163
 
-extern "C" long r4d_attn_decode_h128_gqa2w_scratch_bytes(const R4DArgs* a) {
+extern "C" long long r4d_attn_decode_h128_gqa2w_scratch_bytes(const R4DArgs* a) {
     return r4d_decode_scratch(a, r4d_decode_splits_win(a, B_TILE), B_OPT);
 }
 

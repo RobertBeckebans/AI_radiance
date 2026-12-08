@@ -89,7 +89,7 @@ extern "C" int r4d_rad_attn_partial(const RadArgs* a, RadStream stream) {
     if (!a || a->n_t < 6) return RAD_E_INVAL;
     const auto &q = a->t[0], &kv = a->t[1], &bt = a->t[2], &su = a->t[3], &cu = a->t[4],
               &os = a->t[5];
-    const long M = r4d_geti_or(a, "M", 0), h = r4d_geti_or(a, "heads", 0),
+    const long long M = r4d_geti_or(a, "M", 0), h = r4d_geti_or(a, "heads", 0),
                d = r4d_geti_or(a, "head_dim", 0), bs = r4d_geti_or(a, "block_size", 0);
     if (q.dtype != RAD_BF16 || kv.dtype != RAD_BF16 || bt.dtype != RAD_I32 || su.dtype != RAD_I32 ||
         cu.dtype != RAD_I32 || os.dtype != RAD_F32)
@@ -134,9 +134,9 @@ extern "C" int r4d_rad_attn_partial(const RadArgs* a, RadStream stream) {
 extern "C" int r4d_rad_attn_partial_merge(const RadArgs* a, RadStream stream) {
     if (!a || a->n_t < 2) return RAD_E_INVAL;
     const auto& run = a->t[0], &blk = a->t[1];
-    const long band = r4d_geti_or(a, "M", 0), h = r4d_geti_or(a, "heads", 0),
+    const long long band = r4d_geti_or(a, "M", 0), h = r4d_geti_or(a, "heads", 0),
                d = r4d_geti_or(a, "head_dim", 0);
-    const long M = run.shape[0];
+    const long long M = run.shape[0];
     if (run.dtype != RAD_F32 || blk.dtype != RAD_F32) return RAD_E_DTYPE;
     if (!run.data || !blk.data) return RAD_E_INVAL;
     if (M < 1 || M > 65535 || (band > 0 && M > band) || h < 1 || h > 64 || d != 256 ||
@@ -157,9 +157,9 @@ extern "C" int r4d_rad_attn_partial_merge(const RadArgs* a, RadStream stream) {
 extern "C" int r4d_rad_attn_combine(const RadArgs* a, RadStream stream) {
     if (!a || a->n_t < 2) return RAD_E_INVAL;
     const auto& run = a->t[0], &out = a->t[1];
-    const long band = r4d_geti_or(a, "M", 0), h = r4d_geti_or(a, "heads", 0),
+    const long long band = r4d_geti_or(a, "M", 0), h = r4d_geti_or(a, "heads", 0),
                d = r4d_geti_or(a, "head_dim", 0);
-    const long M = out.shape[0];
+    const long long M = out.shape[0];
     if (run.dtype != RAD_F32 || out.dtype != RAD_BF16) return RAD_E_DTYPE;
     if (!run.data || !out.data) return RAD_E_INVAL;
     if (M < 1 || M > 65535 || (band > 0 && M > band) || h < 1 || h > 64 || d != 256 ||

@@ -18,6 +18,7 @@
  *     whose working set fits this part's L3 at model shape but not beside the rest of a model's
  *     step (the QSA indexer's block keys); the flush is outside the clock.
  */
+#include "rad_port.h"
 #include "avx_harness.h"
 #include "avx_isa.h"
 #include "avx_planes.h"
@@ -228,9 +229,9 @@ struct Buf {
     uint8_t* p = nullptr;
     int64_t  n = 0;
     explicit Buf(int64_t bytes) : n(bytes) {
-        p = (uint8_t*)std::aligned_alloc(64, (size_t)((bytes + 63) / 64 * 64));
+        p = (uint8_t*)rad_aligned_alloc(64, (size_t)((bytes + 63) / 64 * 64));
     }
-    ~Buf() { std::free(p); }
+    ~Buf() { rad_aligned_free(p); }
     Buf(const Buf&) = delete;
     Buf& operator=(const Buf&) = delete;
 };

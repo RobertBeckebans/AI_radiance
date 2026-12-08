@@ -1110,8 +1110,8 @@ static uint32_t host_pow2(uint32_t v) { uint32_t p = 1; while (p < v) p <<= 1; r
 
 static inline int stage_rc(int rc) { return rc == RAD_OK ? RAD_OK : GEN_NO(RAD_E_DEVICE); }
 
-static int gen_sample_temp_f32(long lg, long params, int M, int n_vocab, int lg_ld,
-                               long stream, bool chain = false) {
+static int gen_sample_temp_f32(long long lg, long long params, int M, int n_vocab, int lg_ld,
+                               long long stream, bool chain = false) {
     if (!lg || !params) return GEN_NO(RAD_E_INVAL);
     if (M <= 0 || n_vocab <= 0) return GEN_NO(RAD_E_SHAPE);
     if (!lg_ld) lg_ld = n_vocab;
@@ -1122,8 +1122,8 @@ static int gen_sample_temp_f32(long lg, long params, int M, int n_vocab, int lg_
                              (float*)lg, (const SP*)params, (uint32_t)n_vocab, (uint32_t)lg_ld));
 }
 
-static int gen_sample_mask_f32(long lg, long params, long bitmask, int M, int n_vocab,
-                               int mask_rows, int lg_ld, long stream) {
+static int gen_sample_mask_f32(long long lg, long long params, long long bitmask, int M, int n_vocab,
+                               int mask_rows, int lg_ld, long long stream) {
     if (!lg || !params || !bitmask) return GEN_NO(RAD_E_INVAL);
     if (M <= 0 || n_vocab <= 0 || mask_rows <= 0) return GEN_NO(RAD_E_SHAPE);
     if (!lg_ld) lg_ld = n_vocab;
@@ -1135,8 +1135,8 @@ static int gen_sample_mask_f32(long lg, long params, long bitmask, int M, int n_
                              (uint32_t)n_vocab, (uint32_t)lg_ld, words, (int32_t)mask_rows));
 }
 
-static int gen_sample_penalties_f32(long lg, long params, long hist, int M, int n_vocab,
-                                    int hmax, int lg_ld, int vocab_off, long stream) {
+static int gen_sample_penalties_f32(long long lg, long long params, long long hist, int M, int n_vocab,
+                                    int hmax, int lg_ld, int vocab_off, long long stream) {
     if (!lg || !params || !hist) return GEN_NO(RAD_E_INVAL);
     if (M <= 0 || n_vocab <= 0 || hmax <= 0) return GEN_NO(RAD_E_SHAPE);
     if (!lg_ld) lg_ld = n_vocab;
@@ -1148,8 +1148,8 @@ static int gen_sample_penalties_f32(long lg, long params, long hist, int M, int 
 
 constexpr uint32_t kDryMaxHist = 16384;
 
-static int gen_sample_dry_f32(long lg, long params, long hist, long brk, int M, int n_vocab,
-                              int hmax, int lg_ld, int vocab_off, long stream) {
+static int gen_sample_dry_f32(long long lg, long long params, long long hist, long long brk, int M, int n_vocab,
+                              int hmax, int lg_ld, int vocab_off, long long stream) {
     if (!lg || !params || !hist) return GEN_NO(RAD_E_INVAL);
     if (M <= 0 || n_vocab <= 0 || hmax <= 0 || (uint32_t)hmax > kDryMaxHist)
         return GEN_NO(RAD_E_SHAPE);
@@ -1161,7 +1161,7 @@ static int gen_sample_dry_f32(long lg, long params, long hist, long brk, int M, 
                              (uint32_t)hmax, (int32_t)vocab_off));
 }
 
-static int gen_sample_argmax_f32(long lg, long tok, int M, int n_vocab, int lg_ld, long stream) {
+static int gen_sample_argmax_f32(long long lg, long long tok, int M, int n_vocab, int lg_ld, long long stream) {
     if (!lg || !tok) return GEN_NO(RAD_E_INVAL);
     if (M <= 0 || n_vocab <= 0) return GEN_NO(RAD_E_SHAPE);
     if (!lg_ld) lg_ld = n_vocab;
@@ -1172,8 +1172,8 @@ static int gen_sample_argmax_f32(long lg, long tok, int M, int n_vocab, int lg_l
                              (uint32_t)n_vocab, (uint32_t)lg_ld));
 }
 
-static int gen_sample_logprobs_f32(long lg, long params, long stats, int M, int n_vocab, int k,
-                                   int lg_ld, int st_ld, int vocab_off, long stream) {
+static int gen_sample_logprobs_f32(long long lg, long long params, long long stats, int M, int n_vocab, int k,
+                                   int lg_ld, int st_ld, int vocab_off, long long stream) {
     if (!lg || !stats) return GEN_NO(RAD_E_INVAL);
     if (M <= 0 || n_vocab <= 0 || k <= 0 || (uint32_t)k > kMaxLogprobs) return GEN_NO(RAD_E_SHAPE);
     if (!lg_ld) lg_ld = n_vocab;
@@ -1184,9 +1184,9 @@ static int gen_sample_logprobs_f32(long lg, long params, long stats, int M, int 
                              (uint32_t)st_ld, (int32_t)vocab_off));
 }
 
-static int gen_sample_topk_f32(long lg, long params, long cand_idx, long cand_val, long pairs,
+static int gen_sample_topk_f32(long long lg, long long params, long long cand_idx, long long cand_val, long long pairs,
                                int M, int n_vocab, int n_cand, int lg_ld, int ci_ld, int cv_ld,
-                               int pr_ld, int vocab_off, long stream, bool chain = false) {
+                               int pr_ld, int vocab_off, long long stream, bool chain = false) {
     if (!lg || !params || !cand_idx || !cand_val) return GEN_NO(RAD_E_INVAL);
     if (M <= 0 || n_vocab <= 0 || n_cand <= 0 || (uint32_t)n_cand > kMaxCand)
         return GEN_NO(RAD_E_SHAPE);
@@ -1205,16 +1205,16 @@ static int gen_sample_topk_f32(long lg, long params, long cand_idx, long cand_va
                              (int32_t)vocab_off, pad));
 }
 
-extern "C" int gen_sample_topk(long lg, long params, long cand_idx, long cand_val, long pairs,
+extern "C" int gen_sample_topk(long long lg, long long params, long long cand_idx, long long cand_val, long long pairs,
                                int M, int n_vocab, int n_cand,
                                long long lg_ld, long long ci_ld, long long cv_ld, long long pr_ld,
-                               int vocab_off, long stream) {
+                               int vocab_off, long long stream) {
     return gen_sample_topk_f32(lg, params, cand_idx, cand_val, pairs, M, n_vocab, n_cand,
                                (int)lg_ld, (int)ci_ld, (int)cv_ld, (int)pr_ld, vocab_off, stream);
 }
 
-static int gen_sample_narrow_f32(long cand_idx, long cand_val, long params, int M, int n_cand,
-                                 int which, int ci_ld, int cv_ld, long stream) {
+static int gen_sample_narrow_f32(long long cand_idx, long long cand_val, long long params, int M, int n_cand,
+                                 int which, int ci_ld, int cv_ld, long long stream) {
     if (!cand_idx || !cand_val || !params) return GEN_NO(RAD_E_INVAL);
     if (M <= 0 || n_cand <= 0 || which < 0 || which > 3) return GEN_NO(RAD_E_SHAPE);
     if (!ci_ld) ci_ld = n_cand;
@@ -1226,8 +1226,8 @@ static int gen_sample_narrow_f32(long cand_idx, long cand_val, long params, int 
                              which));
 }
 
-static int gen_sample_pick_f32(long cand_idx, long cand_val, long params, long tok,
-                               int M, int n_cand, int ci_ld, int cv_ld, long stream,
+static int gen_sample_pick_f32(long long cand_idx, long long cand_val, long long params, long long tok,
+                               int M, int n_cand, int ci_ld, int cv_ld, long long stream,
                                bool chain = false) {
     if (!cand_idx || !cand_val || !params || !tok) return GEN_NO(RAD_E_INVAL);
     if (M <= 0 || n_cand <= 0) return GEN_NO(RAD_E_SHAPE);
@@ -1241,9 +1241,9 @@ static int gen_sample_pick_f32(long cand_idx, long cand_val, long params, long t
                              (uint32_t)n_cand, (uint32_t)ci_ld, (uint32_t)cv_ld));
 }
 
-static int gen_sample_merge_topk_f32(long gathered, long params, long cand_idx, long cand_val,
+static int gen_sample_merge_topk_f32(long long gathered, long long params, long long cand_idx, long long cand_val,
                                      int M, int n_in, int n_cand, int gt_ld, int ci_ld, int cv_ld,
-                                     long stream, bool chain = false) {
+                                     long long stream, bool chain = false) {
     if (!gathered || !params || !cand_idx || !cand_val) return GEN_NO(RAD_E_INVAL);
     if (M <= 0 || n_in <= 0 || n_cand <= 0 || (uint32_t)n_in > kMaxCand)
         return GEN_NO(RAD_E_SHAPE);
@@ -1323,7 +1323,7 @@ extern "C" int gen_rad_sample_temp(const RadArgs* a, RadStream s) {
     /* The chained form at decode heights, where the row resolved with `chain`. */
     const bool ch = gen_geti_or(a, "chain", 0) != 0 && M <= 64;
     return gen_sample_temp_f32(gen_addr(lg), gen_addr(pr), (int)M, (int)nv, (int)ld,
-                               (long)(uintptr_t)s, ch);
+                               (long long)(uintptr_t)s, ch);
 }
 
 extern "C" int gen_rad_sample_mask(const RadArgs* a, RadStream s) {
@@ -1342,7 +1342,7 @@ extern "C" int gen_rad_sample_mask(const RadArgs* a, RadStream s) {
     const long long rows = gen_numel(bm) / (words > 0 ? words : 1);
     if (rows <= 0) return GEN_NO(RAD_E_SHAPE);
     return gen_sample_mask_f32(gen_addr(lg), gen_addr(pr), gen_addr(bm), (int)M, (int)nv,
-                               (int)rows, (int)ld, (long)(uintptr_t)s);
+                               (int)rows, (int)ld, (long long)(uintptr_t)s);
 }
 
 /* `history` is [M, max_hist] int32 of global token ids, row m's window addressed by its hist_off /
@@ -1373,10 +1373,10 @@ static int penal(const RadArgs* a, int dry, RadStream s) {
         if (hmax > (long long)kDryMaxHist) return GEN_NO(RAD_E_SHAPE);
         return gen_sample_dry_f32(gen_addr(lg), gen_addr(pr), gen_addr(h),
                                   b ? gen_addr(b) : 0, (int)M, (int)nv, (int)hmax, (int)ld,
-                                  (int)voff, (long)(uintptr_t)s);
+                                  (int)voff, (long long)(uintptr_t)s);
     }
     return gen_sample_penalties_f32(gen_addr(lg), gen_addr(pr), gen_addr(h), (int)M, (int)nv,
-                                    (int)hmax, (int)ld, (int)voff, (long)(uintptr_t)s);
+                                    (int)hmax, (int)ld, (int)voff, (long long)(uintptr_t)s);
 }
 
 extern "C" int gen_rad_sample_penalties(const RadArgs* a, RadStream s) {
@@ -1393,7 +1393,7 @@ extern "C" int gen_rad_sample_argmax(const RadArgs* a, RadStream s) {
     GEN_NEED(dt_i32(tok));
     if (!gen_contig(tok) || gen_numel(tok) < M) return GEN_NO(RAD_E_SHAPE);
     return gen_sample_argmax_f32(gen_addr(lg), gen_addr(tok), (int)M, (int)nv, (int)ld,
-                                 (long)(uintptr_t)s);
+                                 (long long)(uintptr_t)s);
 }
 
 /* stats [M, 2 + 2k] f32: max, sum of exp(l - max), then k (global id, logit) pairs. */
@@ -1415,7 +1415,7 @@ extern "C" int gen_rad_sample_logprobs(const RadArgs* a, RadStream s) {
     const long long voff = gen_geti_or(a, "vocab_off", 0);
     return gen_sample_logprobs_f32(gen_addr(lg), gen_addr(pr), gen_addr(st), (int)M, (int)nv,
                                    (int)k, (int)ld, (int)st_ld, (int)voff,
-                                   (long)(uintptr_t)s);
+                                   (long long)(uintptr_t)s);
 }
 
 /* ------------------------------------------------------------------ top-k */
@@ -1461,7 +1461,7 @@ extern "C" int gen_rad_sample_topk(const RadArgs* a, RadStream s) {
     return gen_sample_topk_f32(gen_addr(lg), gen_addr(pr), gen_addr(ci), gen_addr(cv),
                                pp ? gen_addr(pp) : 0,
                                (int)M, (int)nv, (int)n_cand, (int)ld, (int)ci_ld, (int)cv_ld,
-                               (int)pr_ld, (int)voff, (long)(uintptr_t)s, ch);
+                               (int)pr_ld, (int)voff, (long long)(uintptr_t)s, ch);
 }
 
 /* ------------------------------------------------------------------ the narrowing stages */
@@ -1477,7 +1477,7 @@ static int narrow(const RadArgs* a, int which, RadStream s) {
     GEN_NEED(params_ok(pr, M));
     return gen_sample_narrow_f32(gen_addr(ci), gen_addr(cv), gen_addr(pr), (int)M,
                                  (int)n_cand, which, (int)ci_ld, (int)cv_ld,
-                                 (long)(uintptr_t)s);
+                                 (long long)(uintptr_t)s);
 }
 
 extern "C" int gen_rad_sample_topp(const RadArgs* a, RadStream s)    { return narrow(a, 0, s); }
@@ -1501,7 +1501,7 @@ extern "C" int gen_rad_sample_pick(const RadArgs* a, RadStream s) {
     const bool ch = gen_geti_or(a, "chain", 0) != 0 && M <= 64;
     return gen_sample_pick_f32(gen_addr(ci), gen_addr(cv), gen_addr(pr), gen_addr(tok),
                                (int)M, (int)n_cand, (int)ci_ld, (int)cv_ld,
-                               (long)(uintptr_t)s, ch);
+                               (long long)(uintptr_t)s, ch);
 }
 
 /* ------------------------------------------------------------------ merge_topk */
@@ -1521,5 +1521,5 @@ extern "C" int gen_rad_sample_merge_topk(const RadArgs* a, RadStream s) {
     const bool ch = gen_geti_or(a, "chain", 0) != 0 && M <= 64;
     return gen_sample_merge_topk_f32(gen_addr(gt), gen_addr(pr), gen_addr(ci), gen_addr(cv),
                                      (int)M, (int)n_in, (int)n_cand, (int)per_row, (int)ci_ld,
-                                     (int)cv_ld, (long)(uintptr_t)s, ch);
+                                     (int)cv_ld, (long long)(uintptr_t)s, ch);
 }

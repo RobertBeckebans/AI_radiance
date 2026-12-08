@@ -92,7 +92,7 @@ static inline int r4d_prefill_splits_want(const RadArgs* a, const R4DArgs* r, in
 static inline int r4d_prefill_splits(const RadArgs* a, const R4DArgs* r, int bq, int tile) {
     if (!a->scratch || a->scratch_bytes <= 0) return 1;
     int sp = r4d_prefill_splits_want(a, r, bq, tile);
-    const long per = r4d_decode_scratch(r, 1, 0);          /* one segment of every row, f32 */
+    const long long per = r4d_decode_scratch(r, 1, 0);          /* one segment of every row, f32 */
     if (sp > 1 && per > 0 && a->scratch_bytes / per < sp) sp = (int)(a->scratch_bytes / per);
     return std::max(1, sp);
 }

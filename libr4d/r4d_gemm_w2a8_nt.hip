@@ -236,9 +236,9 @@ void r4d_gemm_w2a8_nt_kernel(R4D_GEMM_W2A8_NT_PARAMS) {
 }
 #undef R4D_GEMM_W2A8_NT_PARAMS
 
-static void gemm_w2a8_nt_emit(long a, long ascale, long wq, long ws, long asum, long c,
+static void gemm_w2a8_nt_emit(long long a, long long ascale, long long wq, long long ws, long long asum, long long c,
                               int M, int K, int N, int WV, int SK, int MB, int NPW, int NT,
-                              long stream, bool chain) {
+                              long long stream, bool chain) {
   if (M < 1) throw std::runtime_error("r4d gemm_w2a8_nt: M must be >= 1");
   if (N % 16) throw std::runtime_error("r4d gemm_w2a8_nt: N must be a multiple of 16");
   if (K % (SK * R4D_GEMM_W2A8_GROUP))
@@ -286,8 +286,8 @@ static void gemm_w2a8_nt_emit(long a, long ascale, long wq, long ws, long asum, 
 #undef LW2C
 }
 
-void r4d_gemm_w2a8_nt(long a, long ascale, long wq, long ws, long asum, long c,
-                      int M, int K, int N, int WV, int SK, int MB, int NPW, int NT, long stream) {
+void r4d_gemm_w2a8_nt(long long a, long long ascale, long long wq, long long ws, long long asum, long long c,
+                      int M, int K, int N, int WV, int SK, int MB, int NPW, int NT, long long stream) {
   gemm_w2a8_nt_emit(a, ascale, wq, ws, asum, c, M, K, N, WV, SK, MB, NPW, NT, stream, false);
 }
 
@@ -314,7 +314,7 @@ extern "C" int r4d_rad_gemm_w2a8(const RadArgs* a, RadStream s) {
         gemm_w2a8_nt_emit(r4d_addr(g.a), r4d_addr(g.ascale), r4d_addr(g.b), r4d_addr(g.bscale),
                           r4d_addr(g.asum), r4d_addr(g.y),
                           (int)g.M, (int)g.K, (int)g.N, c.wv, c.sk, c.mb, c.npw, c.nt,
-                          (long)(uintptr_t)s, r4d_geti_or(a, "chain", 0) != 0 && g.M <= 64));
+                          (long long)(uintptr_t)s, r4d_geti_or(a, "chain", 0) != 0 && g.M <= 64));
     return RAD_OK;
 }
 

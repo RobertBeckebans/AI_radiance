@@ -13,7 +13,7 @@
 
 namespace {
 struct ScoreMeta {
-    long qr, qh, qsr, qsc, gr, gc, kr, ksr, btr, btc, cur, ncr, op;
+    long long qr, qh, qsr, qsc, gr, gc, kr, ksr, btr, btc, cur, ncr, op;
     int rows, blocks, seqs, pages, row0;
 };
 __device__ uint32_t bytes4(const uint8_t* p) {
@@ -50,37 +50,37 @@ __global__ void dsa_score_kernel(const uint8_t* q, const float* qs, const float*
     if (!tid) {
         seq = -1;
         for (int s = 0; s < m.seqs; ++s)
-            if (m.row0 + r >= cu[(long)s * m.cur] && m.row0 + r < cu[(long)(s + 1) * m.cur]) {
+            if (m.row0 + r >= cu[(long long)s * m.cur] && m.row0 + r < cu[(long long)(s + 1) * m.cur]) {
                 seq = s;
                 break;
             }
     }
     __syncthreads();
-    const int live = seq >= 0 ? min(nc[(long)seq * m.ncr], m.blocks) : 0;
+    const int live = seq >= 0 ? min(nc[(long long)seq * m.ncr], m.blocks) : 0;
     if (b0 >= live) {
         for (int i = tid; i < kScoreKeys; i += 64)
-            if (b0 + i < m.blocks) out[(long)r * m.op + b0 + i] = -INFINITY;
+            if (b0 + i < m.blocks) out[(long long)r * m.op + b0 + i] = -INFINITY;
         return;
     }
     for (int i = tid; i < kScoreKeys; i += 64) {
         const int b = b0 + i;
-        int p = seq >= 0 && b < m.blocks && b < nc[(long)seq * m.ncr]
-                    ? bt[(long)seq * m.btr + b * m.btc]
+        int p = seq >= 0 && b < m.blocks && b < nc[(long long)seq * m.ncr]
+                    ? bt[(long long)seq * m.btr + b * m.btc]
                     : -1;
         if (p >= m.pages) p = -1;
         pages[i] = p;
-        scales[i] = p >= 0 ? ks[(long)p * m.ksr] : 0;
+        scales[i] = p >= 0 ? ks[(long long)p * m.ksr] : 0;
     }
     if (tid < 32)
-        coefficients[tid] = qs[(long)r * m.qsr + tid * m.qsc] * gate[(long)r * m.gr + tid * m.gc];
+        coefficients[tid] = qs[(long long)r * m.qsr + tid * m.qsc] * gate[(long long)r * m.gr + tid * m.gc];
     for (int j = tid; j < 32 * 32; j += 64) {
         const int h = j / 32, d = (j % 32) * 4;
-        *(uint32_t*)(qa + h * 136 + d) = bytes4(q + (long)r * m.qr + (long)h * m.qh + d);
+        *(uint32_t*)(qa + h * 136 + d) = bytes4(q + (long long)r * m.qr + (long long)h * m.qh + d);
     }
     __syncthreads();
     for (int j = tid; j < kScoreKeys * 32; j += 64) {
         const int b = j / 32, d = (j % 32) * 4, p = pages[b];
-        *(uint32_t*)(kb + b * 136 + d) = p >= 0 ? bytes4(k + (long)p * m.kr + d) : 0;
+        *(uint32_t*)(kb + b * 136 + d) = p >= 0 ? bytes4(k + (long long)p * m.kr + d) : 0;
     }
     __syncthreads();
     // gfx1151: a lane holds the WHOLE 16-wide k run of its fragment row (column), so a gather is
@@ -111,13 +111,13 @@ __global__ void dsa_score_kernel(const uint8_t* q, const float* qs, const float*
     __syncthreads();
     for (int i = tid; i < kScoreKeys; i += 64)
         if (b0 + i < m.blocks)
-            out[(long)r * m.op + b0 + i] =
+            out[(long long)r * m.op + b0 + i] =
                 pages[i] >= 0 ? (partial[0][i] + partial[1][i]) * scales[i] * 0.015625f : -INFINITY;
 }
 /* The step's cu rebased to a part's first row: an op that reads cu over the part's own rows
  * (qsa_select) then finds each row's sequence unchanged. */
-__global__ void dsa_rebase_kernel(const int* cu, int* out, long cs, long os, int n, int row0) {
-    for (int i = threadIdx.x; i < n; i += blockDim.x) out[(long)i * os] = cu[(long)i * cs] - row0;
+__global__ void dsa_rebase_kernel(const int* cu, int* out, long long cs, long long os, int n, int row0) {
+    for (int i = threadIdx.x; i < n; i += blockDim.x) out[(long long)i * os] = cu[(long long)i * cs] - row0;
 }
 int score_body(const RadArgs* a, RadStream stream) {
     if (!a || a->n_t < 9) return RAD_E_INVAL;

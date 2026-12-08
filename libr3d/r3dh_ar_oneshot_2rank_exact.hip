@@ -150,7 +150,7 @@ __global__ void r3dh_ar_oneshot_2rank_exact_kernel(
 __global__ void r3dh_ar_hc_write_kernel(
     int4* __restrict__ y4, int4* peer_base, const int4* my_base, unsigned int* peer_flags,
     unsigned int* my_flags, unsigned int* seq_ctrs, const unsigned short* __restrict__ inj,
-    unsigned short* __restrict__ h, int n16, int n, int hc, long irow, long hrow,
+    unsigned short* __restrict__ h, int n16, int n, int hc, long long irow, long long hrow,
     int slot_stride16, int drain, int acq, unsigned int nbw, long long* gate,
     unsigned int* gate_ctr) {
   const int b = blockIdx.x, nb = gridDim.x, tid = threadIdx.x, nt = blockDim.x;
@@ -238,7 +238,7 @@ template <bool INV>
 __global__ void r3dh_ar_gather_hc_write_kernel(
     int4* __restrict__ y4, int4* peer_base, const int4* my_base, unsigned int* peer_flags,
     unsigned int* my_flags, unsigned int* seq_ctrs, const unsigned short* __restrict__ inj,
-    unsigned short* __restrict__ h, int n16, int n, int hc, long irow, long hrow,
+    unsigned short* __restrict__ h, int n16, int n, int hc, long long irow, long long hrow,
     int slot_stride16, int drain, int acq, unsigned int nbw, HaloArGather G,
     const int* __restrict__ inv, long long* gate, unsigned int* gate_ctr) {
   const int b = blockIdx.x, nb = gridDim.x, tid = threadIdx.x, nt = blockDim.x;
@@ -275,10 +275,10 @@ __global__ void r3dh_ar_gather_hc_write_kernel(
       }
     }
     for (int x = tid; x < nrow * K; x += nt)
-      s_w[x] = bf2f(G.ew[(long)(row_lo + x / K) * G.ew_ld + x % K]);
+      s_w[x] = bf2f(G.ew[(long long)(row_lo + x / K) * G.ew_ld + x % K]);
     if (G.sh)
       for (int r = tid; r < nrow; r += nt) {
-        const float v0 = bf2f(G.sg[(long)(row_lo + r) * G.sg_ld]);
+        const float v0 = bf2f(G.sg[(long long)(row_lo + r) * G.sg_ld]);
         s_g[r] = G.sig ? (1.0f / (1.0f + __expf(-v0))) : v0;
       }
     __syncthreads();
@@ -336,7 +336,7 @@ static unsigned int r3dh_ar_peer_flags() {
   return hipDeviceMallocFinegrained;
 }
 
-long r3dh_ar_ipc_alloc(long size, int finegrained, char* out_handle, int* out_len) {
+long long r3dh_ar_ipc_alloc(long long size, int finegrained, char* out_handle, int* out_len) {
   void* p = nullptr;
   if (finegrained) HIPOK(hipExtMallocWithFlags(&p, size, r3dh_ar_peer_flags()));
   else HIPOK(hipMalloc(&p, size));
@@ -356,15 +356,15 @@ long r3dh_ar_ipc_alloc(long size, int finegrained, char* out_handle, int* out_le
     std::memset(out_handle, 0, R3DH_AR_HANDLE_BYTES);
     *out_len = 0;
   }
-  return (long)p;
+  return (long long)p;
 }
 /* r3dh_p2p_copy2d_kernel, r3dh_p2p_fence and r3dh_p2p_copy2d are libhalo's own unit
  * (r3dh_p2p_copy2d.hip), declared in halo.h; libr4d keeps them in this file. Not repeated here. */
 
-void r3dh_ar_hc_write(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                     long seq_ctrs, long slot_stride16, long y, long inj, long h, long M, long n,
-                     long hc, long irow, long hrow, long stream_i, long nblocks, long nthreads,
-                     long drain, long acq, long gate, long gate_ctr) {
+void r3dh_ar_hc_write(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                     long long seq_ctrs, long long slot_stride16, long long y, long long inj, long long h, long long M, long long n,
+                     long long hc, long long irow, long long hrow, long long stream_i, long long nblocks, long long nthreads,
+                     long long drain, long long acq, long long gate, long long gate_ctr) {
   hipStream_t st = (hipStream_t)stream_i;
   if (n <= 0 || M <= 0 || n % 8) throw std::runtime_error("ar_hc_write: n must be a positive multiple of 8");
   if (hc < 1 || hrow % 8) throw std::runtime_error("ar_hc_write: the streams must be whole 16B words");
@@ -387,12 +387,12 @@ void r3dh_ar_hc_write(long peer_scratch, long my_scratch, long peer_flags, long 
       (long long*)gate, (unsigned int*)gate_ctr);
 }
 
-int r3dh_ar_gather_hc_write(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                           long seq_ctrs, long slot_stride16, long y, long inj, long h, long M,
-                           long n, long hc, long irow, long hrow, long ye, long ew, long sorted,
-                           long sh, long sg, long ye_ld, long ew_ld, long sh_ld, long sg_ld,
-                           long top_k, long sig, long stream_i, long nblocks, long nthreads,
-                           long drain, long acq, long inv, long gate, long gate_ctr) {
+int r3dh_ar_gather_hc_write(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                           long long seq_ctrs, long long slot_stride16, long long y, long long inj, long long h, long long M,
+                           long long n, long long hc, long long irow, long long hrow, long long ye, long long ew, long long sorted,
+                           long long sh, long long sg, long long ye_ld, long long ew_ld, long long sh_ld, long long sg_ld,
+                           long long top_k, long long sig, long long stream_i, long long nblocks, long long nthreads,
+                           long long drain, long long acq, long long inv, long long gate, long long gate_ctr) {
   hipStream_t st = (hipStream_t)stream_i;
   if (n <= 0 || M <= 0 || n % 8 || hc < 1 || hrow % 8) return -1;
   if (top_k < 1 || top_k > R3DH_ARG_SLOTS) return -2;
@@ -449,20 +449,20 @@ int r3dh_ar_gather_hc_write(long peer_scratch, long my_scratch, long peer_flags,
 
 /* The inverse slot table alone, for the wide fused gather (r3dh_ar_oneshot_Nrank_exact.hip); same
  * kernel and launch as above. */
-int r3dh_ar_gather_inv(long inv, long sorted, long T, long stream_i) {
+int r3dh_ar_gather_inv(long long inv, long long sorted, long long T, long long stream_i) {
   if (!inv || !sorted || T < 1) return -1;
   r3dh_ar_gather_inv_kernel<<<1, 1024, 0, (hipStream_t)stream_i>>>((int*)inv, (const int*)sorted,
                                                                   (int)T);
   return (int)hipGetLastError();
 }
 
-void r3dh_ar_ipc_free(long p) { if (p) (void)hipFree((void*)p); }
+void r3dh_ar_ipc_free(long long p) { if (p) (void)hipFree((void*)p); }
 
 // Host mailbox. Coherent so a peer's stores are not held in a CPU cache line, mapped so cards can
 // address it, portable so every card can (not only the current one). Cards reach it over the same
 // fine-grained path as a peer's VRAM scratch, so the kernels' fences apply unchanged. The card
 // address must equal the CPU address, because one pointer is published to every rank.
-long r3dh_ar_host_alloc(long size) {
+long long r3dh_ar_host_alloc(long long size) {
   void* p = nullptr;
   HIPOK(hipHostMalloc(&p, size, hipHostMallocCoherent | hipHostMallocMapped |
                                     hipHostMallocPortable));
@@ -475,13 +475,13 @@ long r3dh_ar_host_alloc(long size) {
         ? std::string("host mailbox: no card address: ") + hipGetErrorString(e)
         : std::string("host mailbox: the card address differs from the CPU address"));
   }
-  return (long)p;
+  return (long long)p;
 }
-void r3dh_ar_host_free(long p) { if (p) (void)hipHostFree((void*)p); }
+void r3dh_ar_host_free(long long p) { if (p) (void)hipHostFree((void*)p); }
 
 // Enable direct peer access. Ranks are threads of one process sharing an address space, so a peer
 // pointer is valid once this has run and no IPC handle exchange is needed (see r3dh_ar_entry.hip).
-void r3dh_ar_ipc_enable_peer(long peer) {
+void r3dh_ar_ipc_enable_peer(long long peer) {
   hipError_t e = hipDeviceEnablePeerAccess((int)peer, 0);
   if (e == hipErrorPeerAccessAlreadyEnabled) { (void)hipGetLastError(); return; }
   if (e != hipSuccess)
@@ -493,14 +493,14 @@ void r3dh_ar_ipc_enable_peer(long peer) {
 static int g_ar_late_push = 0;
 extern "C" void r3dh_ar_late_push_pin(int on) { g_ar_late_push = on; }
 
-void r3dh_ar_oneshot_2rank_exact(long peer_scratch, long my_scratch, long peer_flags,
-                            long my_flags, long seq_ctrs, long slot_stride16,
-                            long inp, long out, long n_elem, long dtype,
-                            long stream_i, long nblocks, long nthreads,
-                            long drain, long acq) {
+void r3dh_ar_oneshot_2rank_exact(long long peer_scratch, long long my_scratch, long long peer_flags,
+                            long long my_flags, long long seq_ctrs, long long slot_stride16,
+                            long long inp, long long out, long long n_elem, long long dtype,
+                            long long stream_i, long long nblocks, long long nthreads,
+                            long long drain, long long acq) {
   hipStream_t st = (hipStream_t)stream_i;
   const int esize = (dtype == 2) ? 4 : 2;
-  const long nbytes = (long)n_elem * esize;
+  const long long nbytes = (long long)n_elem * esize;
   if (nbytes % 16 != 0) throw std::runtime_error("all_reduce: n_elem*esize not 16B-aligned");
   if (nbytes / 16 > slot_stride16) throw std::runtime_error("all_reduce: message larger than a slot");
   const int n16 = (int)(nbytes / 16);

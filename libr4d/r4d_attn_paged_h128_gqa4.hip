@@ -27,7 +27,7 @@ using std::max;
 // (r4d_attn_decode_h256_gqa6.hip), 16 VGPRs at head_dim 128 with no occupancy loss.
 #define B_OPT  20207163
 
-extern "C" long r4d_attn_decode_h128_gqa4_scratch_bytes(const R4DArgs* a) {
+extern "C" long long r4d_attn_decode_h128_gqa4_scratch_bytes(const R4DArgs* a) {
     return r4d_decode_scratch(a, r4d_decode_splits_win(a, B_TILE), B_OPT);
 }
 

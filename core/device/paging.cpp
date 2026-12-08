@@ -24,6 +24,7 @@
  * it on chunks of one owner, which only that owner's park or restore touches (the fleet runs at
  * most one at a time per model, and the engine is quiet).
  */
+#include "rad_port.h"
 #include "device.h"
 #include "directio.h"
 #include "../rad_internal.h"
@@ -362,7 +363,7 @@ void scratch_give(void* p, int64_t n) {
     std::lock_guard<std::mutex> lk(g_scr_mu);
     auto& v = g_scr_free[n];
     if (v.size() < 8) v.push_back(p);
-    else std::free(p);
+    else rad_aligned_free(p);
 }
 
 int container_fd(int fid) {
@@ -1434,7 +1435,7 @@ int64_t dev_page_trim_scratch() {
         scr.swap(g_scr_free);
     }
     for (auto& [n, v] : scr)
-        for (void* p : v) std::free(p);
+        for (void* p : v) rad_aligned_free(p);
     return freed;
 }
 

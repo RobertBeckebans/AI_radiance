@@ -53,7 +53,7 @@ struct Scan {
                 case 'u': {
                     if (end - p < 4) return fail("truncated \\u escape", base);
                     char hex[5] = { p[0], p[1], p[2], p[3], 0 };
-                    unsigned cp = (unsigned)std::strtoul(hex, nullptr, 16);
+                    unsigned cp = (unsigned)std::strtoull(hex, nullptr, 16);
                     p += 4;
                     /* Join a surrogate pair (\uD800-\uDBFF \uDC00-\uDFFF) into one codepoint;
                      * encoding the halves separately is CESU-8, which compares unequal to the same
@@ -62,7 +62,7 @@ struct Scan {
                     if (cp >= 0xD800 && cp < 0xDC00 && end - p >= 6 && p[0] == '\\' &&
                         p[1] == 'u') {
                         char lo_hex[5] = { p[2], p[3], p[4], p[5], 0 };
-                        const unsigned lo = (unsigned)std::strtoul(lo_hex, nullptr, 16);
+                        const unsigned lo = (unsigned)std::strtoull(lo_hex, nullptr, 16);
                         if (lo >= 0xDC00 && lo < 0xE000) {
                             cp = 0x10000u + ((cp - 0xD800u) << 10) + (lo - 0xDC00u);
                             p += 6;

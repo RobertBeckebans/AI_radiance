@@ -685,7 +685,7 @@ int Engine::issue_serial_drafter(int step, StepOut& so) {
      * the previous pass's device time. */
     static const bool stg = std::getenv("RADIANCE_DEBUG_STAGE") != nullptr;
     static double a_batch = 0, a_samp = 0, a_rel = 0, a_iss = 0;
-    static long   n_pass = 0;
+    static long long   n_pass = 0;
 
     /* --draft-depth adaptive: every row starts a chain; a greedy row (no draw) has no law. */
     const bool adepth = depth_cfg_.on && n > 0;
@@ -778,7 +778,7 @@ int Engine::issue_serial_drafter(int step, StepOut& so) {
             a_rel   += us(tC2 - tC).count();
             a_iss   += us(tD - tC2).count();
             if (++n_pass % 400 == 0)
-                RAD_INFO("draft: %ld passes; batch %.1f, sampler %.1f, release %.1f, issue %.1f us "
+                RAD_INFO("draft: %lld passes; batch %.1f, sampler %.1f, release %.1f, issue %.1f us "
                          "a pass", n_pass, a_batch / (double)n_pass, a_samp / (double)n_pass,
                          a_rel / (double)n_pass, a_iss / (double)n_pass);
         }

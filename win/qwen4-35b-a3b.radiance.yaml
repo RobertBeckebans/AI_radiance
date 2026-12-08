@@ -1,0 +1,14 @@
+# Qwen4-35B-A3B IQ4R-V4 on one 32 GB Radeon AI PRO R9700 under Windows.
+# Container: https://huggingface.co/davetha/Qwen4-35B-A3B-Radiance-IQ4R-V4
+# The n-gram table (19 GiB) and the token embedding stay in host RAM; the card holds trunk,
+# experts, vision and KV.
+server: {host: 127.0.0.1, port: 8060}
+memory: {gpu-headroom-mib: 1024}
+models:
+  qwen4-35b-a3b-iq4r:
+    model: F:/AITools/Chat/radiance-models/qwen4-35b-a3b-iq4r-v4/qwen4-35b-a3b-iq4r-v4.rad
+    tp: 1
+    kv-cache-dtype: i8
+    max-num-seqs: 1
+    max-model-len: 131072
+    num-speculative-tokens: 2

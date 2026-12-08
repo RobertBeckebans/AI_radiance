@@ -17,9 +17,9 @@ __device__ __forceinline__ void gen_dflash_conv_body(
     const unsigned off = ((unsigned)hv & 0xFFFFFu) * 8u;
     const unsigned g   = off / (unsigned)GROUP;
 
-    const gen_u16* __restrict__ xrow = x + (long)t * H;
-    gen_u16*       __restrict__ orow = out + (long)t * H;
-    const gen_u16* __restrict__ drow = delta + (long)t * dpitch;
+    const gen_u16* __restrict__ xrow = x + (long long)t * H;
+    gen_u16*       __restrict__ orow = out + (long long)t * H;
+    const gen_u16* __restrict__ drow = delta + (long long)t * dpitch;
 
     GenV8 x0; x0.v = *(const gen_u32x4*)(xrow + off);
     GenV8 b0; b0.v = *(const gen_u32x4*)(base + off);
@@ -32,9 +32,9 @@ __device__ __forceinline__ void gen_dflash_conv_body(
 
 #pragma unroll
     for (int tap = 1; tap < TAPS; ++tap) {
-        const gen_u16* __restrict__ xprev = xrow - (long)tap * H;
-        const gen_u16* __restrict__ btap  = base + (long)tap * H;
-        const gen_u16* __restrict__ dtap  = drow + (long)tap * NG;
+        const gen_u16* __restrict__ xprev = xrow - (long long)tap * H;
+        const gen_u16* __restrict__ btap  = base + (long long)tap * H;
+        const gen_u16* __restrict__ dtap  = drow + (long long)tap * NG;
         if ((t & blockmask) >= tap) {
             GenV8 xs; xs.v = *(const gen_u32x4*)(xprev + off);
             GenV8 bt; bt.v = *(const gen_u32x4*)(btap + off);

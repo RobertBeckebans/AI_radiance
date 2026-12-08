@@ -286,6 +286,10 @@ if(RAD_HIP_FOUND)
   find_library(RAD_HIP_RUNTIME amdhip64 HINTS /opt/rocm/lib ENV ROCM_PATH)
   # The AQL backend writes packets into HSA queues itself (core/device/aql.cpp).
   find_library(RAD_HSA_RUNTIME hsa-runtime64 HINTS /opt/rocm/lib ENV ROCM_PATH)
+  if(WIN32)
+    # No HSA on Windows: streams, events and copies go through HIP itself (core/device/hipstream.cpp).
+    set(RAD_HSA_RUNTIME "")
+  endif()
 endif()
 
 find_package(Threads REQUIRED)
@@ -311,6 +315,10 @@ if(NOT RAD_WITH_FFMPEG STREQUAL "OFF")
 endif()
 
 add_subdirectory(vendor)
+if(WIN32)
+  # After vendor/, before everything of ours: see win/RadWindows.cmake.
+  include(${CMAKE_CURRENT_SOURCE_DIR}/win/RadWindows.cmake)
+endif()
 add_subdirectory(core)
 # Kernel plugins, one root directory each. Each holds its kernels, row table and layouts and links
 # only rad_abi, exactly like a plugin written out of tree.

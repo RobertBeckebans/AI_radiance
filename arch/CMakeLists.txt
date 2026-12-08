@@ -18,7 +18,15 @@ list(SORT RAD_ARCH_DIRS)
 set(RAD_ARCH_INCLUDE_ROOT ${CMAKE_BINARY_DIR}/rad_include)
 file(MAKE_DIRECTORY ${RAD_ARCH_INCLUDE_ROOT})
 if(NOT EXISTS ${RAD_ARCH_INCLUDE_ROOT}/arch)
-  file(CREATE_LINK ${CMAKE_CURRENT_SOURCE_DIR}/common ${RAD_ARCH_INCLUDE_ROOT}/arch SYMBOLIC)
+  if(WIN32)
+    # A directory junction: symbolic links need a privilege an ordinary account does not hold.
+    file(TO_NATIVE_PATH "${RAD_ARCH_INCLUDE_ROOT}/arch" _rad_arch_link)
+    file(TO_NATIVE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/common" _rad_arch_target)
+    execute_process(COMMAND cmd /c mklink /J "${_rad_arch_link}" "${_rad_arch_target}"
+                    OUTPUT_QUIET COMMAND_ERROR_IS_FATAL ANY)
+  else()
+    file(CREATE_LINK ${CMAKE_CURRENT_SOURCE_DIR}/common ${RAD_ARCH_INCLUDE_ROOT}/arch SYMBOLIC)
+  endif()
 endif()
 target_include_directories(rad_abi INTERFACE $<BUILD_INTERFACE:${RAD_ARCH_INCLUDE_ROOT}>)
 

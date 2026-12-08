@@ -60,9 +60,9 @@ R4D_DEV void r4d_dflash_conv_body(const r4d_u16* __restrict__ x,
     const unsigned off = ((unsigned)hv & 0xFFFFFu) * 8u;
     const unsigned g   = off / (unsigned)GROUP;
 
-    const r4d_u16* __restrict__ xrow = x + (long)t * H;
-    r4d_u16*       __restrict__ orow = out + (long)t * H;
-    const r4d_u16* __restrict__ drow = delta + (long)t * dpitch;
+    const r4d_u16* __restrict__ xrow = x + (long long)t * H;
+    r4d_u16*       __restrict__ orow = out + (long long)t * H;
+    const r4d_u16* __restrict__ drow = delta + (long long)t * dpitch;
 
     R4dV8 x0; x0.v = *(const r4d_u32x4*)(xrow + off);
     R4dV8 b0; b0.v = *(const r4d_u32x4*)(base + off);
@@ -80,9 +80,9 @@ R4D_DEV void r4d_dflash_conv_body(const r4d_u16* __restrict__ x,
         // Same saddr rule: uniform terms go into the pointer (adding tap*NG to the delta index
         // instead loses saddr). The pointers are formed outside the branch, because the backend
         // does not fold them into saddr from inside it; an unused address costs nothing.
-        const r4d_u16* __restrict__ xprev = xrow - (long)tap * H;
-        const r4d_u16* __restrict__ btap  = base + (long)tap * H;
-        const r4d_u16* __restrict__ dtap  = drow + (long)tap * NG;
+        const r4d_u16* __restrict__ xprev = xrow - (long long)tap * H;
+        const r4d_u16* __restrict__ btap  = base + (long long)tap * H;
+        const r4d_u16* __restrict__ dtap  = drow + (long long)tap * NG;
         if ((t & blockmask) >= tap) {
             R4dV8 xs; xs.v = *(const r4d_u32x4*)(xprev + off);
             R4dV8 bt; bt.v = *(const r4d_u32x4*)(btap + off);

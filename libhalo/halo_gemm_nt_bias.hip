@@ -152,9 +152,9 @@ __global__ __launch_bounds__(256) void halo_gemm_nt_bias_kernel(
     }
 }
 
-static int gemm_nt_bias_launch(long a, long w, long bias, long res, long c, int M, int K, int N,
+static int gemm_nt_bias_launch(long long a, long long w, long long bias, long long res, long long c, int M, int K, int N,
                                int lda, int ldw, int ldc, int ldr, int act, int bias_f32,
-                               int has_res, long stream) {
+                               int has_res, long long stream) {
   if (M < 1 || N < 1 || K < 8 || (K % 8)) return -1;
   if ((long long)M * lda >= (1ll << 32) || (long long)N * ldw >= (1ll << 32)) return -1;
   const long long g = (long long)((N + 127) / 128) * ((M + 127) / 128);
@@ -213,6 +213,6 @@ extern "C" int halo_rad_gemm_nt_bias(const RadArgs* a, RadStream s) {
                                       has_res ? halo_addr(R) : 0, halo_addr(Y),
                                       (int)M, (int)K, (int)N, (int)lda, (int)ldw, (int)ldc,
                                       (int)ldr, act, B->dtype == RAD_F32, has_res ? 1 : 0,
-                                      (long)(uintptr_t)s);
+                                      (long long)(uintptr_t)s);
     return e == 0 ? RAD_OK : HALO_NO(e < 0 ? RAD_E_SHAPE : RAD_E_DEVICE);
 }

@@ -162,12 +162,12 @@ inline bool calib_layer_on(int layer) {
         const char* s = std::getenv("RADIANCE_CALIB_LAYERS");
         while (s && *s) {
             char* e = nullptr;
-            const long lo = std::strtol(s, &e, 10);
+            const long long lo = std::strtoll(s, &e, 10);
             if (e == s) break;
-            long hi = lo;
+            long long hi = lo;
             if (*e == '-') {
                 const char* h = e + 1;
-                hi = std::strtol(h, &e, 10);
+                hi = std::strtoll(h, &e, 10);
                 if (e == h) break;
             }
             r.emplace_back((int)lo, (int)hi);
@@ -1309,7 +1309,7 @@ inline int parse_layer_ids(const char* s, int64_t n_layer, int* out, int max) {
     for_each_token(s, [&](const char* t, size_t) {
         if (n >= max) return false;
         char* e = nullptr;
-        const long v = std::strtol(t, &e, 10);
+        const long long v = std::strtoll(t, &e, 10);
         if (e == t) return false;
         if (v >= 0 && v < n_layer) out[n++] = (int)v;
         return true;

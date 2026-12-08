@@ -94,14 +94,14 @@ __device__ __forceinline__ uint4 lm_codes16(const uint8_t* __restrict__ row, uin
 }
 /* Bytes of a row's codes before its scales. */
 template <uint32_t TB>
-__device__ __forceinline__ long lm_codes_bytes(long K) { return TB ? K / 8 * (long)TB : K; }
+__device__ __forceinline__ long long lm_codes_bytes(long long K) { return TB ? K / 8 * (long long)TB : K; }
 
 template <bool I8, int MT, uint32_t TB = 0>
 __global__ void __launch_bounds__(128) logits_kernel(const uint16_t* __restrict__ x,
                                                      const uint8_t* __restrict__ w,
                                                      float* __restrict__ y,
-                                                     int M, int N, long K, long stride,
-                                                     long a_ld, long c_ld) {
+                                                     int M, int N, long long K, long long stride,
+                                                     long long a_ld, long long c_ld) {
     const int lane = (int)threadIdx.x & 31;
     const int n = ((int)blockIdx.x * 4 + ((int)threadIdx.x >> 5));
     if (n >= N) return;
@@ -109,14 +109,14 @@ __global__ void __launch_bounds__(128) logits_kernel(const uint16_t* __restrict_
     const int mt = min(MT, M - m0);
     uint32_t tv[16];
     lm_table<TB>(w, (uint32_t)N, (uint32_t)stride, tv);
-    const uint8_t* wr = w + (long)n * stride;
+    const uint8_t* wr = w + (long long)n * stride;
     const uint16_t* sr = (const uint16_t*)(wr + lm_codes_bytes<TB>(K));
-    const long nchunks = K >> 4;
+    const long long nchunks = K >> 4;
     float acc[MT];
 #pragma unroll
     for (int m = 0; m < MT; ++m) acc[m] = 0.0f;
-    for (long c = lane; c < nchunks; c += 32) {
-        const long k0 = c << 4;
+    for (long long c = lane; c < nchunks; c += 32) {
+        const long long k0 = c << 4;
         const float wsc = bf16_to_f32(sr[k0 >> 7]);
         const uint4 wb = lm_codes16<TB>(wr, (uint32_t)k0, tv);
         const uint32_t qw[4] = { wb.x, wb.y, wb.z, wb.w };
@@ -137,7 +137,7 @@ __global__ void __launch_bounds__(128) logits_kernel(const uint16_t* __restrict_
 #pragma unroll
         for (int m = 0; m < MT; ++m) {
             if (m >= mt) break;
-            const uint16_t* xr = x + (long)(m0 + m) * a_ld + k0;
+            const uint16_t* xr = x + (long long)(m0 + m) * a_ld + k0;
             float part = 0.0f;
 #pragma unroll
             for (int e = 0; e < 16; ++e) part = fmaf(wv[e], bf16_to_f32(xr[e]), part);
@@ -150,7 +150,7 @@ __global__ void __launch_bounds__(128) logits_kernel(const uint16_t* __restrict_
         float v = acc[m];
 #pragma unroll
         for (int mask = 16; mask; mask >>= 1) v += __shfl_xor(v, mask);
-        if (lane == 0) y[(long)(m0 + m) * c_ld + n] = v;
+        if (lane == 0) y[(long long)(m0 + m) * c_ld + n] = v;
     }
 }
 
@@ -235,8 +235,8 @@ template <bool I8, int MT, int NT, uint32_t TB = 0>
 __global__ void __launch_bounds__(32 * HALO_LG_W) logits_wmma_kernel(const uint16_t* __restrict__ x,
                                                           const uint8_t* __restrict__ w,
                                                           float* __restrict__ y,
-                                                          int M, int N, long K, long stride,
-                                                          long a_ld, long c_ld) {
+                                                          int M, int N, long long K, long long stride,
+                                                          long long a_ld, long long c_ld) {
     constexpr int W = HALO_LG_W;    /* waves a block */
     constexpr int KG = MT >= 4 ? 1 : HALO_LG_KG;  /* 128-groups a stage (LDS caps M > 48 at one) */
     constexpr int XP = 136;         /* tile row pitch in bf16: 256 B + 16 B pad */
@@ -249,14 +249,14 @@ __global__ void __launch_bounds__(32 * HALO_LG_W) logits_wmma_kernel(const uint1
     const int col = lane & 15, h = lane >> 4;
     /* No early exit: every wave takes the block barriers. A wave past the vocabulary reads row
      * N-1 and stores nothing. */
-    const long nb = ((long)blockIdx.x * W + wv) * (16 * NT);
+    const long long nb = ((long long)blockIdx.x * W + wv) * (16 * NT);
     const int m0 = (int)blockIdx.y * (16 * MT);
 
     /* Coalesced staging loads, one base pointer each and 32-bit offsets. Head: load i covers
      * tile rows 4i .. 4i+3 of one group, lane l row 4i + (l>>3), bytes 16 (l & 7). x: load i
      * covers tile rows 2Wi .. 2Wi + 2W-1, thread t row 2Wi + (t>>4), bytes 16 (t & 15). */
-    const long nlast = (long)N - 1;
-    const long nbase = min(nb, nlast);
+    const long long nlast = (long long)N - 1;
+    const long long nbase = min(nb, nlast);
     const uint8_t* wb = w + nbase * stride;
     /* TB > 0 (an IQR head): a lane's sixteen codes are lm_codes16's from its row's start, so the
      * offset is the row's and the column is added at the fetch. */
@@ -272,7 +272,7 @@ __global__ void __launch_bounds__(32 * HALO_LG_W) logits_wmma_kernel(const uint1
     for (int j = 0; j < NT; ++j)
         so[j] = (uint32_t)((min(nb + 16 * j + col, nlast) - nbase) * stride + lm_codes_bytes<TB>(K));
     const int mbase = min(m0, M - 1);
-    const uint16_t* xb = x + (long)mbase * a_ld + (tid & 15) * 8;
+    const uint16_t* xb = x + (long long)mbase * a_ld + (tid & 15) * 8;
     uint32_t xo[XI];
 #pragma unroll
     for (int i = 0; i < XI; ++i)
@@ -363,14 +363,14 @@ __global__ void __launch_bounds__(32 * HALO_LG_W) logits_wmma_kernel(const uint1
     }
 #pragma unroll
     for (int j = 0; j < NT; ++j) {
-        const long n = nb + 16 * j + col;
+        const long long n = nb + 16 * j + col;
         if (n >= N) continue;
 #pragma unroll
         for (int t = 0; t < MT; ++t)
 #pragma unroll
             for (int e = 0; e < 8; ++e) {
                 const int m = m0 + 16 * t + 2 * e + h;
-                if (m < M) y[(long)m * c_ld + n] = acc[t][j][e];
+                if (m < M) y[(long long)m * c_ld + n] = acc[t][j][e];
             }
     }
 }
@@ -381,8 +381,8 @@ __global__ void __launch_bounds__(32 * HALO_LG_W) logits_wmma_kernel(const uint1
  * 64 rows, or 96 when M is 65 .. 96 (one six-tile pass beats two four-tile ones there; past 96
  * the six-tile wave is compute-bound and 64-row passes are cheaper). */
 template <bool I8, uint32_t TB = 0>
-void logits_launch(const uint16_t* xp, const uint8_t* wp, float* yp, int M, int N, long K,
-                   long stride, long a_ld, long c_ld, hipStream_t st) {
+void logits_launch(const uint16_t* xp, const uint8_t* wp, float* yp, int M, int N, long long K,
+                   long long stride, long long a_ld, long long c_ld, hipStream_t st) {
     constexpr int MIN_M = I8 ? 4 : 2;
     if (M < MIN_M || (a_ld % 8) || (stride % 16) || ((uintptr_t)xp & 15) || ((uintptr_t)wp & 15)) {
         if (M <= 32) {
@@ -426,7 +426,7 @@ int logits_run(const RadArgs* a, RadStream stream, uint32_t wdtype) {
     if (x_ld < 0 || y_ld < 0) return HALO_NO(RAD_E_STRIDE);
     if (M <= 0 || My < M) return HALO_NO(RAD_E_SHAPE);
 
-    const long stride = halo_fp8::lm_row_bytes(K);
+    const long long stride = halo_fp8::lm_row_bytes(K);
     const uint16_t* xp = (const uint16_t*)halo_p(X);
     const uint8_t* wp = (const uint8_t*)halo_p(W);
     float* yp = (float*)halo_p(Y);
@@ -460,7 +460,7 @@ extern "C" int halo_rad_logits_gemm_iqr(const RadArgs* a, RadStream s) {
     const long long K = halo_geti_or(a, "n_embd", 0);
     if (N <= 0 || K <= 0 || K % 128) return HALO_NO(RAD_E_SHAPE);
     if (W->rank != 2 || W->shape[0] != N || W->shape[1] != K) return HALO_NO(RAD_E_SHAPE);
-    const long stride = (long)halo_iqr::lm_row(f, K);
+    const long long stride = (long long)halo_iqr::lm_row(f, K);
     long long M = 0, My = 0;
     const long long x_ld = halo_rows_pitch(X, K, &M);
     const long long y_ld = halo_rows_pitch(Y, N, &My);
@@ -486,8 +486,8 @@ extern "C" int halo_rad_logits_gemm_iqr(const RadArgs* a, RadStream s) {
  * non-positive extent, -4 K not a whole 128-block, -5 a weight pitch not a multiple of
  * 16, -6 the launch failed. */
 template <bool I8>
-static int logits_entry(long a, long wq, long c, int M, int K, int N, int a_ld, int c_ld,
-                        int w_ld, long stream) {
+static int logits_entry(long long a, long long wq, long long c, int M, int K, int N, int a_ld, int c_ld,
+                        int w_ld, long long stream) {
     if (!a || !wq || !c) return -1;
     if (M <= 0 || K <= 0 || N <= 0) return -2;
     if (K % 128) return -4;
@@ -502,11 +502,11 @@ static int logits_entry(long a, long wq, long c, int M, int K, int N, int a_ld, 
     return hipGetLastError() == hipSuccess ? 0 : -6;
 }
 
-extern "C" int halo_logits_gemm_fp8(long a, long wq, long c, int M, int K, int N,
-                                    int a_ld, int c_ld, int w_ld, long stream) {
+extern "C" int halo_logits_gemm_fp8(long long a, long long wq, long long c, int M, int K, int N,
+                                    int a_ld, int c_ld, int w_ld, long long stream) {
     return logits_entry<false>(a, wq, c, M, K, N, a_ld, c_ld, w_ld, stream);
 }
-extern "C" int halo_logits_gemm_i8(long a, long wq, long c, int M, int K, int N,
-                                   int a_ld, int c_ld, int w_ld, long stream) {
+extern "C" int halo_logits_gemm_i8(long long a, long long wq, long long c, int M, int K, int N,
+                                   int a_ld, int c_ld, int w_ld, long long stream) {
     return logits_entry<true>(a, wq, c, M, K, N, a_ld, c_ld, w_ld, stream);
 }

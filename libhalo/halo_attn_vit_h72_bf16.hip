@@ -121,7 +121,7 @@ void halo_attn_vit_kernel(const uint16_t* __restrict__ gq, const uint16_t* __res
         qpos[b] = qb * ROWS + (warp * QB + b) * 16 + c;
         live[b] = qpos[b] < slen;
         const int qrow = live[b] ? qpos[b] : slen - 1;
-        const uint16_t* qp = gq + (long)(s0 + qrow) * q_ld + (long)hd * HD;
+        const uint16_t* qp = gq + (long long)(s0 + qrow) * q_ld + (long long)hd * HD;
         #pragma unroll
         for (int t = 0; t < NKS; ++t) {
             uint32_t w8[8];
@@ -181,7 +181,7 @@ void halo_attn_vit_kernel(const uint16_t* __restrict__ gq, const uint16_t* __res
             if (KIA % NTHR == 0 || i < KIA) {
                 const int key = i >> 3, g = i & 7;
                 const int kk = (k0 + key < slen) ? (k0 + key) : (slen - 1);
-                kregA[p] = *(const uint4*)(gk + (long)(s0 + kk) * k_ld + (long)hd * HD + g * 8);
+                kregA[p] = *(const uint4*)(gk + (long long)(s0 + kk) * k_ld + (long long)hd * HD + g * 8);
             }
         }
         #pragma unroll
@@ -189,7 +189,7 @@ void halo_attn_vit_kernel(const uint16_t* __restrict__ gq, const uint16_t* __res
             const int i = tid + p * NTHR;
             if (KIB % NTHR == 0 || i < KIB) {
                 const int kk = (k0 + i < slen) ? (k0 + i) : (slen - 1);
-                kregB[p] = *(const uint4*)(gk + (long)(s0 + kk) * k_ld + (long)hd * HD + 64);
+                kregB[p] = *(const uint4*)(gk + (long long)(s0 + kk) * k_ld + (long long)hd * HD + 64);
             }
         }
     };
@@ -229,7 +229,7 @@ void halo_attn_vit_kernel(const uint16_t* __restrict__ gq, const uint16_t* __res
                 const int kk0 = k0 + kg * 8 + vj;
                 const int kk = (kk0 < slen) ? kk0 : (slen - 1);
                 vreg[r] = __builtin_bit_cast(uint4, load_tr_b128(
-                    gv + (long)(s0 + kk) * v_ld + (long)hd * HD + dg * 8));
+                    gv + (long long)(s0 + kk) * v_ld + (long long)hd * HD + dg * 8));
             }
         }
     };
@@ -388,7 +388,7 @@ void halo_attn_vit_kernel(const uint16_t* __restrict__ gq, const uint16_t* __res
         if (!live[b]) continue;
         const float ls = l_i[b] + swap16(l_i[b]);
         const float inv = (ls > 0.0f) ? (1.0f / ls) : 0.0f;
-        uint16_t* op = go + (long)(s0 + qpos[b]) * o_ld + (long)hd * HD;
+        uint16_t* op = go + (long long)(s0 + qpos[b]) * o_ld + (long long)hd * HD;
         #pragma unroll
         for (int dt = 0; dt < NKS; ++dt) {
             #pragma unroll

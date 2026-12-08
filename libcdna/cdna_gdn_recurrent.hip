@@ -59,15 +59,15 @@ constexpr int kMark = kTmax * kFstr;                 /* 10368 */
 
 struct GdnRuArgs {
     const uint16_t* q; const uint16_t* k; const uint16_t* v;
-    long q_ld, k_ld, v_ld;
-    const void* a; const void* b; long a_ld, b_ld; int ab_f32;
+    long long q_ld, k_ld, v_ld;
+    const void* a; const void* b; long long a_ld, b_ld; int ab_f32;
     const float* alog; const float* dtb;
-    void* state; long st_slot, st_head;
-    const int* cu; const int* sidx; long sidx_ld; int sw; const int* nacc;
-    const uint16_t* z; long z_ld;
+    void* state; long long st_slot, st_head;
+    const int* cu; const int* sidx; long long sidx_ld; int sw; const int* nacc;
+    const uint16_t* z; long long z_ld;
     const void* nw; int nw_f32;
-    uint16_t* o; long o_ld;
-    uint8_t* oq; long oq_ld; float* os; long os_ld;
+    uint16_t* o; long long o_ld;
+    uint8_t* oq; long long oq_ld; float* os; long long os_ld;
     int H, grp;
     float scale, l2eps, neps, spthr;
     int act;
@@ -249,7 +249,7 @@ void gdn_recurrent_kernel(const GdnRuArgs p)
     /* Absent z and norm_w read a valid stand-in (v, the state) and are replaced by a select: a load
      * in a branch is waited on at the branch, which serialises the prologue's loads. */
     const uint16_t* zp = p.z ? p.z : p.v;
-    const long z_ld = p.z ? p.z_ld : p.v_ld;
+    const long long z_ld = p.z ? p.z_ld : p.v_ld;
 
     /* One token chunk's operands: thread tid holds element e = tid % 128 of token tid / 128. */
     using ABT = typename std::conditional<ABF, float, uint16_t>::type;
@@ -680,18 +680,18 @@ extern "C" int cdna_rad_gdn_recurrent_update(const RadArgs* a, RadStream stream)
 
     GdnRuArgs p{};
     p.q = (const uint16_t*)q->data; p.k = (const uint16_t*)k->data; p.v = (const uint16_t*)v->data;
-    p.q_ld = (long)q_ld; p.k_ld = (long)k_ld; p.v_ld = (long)v_ld;
-    p.a = ta->data; p.b = tb->data; p.a_ld = (long)a_ld; p.b_ld = (long)b_ld;
+    p.q_ld = (long long)q_ld; p.k_ld = (long long)k_ld; p.v_ld = (long long)v_ld;
+    p.a = ta->data; p.b = tb->data; p.a_ld = (long long)a_ld; p.b_ld = (long long)b_ld;
     p.ab_f32 = ta->dtype == RAD_F32;
     p.alog = (const float*)alog->data; p.dtb = (const float*)dtb->data;
-    p.state = state->data; p.st_slot = (long)st_slot; p.st_head = (long)st_head;
-    p.cu = (const int*)cu->data; p.sidx = (const int*)sidx->data; p.sidx_ld = (long)sidx_ld;
+    p.state = state->data; p.st_slot = (long long)st_slot; p.st_head = (long long)st_head;
+    p.cu = (const int*)cu->data; p.sidx = (const int*)sidx->data; p.sidx_ld = (long long)sidx_ld;
     p.sw = (int)sw; p.nacc = nacc ? (const int*)nacc->data : nullptr;
-    p.z = z ? (const uint16_t*)z->data : nullptr; p.z_ld = (long)z_ld;
+    p.z = z ? (const uint16_t*)z->data : nullptr; p.z_ld = (long long)z_ld;
     p.nw = nw ? nw->data : nullptr; p.nw_f32 = nw ? nw->dtype == RAD_F32 : 0;
-    p.o = (uint16_t*)o->data; p.o_ld = (long)o_ld;
-    p.oq = oq ? (uint8_t*)oq->data : nullptr; p.oq_ld = (long)oq_ld;
-    p.os = os ? (float*)os->data : nullptr; p.os_ld = (long)os_ld;
+    p.o = (uint16_t*)o->data; p.o_ld = (long long)o_ld;
+    p.oq = oq ? (uint8_t*)oq->data : nullptr; p.oq_ld = (long long)oq_ld;
+    p.os = os ? (float*)os->data : nullptr; p.os_ld = (long long)os_ld;
     p.H = (int)Hv; p.grp = (int)(Hv / Hg);
     p.scale = (float)cdna_getf_or(a, "scale", 1.0);
     p.l2eps = (float)cdna_getf_or(a, "l2_eps", 1e-6);

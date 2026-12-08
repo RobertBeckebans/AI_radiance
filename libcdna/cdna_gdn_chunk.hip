@@ -160,8 +160,8 @@ __device__ __forceinline__ void gdn_ldB(const float (*X)[P], int row0, int col0,
 
 template <int ADT /* 0 = bf16 A, 1 = f32 A */>
 __global__ __launch_bounds__(kGdnThr) CDNA_WAVES(2) void gdn_kkt_kernel(
-    const uint16_t* __restrict__ k, long k_ld, const float* __restrict__ beta, long b_ld,
-    const float* __restrict__ g, long g_ld, void* __restrict__ Ao, long a_ld,
+    const uint16_t* __restrict__ k, long long k_ld, const float* __restrict__ beta, long long b_ld,
+    const float* __restrict__ g, long long g_ld, void* __restrict__ Ao, long long a_ld,
     const int* __restrict__ cu, int N, int grp)
 {
     __shared__ KktSmem s;
@@ -376,13 +376,13 @@ struct CsSmem {
 
 template <int ADT, int SDT /* 0 = f32 state, 1 = f16 */, bool H0, bool HT>
 __global__ __launch_bounds__(kCsThr) void gdn_chunk_scan_kernel(
-    const uint16_t* __restrict__ q, long q_ld, const uint16_t* __restrict__ k, long k_ld,
-    const uint16_t* __restrict__ v, long v_ld, const void* __restrict__ Am, long a_ld,
-    const float* __restrict__ g, long g_ld, const float* __restrict__ beta, long b_ld,
-    const void* __restrict__ h0, long h0_slot, long h0_head,
-    void* __restrict__ ht, long ht_slot, long ht_head,
-    uint16_t* __restrict__ o, long o_ld, const int* __restrict__ cu,
-    const int* __restrict__ sidx, long sidx_ld, int grp, float scale)
+    const uint16_t* __restrict__ q, long long q_ld, const uint16_t* __restrict__ k, long long k_ld,
+    const uint16_t* __restrict__ v, long long v_ld, const void* __restrict__ Am, long long a_ld,
+    const float* __restrict__ g, long long g_ld, const float* __restrict__ beta, long long b_ld,
+    const void* __restrict__ h0, long long h0_slot, long long h0_head,
+    void* __restrict__ ht, long long ht_slot, long long ht_head,
+    uint16_t* __restrict__ o, long long o_ld, const int* __restrict__ cu,
+    const int* __restrict__ sidx, long long sidx_ld, int grp, float scale)
 {
     __shared__ CsSmem s;
     const int tid = threadIdx.x, lane = tid & 63;
@@ -391,7 +391,7 @@ __global__ __launch_bounds__(kCsThr) void gdn_chunk_scan_kernel(
     const int v0 = blockIdx.x * kGdnBV, h = blockIdx.y, n = blockIdx.z;
     const int hk = h / grp;
     const int tb = cu[n], te = cu[n + 1];
-    const long slot = sidx ? (long)sidx[(size_t)n * sidx_ld] : (long)n;
+    const long long slot = sidx ? (long long)sidx[(size_t)n * sidx_ld] : (long long)n;
     if (slot < 0) return;                                  /* a padded row owns no state */
     const int nchunk = te > tb ? (te - tb + kGdnC - 1) / kGdnC : 0;
     const int mt = w & 3, hf = w >> 2;
@@ -743,8 +743,8 @@ extern "C" int cdna_rad_gdn_kkt_solve(const RadArgs* a, RadStream stream)
     const dim3 grid((unsigned)nchunk_ub, (unsigned)Hg), block(kGdnThr);
 #define KKT_LAUNCH(ADTV)                                                                      \
     CDNA_KLAUNCH(CDNA_KNAME(gdn_kkt_kernel<ADTV>), grid, block, s,                             \
-                 (const uint16_t*)k->data, (long)k_ld, (const float*)bt->data, (long)b_ld,     \
-                 (const float*)g->data, (long)g_ld, A->data, (long)a_ld,                       \
+                 (const uint16_t*)k->data, (long long)k_ld, (const float*)bt->data, (long long)b_ld,     \
+                 (const float*)g->data, (long long)g_ld, A->data, (long long)a_ld,                       \
                  (const int*)cu->data, N, grp)
     if (A->dtype == RAD_F32) KKT_LAUNCH(1); else KKT_LAUNCH(0);
 #undef KKT_LAUNCH
@@ -832,13 +832,13 @@ extern "C" int cdna_rad_gdn_chunk_scan(const RadArgs* a, RadStream stream)
     const dim3 grid((unsigned)(kGdnV / kGdnBV), (unsigned)H, (unsigned)N), block(kCsThr);
 #define CS_LAUNCH(ADTV, SDTV, H0V, HTV)                                                       \
     CDNA_KLAUNCH(CDNA_KNAME(gdn_chunk_scan_kernel<ADTV, SDTV, H0V, HTV>), grid, block, s,      \
-                 (const uint16_t*)q->data, (long)q_ld, (const uint16_t*)k->data, (long)k_ld,   \
-                 (const uint16_t*)v->data, (long)v_ld, A->data, (long)a_ld,                    \
-                 (const float*)g->data, (long)g_ld, (const float*)bt->data, (long)b_ld,        \
-                 h0 ? h0->data : nullptr, (long)h0_slot, (long)h0_head,                        \
-                 ht ? ht->data : nullptr, (long)ht_slot, (long)ht_head,                        \
-                 (uint16_t*)o->data, (long)o_ld, (const int*)cu->data,                         \
-                 sidx ? (const int*)sidx->data : nullptr, (long)sidx_ld, grp, scale)
+                 (const uint16_t*)q->data, (long long)q_ld, (const uint16_t*)k->data, (long long)k_ld,   \
+                 (const uint16_t*)v->data, (long long)v_ld, A->data, (long long)a_ld,                    \
+                 (const float*)g->data, (long long)g_ld, (const float*)bt->data, (long long)b_ld,        \
+                 h0 ? h0->data : nullptr, (long long)h0_slot, (long long)h0_head,                        \
+                 ht ? ht->data : nullptr, (long long)ht_slot, (long long)ht_head,                        \
+                 (uint16_t*)o->data, (long long)o_ld, (const int*)cu->data,                         \
+                 sidx ? (const int*)sidx->data : nullptr, (long long)sidx_ld, grp, scale)
 #define CS_PICK_H(ADTV, SDTV)                                                                 \
     do { if (h0 && ht) CS_LAUNCH(ADTV, SDTV, true, true);                                      \
          else if (h0)  CS_LAUNCH(ADTV, SDTV, true, false);                                     \

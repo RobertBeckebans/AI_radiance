@@ -92,8 +92,8 @@ json form_value(const std::string& key, const std::string& v) {
 void dims_for(double area, double ratio, int32_t mult, int32_t* w, int32_t* h) {
     const double wd = std::sqrt(area * ratio);
     const double hd = wd / ratio;
-    *w = (int32_t)std::lround(wd / mult) * mult;
-    *h = (int32_t)std::lround(hd / mult) * mult;
+    *w = (int32_t)std::llround(wd / mult) * mult;
+    *h = (int32_t)std::llround(hd / mult) * mult;
     if (*w < mult) *w = mult;
     if (*h < mult) *h = mult;
 }
@@ -566,8 +566,8 @@ HttpResponse Server::handle_images(const HttpRequest& req, bool edit) {
         const auto& f = r.images.front();
         auto& box = g->outfill;
         const double scale = 1024.0 / std::max(f.w, f.h);
-        box.w = std::max(1, (int32_t)std::lround(f.w * scale));
-        box.h = std::max(1, (int32_t)std::lround(f.h * scale));
+        box.w = std::max(1, (int32_t)std::llround(f.w * scale));
+        box.h = std::max(1, (int32_t)std::llround(f.h * scale));
         if (box.w == r.w && box.h == r.h)
             return error_response(err_bad("image", "the scaled source already fills the canvas"), req.peer);
         auto place = [&](const char* key, const char* first, const char* last, int32_t free, int32_t& offset) {
@@ -594,8 +594,8 @@ HttpResponse Server::handle_images(const HttpRequest& req, bool edit) {
         if (outfill.w) {
             constexpr double reference_area = 384.0 * 384.0;
             const double scale = std::min(1.0, std::sqrt(reference_area / (outfill.w * outfill.h)));
-            rw = std::max(mult, (int32_t)std::lround(outfill.w * scale / mult) * mult);
-            rh = std::max(mult, (int32_t)std::lround(outfill.h * scale / mult) * mult);
+            rw = std::max(mult, (int32_t)std::llround(outfill.w * scale / mult) * mult);
+            rh = std::max(mult, (int32_t)std::llround(outfill.h * scale / mult) * mult);
             mm::FrameRGBA placed{outfill.w, outfill.h,
                                  std::vector<uint8_t>((size_t)outfill.w * outfill.h * 4, 255)};
             for (size_t i = 0; i < (size_t)outfill.w * outfill.h; ++i)
@@ -610,8 +610,8 @@ HttpResponse Server::handle_images(const HttpRequest& req, bool edit) {
             rh = near_match ? r.h : std::clamp((int32_t)(f.h * fit) / mult * mult, (int32_t)mult, r.h);
             /* Crop the small remainder before resizing so snapping to the grid does not
              * stretch reference content. Near-matched aspects fill the target grid. */
-            const int32_t cw = std::clamp((int32_t)std::lround(rw / scale), 1, f.w);
-            const int32_t ch = std::clamp((int32_t)std::lround(rh / scale), 1, f.h);
+            const int32_t cw = std::clamp((int32_t)std::llround(rw / scale), 1, f.w);
+            const int32_t ch = std::clamp((int32_t)std::llround(rh / scale), 1, f.h);
             if (cw == f.w && ch == f.h) mm::resize_lanczos_rgba(f, rw, rh, &rs);
             else mm::resize_lanczos_rgba(crop_centre(f, cw, ch), rw, rh, &rs);
         } else if (info.ref_shrink_only) {
@@ -641,8 +641,8 @@ HttpResponse Server::handle_images(const HttpRequest& req, bool edit) {
         if (info.refs_fit_output && std::max(f.w, f.h) > 768) {
             const double scale = 768.0 / std::max(f.w, f.h);
             mm::FrameRGBA ground;
-            mm::resize_bilinear_rgba(f, std::max(1, (int32_t)std::lround(f.w * scale)),
-                                    std::max(1, (int32_t)std::lround(f.h * scale)), &ground);
+            mm::resize_bilinear_rgba(f, std::max(1, (int32_t)std::llround(f.w * scale)),
+                                    std::max(1, (int32_t)std::llround(f.h * scale)), &ground);
             mm::composite_white(ground, &rgb);
         } else if (info.vit_ref_area > 0) {
             int32_t vw = 0, vh = 0;

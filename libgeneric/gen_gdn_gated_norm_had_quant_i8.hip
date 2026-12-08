@@ -27,7 +27,7 @@ template <int HAD, int THR>
 __global__ __launch_bounds__(THR) void gen_gdn_gated_norm_had_quant_i8_kernel(
     const __hip_bfloat16* __restrict__ X, const __hip_bfloat16* __restrict__ Z,
     const float* __restrict__ Wg, signed char* __restrict__ Q, float* __restrict__ S,
-    int K, long xrow, long zrow, int zgrp, int zblk, float eps, float rnorm) {
+    int K, long long xrow, long long zrow, int zgrp, int zblk, float eps, float rnorm) {
   constexpr int VPL = HAD / 32, NW = THR / 32;
   constexpr int LPH = GEN_GNHQ_HEAD / VPL;          // lanes spanned by one head
   extern __shared__ float lds[];
@@ -125,7 +125,7 @@ extern "C" int gen_rad_gdn_gated_norm_hq_i8(const RadArgs* args, RadStream strea
   const size_t shmem = (size_t)K * sizeof(float) + (thr / 32) * sizeof(float);
   if (shmem > 65536) return GEN_NO(RAD_E_SCRATCH);
   const float rn = 1.f / sqrtf((float)had);
-  const long xr = (long)(xrow ? xrow : K), zr = (long)(zrow ? zrow : K);
+  const long long xr = (long long)(xrow ? xrow : K), zr = (long long)(zrow ? zrow : K);
 #define GEN_GNHQ_LAUNCH(H, T) hipLaunchKernelGGL((gen_gdn_gated_norm_had_quant_i8_kernel<H, T>), \
     dim3((int)M), dim3(T), shmem, (hipStream_t)stream, (const __hip_bfloat16*)gen_p(x), \
     (const __hip_bfloat16*)gen_p(z), (const float*)gen_p(w), (signed char*)gen_wp(q), \

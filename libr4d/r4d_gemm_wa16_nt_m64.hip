@@ -280,9 +280,9 @@ __global__ __launch_bounds__(1024) void r4d_gemm_wa16_nt_m64_kernel(
 }
 
 template <typename WPolicy, bool SupportNpw2, bool SupportOne>
-void launch_wa16_m64(const char* tag, long a, long wq, long whi, long wsz, long c,
+void launch_wa16_m64(const char* tag, long long a, long long wq, long long whi, long long wsz, long long c,
                      int M, int K, int N, int WV, int SK, int MB, int NPW, int NT,
-                     long stream, int lda, int ldc, int bf, int max_m) {
+                     long long stream, int lda, int ldc, int bf, int max_m) {
   if (!lda) lda = K;
   if (!ldc) ldc = N;
   if (M < 1 || (max_m > 0 && M > max_m))
@@ -340,8 +340,8 @@ void launch_wa16_m64(const char* tag, long a, long wq, long whi, long wsz, long 
 
 }  // namespace
 
-void r4d_gemm_w4a16_nt_m64(long a, long wq, long wsz, long c, int M, int K, int N,
-                           int WV, int SK, int MB, int NPW, int NT, long stream) {
+void r4d_gemm_w4a16_nt_m64(long long a, long long wq, long long wsz, long long c, int M, int K, int N,
+                           int WV, int SK, int MB, int NPW, int NT, long long stream) {
   launch_wa16_m64<W4SymPolicy, false, false>(
       "r4d gemm_w4a16_nt_m64", a, wq, 0, wsz, c, M, K, N, WV, SK, MB, NPW, NT, stream, 0, 0, 0,
       R4D_GEMM_W4_MAX_M);
@@ -350,8 +350,8 @@ void r4d_gemm_w4a16_nt_m64(long a, long wq, long wsz, long c, int M, int K, int 
 int r4d_gemm_w4a16_nt_m64_max_m(void) { return R4D_GEMM_W4_MAX_M; }
 int r4d_gemm_w4a16_nt_m64_group(void) { return R4D_GEMM_W4_GROUP; }
 
-void r4d_gemm_w5a16_nt_m64(long a, long wq, long whi, long wsz, long c, int M, int K, int N,
-                           int WV, int SK, int MB, int NPW, int NT, long stream, int lda, int ldc,
+void r4d_gemm_w5a16_nt_m64(long long a, long long wq, long long whi, long long wsz, long long c, int M, int K, int N,
+                           int WV, int SK, int MB, int NPW, int NT, long long stream, int lda, int ldc,
                            bool hi5, bool bf) {
   if (hi5)
     launch_wa16_m64<W5Policy<true>, false, true>(
@@ -366,8 +366,8 @@ void r4d_gemm_w5a16_nt_m64(long a, long wq, long whi, long wsz, long c, int M, i
 int r4d_gemm_w5a16_nt_m64_max_m(void) { return R4D_GEMM_W4_MAX_M; }
 int r4d_gemm_w5a16_nt_m64_group(void) { return R4D_GEMM_W4_GROUP; }
 
-void r4d_gemm_w8a16_nt_m64(long a, long wq, long wsz, long c, int M, int K, int N,
-                           int WV, int SK, int MB, int NPW, int NT, long stream) {
+void r4d_gemm_w8a16_nt_m64(long long a, long long wq, long long wsz, long long c, int M, int K, int N,
+                           int WV, int SK, int MB, int NPW, int NT, long long stream) {
   launch_wa16_m64<W8Policy, true, false>(
       "r4d gemm_w8a16_nt_m64", a, wq, 0, wsz, c, M, K, N, WV, SK, MB, NPW, NT, stream, 0, 0, 0,
       0);
@@ -392,7 +392,7 @@ extern "C" int r4d_rad_gemm_w4a16_m64(const RadArgs* a, RadStream s) {
     R4D_TRY("gemm_w4a16_nt_m64",
         r4d_gemm_w4a16_nt_m64(r4d_addr(g.a), r4d_addr(g.b), r4d_addr(g.bscale), r4d_addr(g.y),
                               (int)g.M, (int)g.K, (int)g.N, c.wv, c.sk, c.mb, c.npw, c.nt,
-                              (long)(uintptr_t)s));
+                              (long long)(uintptr_t)s));
     return RAD_OK;
 }
 
@@ -425,10 +425,10 @@ static int w5_dispatch(const RadArgs* a, RadStream s, bool hi5) {
                 r4d_gemm_w5a16_nt_m64(
                     r4d_addr(g.a) + (m0 * lda + p * K) * 2,
                     r4d_addr(g.b) + n0 * K / 2,
-                    hi5 ? r4d_addr(g.b) + Ntot * K / 2 + n0 * K / 8 : 0L,
+                    hi5 ? r4d_addr(g.b) + Ntot * K / 2 + n0 * K / 8 : 0LL,
                     r4d_addr(g.bscale) + (n0 / 16) * nsz * 16 * 4,
                     r4d_addr(g.y) + (m0 * Ntot + n0) * 2,
-                    (int)mm, (int)K, (int)np, c.wv, c.sk, c.mb, c.npw, c.nt, (long)(uintptr_t)s,
+                    (int)mm, (int)K, (int)np, c.wv, c.sk, c.mb, c.npw, c.nt, (long long)(uintptr_t)s,
                     (int)lda, (int)Ntot, hi5, bf));
         }
     }
@@ -452,6 +452,6 @@ extern "C" int r4d_rad_gemm_w8a16_m64(const RadArgs* a, RadStream s) {
     R4D_TRY("gemm_w8a16_nt_m64",
         r4d_gemm_w8a16_nt_m64(r4d_addr(g.a), r4d_addr(g.b), r4d_addr(g.bscale), r4d_addr(g.y),
                               (int)g.M, (int)g.K, (int)g.N, c.wv, c.sk, c.mb, c.npw, c.nt,
-                              (long)(uintptr_t)s));
+                              (long long)(uintptr_t)s));
     return RAD_OK;
 }

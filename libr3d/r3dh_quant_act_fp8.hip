@@ -143,7 +143,7 @@ extern "C" int r3dh_quant_act_fp8_group(void) { return (int)kGroup; }
 //
 // `rot` runs the 128-wide Hadamard first and additionally requires K % 128 == 0 (see the kernel).
 // `wide` (int8 only): one scale per 256 columns (IQ8R), K a multiple of 256, `s` [M][K/256].
-static int quant_act_fp8_launch(long a, long q, long s, int M, int K,
+static int quant_act_fp8_launch(long long a, long long q, long long s, int M, int K,
                                 int x_ld, int q_ld, int s_ld, RadStream stream, bool rot,
                                 bool i8 = false, bool chain = false, bool wide = false) {
     int emit_rc = RAD_OK;

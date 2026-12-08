@@ -36,7 +36,7 @@ template <int HAD, int MODE, int THR>
 __global__ __launch_bounds__(THR) void gen_gated_had_quant_i8_kernel(
     const __hip_bfloat16* __restrict__ G, const __hip_bfloat16* __restrict__ U,
     signed char* __restrict__ Q, float* __restrict__ S,
-    int K, long gstride, long ustride, float rnorm, float gcap, float ucap) {
+    int K, long long gstride, long long ustride, float rnorm, float gcap, float ucap) {
   constexpr int VPL = HAD / 32, NW = THR / 32;
   extern __shared__ float lds[];
   float* red = lds + K;
@@ -166,7 +166,7 @@ extern "C" int gen_rad_gated_had_quant_i8(const RadArgs* args, RadStream stream)
   const int thr = gen_act_threads((int)M, (int)K);
   const size_t shmem = (size_t)K * sizeof(float) + (thr / 32) * sizeof(float);
   if (shmem > 65536) return GEN_NO(RAD_E_SCRATCH);
-  const long gs = (long)(a_stride ? a_stride : K), us = (long)(b_stride ? b_stride : K);
+  const long long gs = (long long)(a_stride ? a_stride : K), us = (long long)(b_stride ? b_stride : K);
   const float rn = 1.f / sqrtf((float)had);
 #define GEN_GHQ_LAUNCH(H, MD, T) hipLaunchKernelGGL((gen_gated_had_quant_i8_kernel<H, MD, T>), \
     dim3((int)M), dim3(T), shmem, (hipStream_t)stream, pa, pb, (signed char*)gen_wp(q), \

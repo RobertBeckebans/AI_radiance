@@ -16,8 +16,8 @@
 
 namespace {
 struct SsdMeta {
-    long xr, xh, br, bh, cr, ch, dr, dh, os0, os1;
-    long ss0, ss1, ss2, is0, is1, cs0, as0, hs0;
+    long long xr, xh, br, bh, cr, ch, dr, dh, os0, os1;
+    long long ss0, ss1, ss2, is0, is1, cs0, as0, hs0;
     int tokens, slots, width, verify, per_group;
     /* The anchor form: the record length 1 + head_dim + d_state and the most records a head's
      * block holds (at most 32). */
@@ -27,8 +27,8 @@ struct SsdMeta {
 __device__ __forceinline__ float softplus(float v) { return v > 20.0f ? v : log1pf(expf(v)); }
 
 /* Element i of a head's scratch block, rows of 128 at the state's row pitch. */
-__device__ __forceinline__ long factor_offset(long base, int i, long pitch) {
-    return base + (long)(i / 128) * pitch + (i % 128);
+__device__ __forceinline__ long long factor_offset(long long base, int i, long long pitch) {
+    return base + (long long)(i / 128) * pitch + (i % 128);
 }
 
 /* The previous window's accepted prefix onto the committed state (column 0), published; a cold
@@ -37,20 +37,20 @@ __global__ void ssd_replay_kernel(float* state, const int* idx, const int* cu, c
                                   const int* init, SsdMeta m) {
     const int lane = threadIdx.x & 31, e = blockIdx.x * 4 + (threadIdx.x >> 5), head = blockIdx.y,
               seq = blockIdx.z;
-    if (cu[(long)seq * m.cs0] == cu[(long)(seq + 1) * m.cs0]) return;
-    const int anchor = idx[(long)seq * m.is0],
-              scratch = idx[(long)seq * m.is0 + (m.width / 2) * m.is1];
+    if (cu[(long long)seq * m.cs0] == cu[(long long)(seq + 1) * m.cs0]) return;
+    const int anchor = idx[(long long)seq * m.is0],
+              scratch = idx[(long long)seq * m.is0 + (m.width / 2) * m.is1];
     if (anchor < 0 || anchor >= m.slots || scratch < 0 || scratch >= m.slots || anchor == scratch)
         return;
-    const long fb = (long)scratch * m.ss0 + (long)head * m.ss1;
-    const long sb = (long)anchor * m.ss0 + (long)head * m.ss1 + (long)e * m.ss2;
-    if (init && !init[(long)seq * m.hs0]) {
+    const long long fb = (long long)scratch * m.ss0 + (long long)head * m.ss1;
+    const long long sb = (long long)anchor * m.ss0 + (long long)head * m.ss1 + (long long)e * m.ss2;
+    if (init && !init[(long long)seq * m.hs0]) {
 #pragma unroll
         for (int d = 0; d < 4; ++d) state[sb + lane + d * 32] = 0;
         return;
     }
     const float count = state[fb];
-    const int na = accepted ? accepted[(long)seq * m.as0] : 1;
+    const int na = accepted ? accepted[(long long)seq * m.as0] : 1;
     if (!(count >= 0 && count <= (float)m.deepest) || count != floorf(count) || na < 1 ||
         na > m.deepest || (count > 0 && na > count))
         return;
@@ -78,27 +78,27 @@ __global__ void ssd_rows_kernel(const uint16_t* x, const uint16_t* B, const uint
                                 SsdMeta m) {
     const int lane = threadIdx.x & 31, e0 = (blockIdx.x * 4 + (threadIdx.x >> 5)) * R;
     const int head = blockIdx.y, seq = blockIdx.z, grp = head / m.per_group;
-    const int begin = cu[(long)seq * m.cs0], end = cu[(long)(seq + 1) * m.cs0];
-    const int accepted = accepted_ptr ? accepted_ptr[(long)seq * m.as0] : 1;
+    const int begin = cu[(long long)seq * m.cs0], end = cu[(long long)(seq + 1) * m.cs0];
+    const int accepted = accepted_ptr ? accepted_ptr[(long long)seq * m.as0] : 1;
     const int most = m.anchor ? m.deepest : m.width;
     if (begin < 0 || end <= begin || end > m.tokens || accepted < 1 || accepted > most ||
         (m.verify && end - begin > most))
         return;
-    const int read = idx[(long)seq * m.is0 + (m.verify && !m.anchor ? accepted - 1 : 0) * m.is1];
+    const int read = idx[(long long)seq * m.is0 + (m.verify && !m.anchor ? accepted - 1 : 0) * m.is1];
     if (read >= m.slots) return;
-    uint16_t* const out_row = out + (long)head * m.os1 + e0;
+    uint16_t* const out_row = out + (long long)head * m.os1 + e0;
     if (read < 0) {
         if (lane < R)
-            for (int t = begin; t < end; ++t) out_row[(long)t * m.os0 + lane] = 0;
+            for (int t = begin; t < end; ++t) out_row[(long long)t * m.os0 + lane] = 0;
         return;
     }
     /* Under anchor the replay dispatch has already published the accepted prefix (or zeroed a cold
      * sequence) at column 0. */
-    const bool initialized = (m.anchor && m.verify) || !init || init[(long)seq * m.hs0] != 0;
-    const int scratch = m.anchor ? idx[(long)seq * m.is0 + (m.width / 2) * m.is1] : 0;
+    const bool initialized = (m.anchor && m.verify) || !init || init[(long long)seq * m.hs0] != 0;
+    const int scratch = m.anchor ? idx[(long long)seq * m.is0 + (m.width / 2) * m.is1] : 0;
     if (m.anchor && (scratch < 0 || scratch >= m.slots || scratch == read)) return;
-    const long fb = (long)scratch * m.ss0 + (long)head * m.ss1;
-    const long initial = (long)read * m.ss0 + (long)head * m.ss1 + (long)e0 * m.ss2;
+    const long long fb = (long long)scratch * m.ss0 + (long long)head * m.ss1;
+    const long long initial = (long long)read * m.ss0 + (long long)head * m.ss1 + (long long)e0 * m.ss2;
     float s[R][4];
 #pragma unroll
     for (int r = 0; r < R; ++r)
@@ -106,22 +106,22 @@ __global__ void ssd_rows_kernel(const uint16_t* x, const uint16_t* B, const uint
         for (int d = 0; d < 4; ++d)
             s[r][d] = initialized ? state[initial + r * m.ss2 + lane + 32 * d] : 0;
     const float A = -expf(alog[head]), bias = dtb[head], skip = dskip[head];
-    const uint16_t* const xb = x + (long)head * m.xh + e0;
-    const uint16_t* const bb = B + (long)grp * m.bh + lane;
-    const uint16_t* const cb = C + (long)grp * m.ch + lane;
-    const uint16_t* const db = dt + (long)head * m.dh;
+    const uint16_t* const xb = x + (long long)head * m.xh + e0;
+    const uint16_t* const bb = B + (long long)grp * m.bh + lane;
+    const uint16_t* const cb = C + (long long)grp * m.ch + lane;
+    const uint16_t* const db = dt + (long long)head * m.dh;
     struct Token {
         uint32_t b[4], c[4], x[R], dt;
     };
     auto fetch = [&](int t, Token& o) {
 #pragma unroll
         for (int d = 0; d < 4; ++d) {
-            o.b[d] = ldg_u16(bb + (long)t * m.br + 32 * d);
-            o.c[d] = ldg_u16(cb + (long)t * m.cr + 32 * d);
+            o.b[d] = ldg_u16(bb + (long long)t * m.br + 32 * d);
+            o.c[d] = ldg_u16(cb + (long long)t * m.cr + 32 * d);
         }
 #pragma unroll
-        for (int r = 0; r < R; ++r) o.x[r] = ldg_u16(xb + (long)t * m.xr + r);
-        o.dt = ldg_u16(db + (long)t * m.dr);
+        for (int r = 0; r < R; ++r) o.x[r] = ldg_u16(xb + (long long)t * m.xr + r);
+        o.dt = ldg_u16(db + (long long)t * m.dr);
     };
     Token cur;
     fetch(begin, cur);
@@ -163,11 +163,11 @@ __global__ void ssd_rows_kernel(const uint16_t* x, const uint16_t* B, const uint
             const float y = gen_wave_sum32(acc[r]) + skip * xv[r];
             if (lane == r) mine = y;
         }
-        if (lane < R) out_row[(long)t * m.os0 + lane] = f32_to_bf16(mine);
+        if (lane < R) out_row[(long long)t * m.os0 + lane] = f32_to_bf16(mine);
         if ((m.verify && !m.anchor) || (!m.verify && t + 1 == end)) {
-            const int write = idx[(long)seq * m.is0 + (m.verify ? t - begin : 0) * m.is1];
+            const int write = idx[(long long)seq * m.is0 + (m.verify ? t - begin : 0) * m.is1];
             if (write >= 0 && write < m.slots) {
-                const long target = (long)write * m.ss0 + (long)head * m.ss1 + (long)e0 * m.ss2;
+                const long long target = (long long)write * m.ss0 + (long long)head * m.ss1 + (long long)e0 * m.ss2;
 #pragma unroll
                 for (int r = 0; r < R; ++r)
 #pragma unroll
@@ -181,7 +181,7 @@ __global__ void ssd_rows_kernel(const uint16_t* x, const uint16_t* B, const uint
 
 /* A [tokens, heads, width] bf16 plane as rank 3, or rank 2 [tokens, heads * width]: its row and
  * head pitches. */
-bool headed(const RadTensor& t, long tokens, long heads, long width, long* row, long* head) {
+bool headed(const RadTensor& t, long long tokens, long long heads, long long width, long long* row, long long* head) {
     if (!t.data || t.dtype != RAD_BF16 || t.shape[0] != tokens || t.stride[0] > INT_MAX)
         return false;
     if (t.rank == 3 && t.shape[1] == heads && t.shape[2] == width && t.stride[2] == 1 &&
@@ -198,7 +198,7 @@ bool headed(const RadTensor& t, long tokens, long heads, long width, long* row, 
     }
     return false;
 }
-bool vector(const RadTensor& t, uint32_t dt, long n) {
+bool vector(const RadTensor& t, uint32_t dt, long long n) {
     return t.data && t.dtype == dt && t.rank == 1 && t.shape[0] >= n && t.stride[0] == 1;
 }
 
@@ -206,8 +206,8 @@ constexpr int kRows = 4, kState = 128;
 
 int body(const RadArgs* a, RadStream stream) {
     if (!a || a->n_t < 13) return RAD_E_INVAL;
-    const long H = gen_geti_or(a, "heads", 0), P = gen_geti_or(a, "head_dim", 0);
-    const long N = gen_geti_or(a, "d_state", 0), G = gen_geti_or(a, "groups", 0);
+    const long long H = gen_geti_or(a, "heads", 0), P = gen_geti_or(a, "head_dim", 0);
+    const long long N = gen_geti_or(a, "d_state", 0), G = gen_geti_or(a, "groups", 0);
     if (H < 1 || H > 65535 || N != kState || P < 4 * kRows || P % (4 * kRows) || G < 1 || H % G)
         return RAD_E_SHAPE;
     const char* form = gen_gets(a, "state_form");
@@ -220,9 +220,9 @@ int body(const RadArgs* a, RadStream stream) {
     m.anchor = anchor ? 1 : 0;
     m.head_dim = (int)P;
     m.rec = (int)(1 + P + N);
-    m.deepest = (int)std::min<long>(32, (P * N - 1) / m.rec);
+    m.deepest = (int)std::min<long long>(32, (P * N - 1) / m.rec);
     const auto &state = a->t[7], &idx = a->t[8], &cu = a->t[9];
-    const long tokens = a->t[0].shape[0];
+    const long long tokens = a->t[0].shape[0];
     if (tokens < 1 || tokens > INT_MAX || state.rank != 4 || state.dtype != RAD_F32 ||
         !state.data || state.shape[0] < 1 || state.shape[0] > INT_MAX || state.shape[1] != H ||
         state.shape[2] != P || state.shape[3] != N || state.stride[3] != 1 ||

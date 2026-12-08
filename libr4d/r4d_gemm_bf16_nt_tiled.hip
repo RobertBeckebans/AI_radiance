@@ -185,16 +185,16 @@ int r4d_gemm_bf16_nt_tiled_arm(int M, int N) {
 }
 
 // `tile`: 1 = 128 x 128, 2 = 64 x 64 (M x N).
-static int gemm_bf16_tiled_p(long a, long w, long c, int M, int K, int N, int SK, int tile,
-                             long stream, long long lda, long long ldc, bool f32_c);
-int r4d_gemm_bf16_nt_tiled(long a, long w, long c, int M, int K, int N, int SK, int tile,
-                           long stream) {
+static int gemm_bf16_tiled_p(long long a, long long w, long long c, int M, int K, int N, int SK, int tile,
+                             long long stream, long long lda, long long ldc, bool f32_c);
+int r4d_gemm_bf16_nt_tiled(long long a, long long w, long long c, int M, int K, int N, int SK, int tile,
+                           long long stream) {
   return gemm_bf16_tiled_p(a, w, c, M, K, N, SK, tile, stream, K, N, false);
 }
 /* `lda` / `ldc`: the rows' pitches in elements. A is staged in 16-byte chunks, so its pitch is a
  * multiple of 8. `f32_c`: the op's `y` is an f32 plane, so the kernel store is an f32 store. */
-static int gemm_bf16_tiled_p(long a, long w, long c, int M, int K, int N, int SK, int tile,
-                             long stream, long long lda, long long ldc, bool f32_c) {
+static int gemm_bf16_tiled_p(long long a, long long w, long long c, int M, int K, int N, int SK, int tile,
+                             long long stream, long long lda, long long ldc, bool f32_c) {
   if (M < 1 || N < 1 || K < BT_BK || K % BT_BK) return -1;
   if (lda < K || ldc < N || lda % 8 || ldc > INT32_MAX) return -1;
   if (SK < 1 || K % ((int64_t)SK * 16)) return -1;
@@ -261,7 +261,7 @@ extern "C" int r4d_rad_gemm_bf16_tiled(const RadArgs* a, RadStream s) {
   int tile = (int)r4d_geti_or(a, "tile", 0);
   if (tile == 0) tile = r4d_gemm_bf16_nt_tiled_arm((int)g.M, (int)g.N);
   const int e = gemm_bf16_tiled_p(r4d_addr(g.a), r4d_addr(g.b), r4d_addr(g.y), (int)g.M,
-                                  (int)g.K, (int)g.N, c.sk, tile, (long)(uintptr_t)s, g.lda, g.ldc,
+                                  (int)g.K, (int)g.N, c.sk, tile, (long long)(uintptr_t)s, g.lda, g.ldc,
                                   f32_c);
   return e == 0 ? RAD_OK : R4D_NO(e < 0 ? RAD_E_SHAPE : RAD_E_DEVICE);
 }

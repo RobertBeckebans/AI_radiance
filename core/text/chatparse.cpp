@@ -2026,7 +2026,7 @@ struct ReplyStream::Impl {
     void jstr_escape_done(const std::string& e) {
         /* e: a complete two-character escape, or a "u" escape with its four digits. */
         if (e.size() == 6) {
-            const unsigned long cp = std::strtoul(e.c_str() + 2, nullptr, 16);
+            const unsigned long long cp = std::strtoull(e.c_str() + 2, nullptr, 16);
             if (cp >= 0xD800 && cp <= 0xDBFF) {
                 if (!jhi.empty()) { lenient(); obj_out("\\ufffd"); }
                 jhi = e;
@@ -2102,7 +2102,7 @@ struct ReplyStream::Impl {
         if (keep > 0 && (srun[keep - 1] == '"' || srun[keep - 1] == '`' || srun[keep - 1] == '\'')) {
             const char c = srun[keep - 1];
             const size_t n = (c == '"' ? nq : c == '`' ? nb : ns) +
-                             (size_t)std::count(srun.begin(), srun.begin() + (long)keep, c);
+                             (size_t)std::count(srun.begin(), srun.begin() + (long long)keep, c);
             if (n % 2 == 1) --keep;
         }
         str_emit(srun.data(), keep);

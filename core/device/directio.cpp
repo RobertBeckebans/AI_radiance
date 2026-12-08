@@ -1,4 +1,5 @@
 /* directio.cpp -- see directio.h for why the page cache is not wanted here. */
+#include "rad_port.h"
 #include "directio.h"
 #include "../rad_internal.h"
 
@@ -137,7 +138,7 @@ void DirectFile::close() {
     if (fd_ >= 0) ::close(fd_);
     fd_ = -1;
     direct_ = false;
-    std::free(bounce_);
+    rad_aligned_free(bounce_);
     bounce_ = nullptr;
     bounce_bytes_ = 0;
 }

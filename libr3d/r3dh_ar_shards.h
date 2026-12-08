@@ -73,10 +73,10 @@ inline int r3dh_ar8_form_parse(const char* s) {
 // to more than zero; nothing else (no blanks, signs or trailing text).
 inline bool r3dh_ar_shard_weights_parse(const char* s, int ws, int* w) {
   if (!s) return false;
-  long sum = 0;
+  long long sum = 0;
   for (int i = 0; i < ws; ++i) {
     if (*s < '0' || *s > '9') return false;
-    long v = 0;
+    long long v = 0;
     while (*s >= '0' && *s <= '9') {
       v = v * 10 + (*s++ - '0');
       if (v > R3DH_AR_SHARD_WEIGHT_MAX) return false;
@@ -92,15 +92,15 @@ inline bool r3dh_ar_shard_weights_parse(const char* s, int ws, int* w) {
 }
 
 // Fills off[0..ws] and returns the longest shard. `w` null: the even split.
-inline long r3dh_ar_shard_table(long n16, int ws, const int* w, long* off) {
-  long len[16];
+inline long long r3dh_ar_shard_table(long long n16, int ws, const int* w, long long* off) {
+  long long len[16];
   if (!w) {
-    const long base = n16 / ws, rem = n16 % ws;
+    const long long base = n16 / ws, rem = n16 % ws;
     for (int s = 0; s < ws; ++s) len[s] = base + (s < rem ? 1 : 0);
   } else {
-    long sum = 0;
+    long long sum = 0;
     for (int s = 0; s < ws; ++s) sum += w[s];
-    long left = n16;
+    long long left = n16;
     for (int s = 0; s < ws; ++s) {
       len[s] = n16 * w[s] / sum;
       left -= len[s];
@@ -108,7 +108,7 @@ inline long r3dh_ar_shard_table(long n16, int ws, const int* w, long* off) {
     for (int s = 0; s < ws && left > 0; ++s)
       if (w[s] > 0) { ++len[s]; --left; }
   }
-  long sh_max = 0;
+  long long sh_max = 0;
   off[0] = 0;
   for (int s = 0; s < ws; ++s) {
     off[s + 1] = off[s] + len[s];
@@ -119,14 +119,14 @@ inline long r3dh_ar_shard_table(long n16, int ws, const int* w, long* off) {
 
 // The longest shard any message of at most n16 words can get under `w` (null: even): what the
 // scratch slot must hold twice.
-inline long r3dh_ar_shard_max_bound(long n16, int ws, const int* w) {
+inline long long r3dh_ar_shard_max_bound(long long n16, int ws, const int* w) {
   if (!w) return (n16 + ws - 1) / ws;
-  long sum = 0, wmax = 0;
+  long long sum = 0, wmax = 0;
   for (int s = 0; s < ws; ++s) {
     sum += w[s];
     if (w[s] > wmax) wmax = w[s];
   }
-  const long b = n16 * wmax / sum + 1;
+  const long long b = n16 * wmax / sum + 1;
   return b < n16 ? b : n16;
 }
 

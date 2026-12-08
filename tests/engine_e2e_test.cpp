@@ -1567,7 +1567,7 @@ std::string wav16(int64_t n) {
     for (int64_t i = 0; i < n; ++i) {
         const double t = (double)i / 16000.0;
         const double v = 0.4 * std::sin(2.0 * M_PI * 440.0 * t) + 0.2 * std::sin(2.0 * M_PI * 2500.0 * t);
-        const int16_t x = (int16_t)std::lround(v * 32767.0);
+        const int16_t x = (int16_t)std::llround(v * 32767.0);
         d.push_back((char)(x & 0xff));
         d.push_back((char)((x >> 8) & 0xff));
     }
@@ -2983,7 +2983,7 @@ TEST(a_decoded_token_has_the_probabilities_prefilling_it_gives) {
         REQUIRE_EQ(out.size(), (size_t)24);
         for (size_t k : { 1, 9, 23 }) {
             std::vector<int32_t> q = p;
-            q.insert(q.end(), out.begin(), out.begin() + (long)k);
+            q.insert(q.end(), out.begin(), out.begin() + (long long)k);
             const json cold = post(s.port, "/completion", completion(q, 1, 0.0, 0, 2));
             const json& a = solo["completion_probabilities"][k]["top_logprobs"];
             const json& b = cold["completion_probabilities"][0]["top_logprobs"];

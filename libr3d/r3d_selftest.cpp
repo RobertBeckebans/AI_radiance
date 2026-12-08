@@ -851,7 +851,7 @@ struct Case {
  */
 static void check_lanes() {
     std::printf("== lane helpers\n");
-    auto run = (int (*)(long, long))dlsym(g_h, "r3d_lanes_check");
+    auto run = (int (*)(long long, long long))dlsym(g_h, "r3d_lanes_check");
     if (!run) { skip("r3d_lanes_check is not in this plugin"); return; }
 #ifndef RAD_HAVE_HIP
     skip("built without HIP: the lane helpers are not checked");
@@ -880,7 +880,7 @@ static void check_lanes() {
     const size_t bytes = (size_t)NF * NT * sizeof(double);
     StDevBuf d;
     if (!d.alloc(bytes)) { skip("no device for the lane helpers"); return; }
-    if (run((long)(uintptr_t)d.p, 0) != 0) {
+    if (run((long long)(uintptr_t)d.p, 0) != 0) {
         fail("r3d_lanes_check refused to launch");
         return;
     }
@@ -3481,7 +3481,7 @@ static void check_router_gemm_numerics() {
  * row must match this byte for byte. */
 static int router_m64_composed(const RadArgs* a, RadStream s)
 {
-    typedef int (*GemmFn)(long, long, long, int, int, int, int, int, int, int, int, long, long, int);
+    typedef int (*GemmFn)(long long, long long, long long, int, int, int, int, int, int, int, int, long long, long long, int);
     typedef int (*SkFn)(long long, long long);
     auto gemm = (GemmFn)dlsym(g_h, "r3d_gemm_nt_bf16_m64_wmma");
     auto sk_of = (SkFn)dlsym(g_h, "r3dh_router_m64_sk");
@@ -3496,15 +3496,15 @@ static int router_m64_composed(const RadArgs* a, RadStream s)
     const int sk = sk_of(K, ne);
     moenum::R3dDevBuf sc;
     if (!sc.alloc((size_t)sk * M * ne * 4, false)) return -2;
-    int rc = gemm((long)(uintptr_t)A.data, (long)(uintptr_t)B.data, (long)(uintptr_t)L.data, M, ne,
-                  K, 0, 0, sk, 8, 0, (long)(uintptr_t)sc.p, (long)(uintptr_t)s, 0);
+    int rc = gemm((long long)(uintptr_t)A.data, (long long)(uintptr_t)B.data, (long long)(uintptr_t)L.data, M, ne,
+                  K, 0, 0, sk, 8, 0, (long long)(uintptr_t)sc.p, (long long)(uintptr_t)s, 0);
     if (rc == 0 && GB.data) {
         const int skg = sk_of(K, 1);
         moenum::R3dDevBuf sg;
         if (!sg.alloc((size_t)skg * M * 4, false)) rc = -2;
         else {
-            rc = gemm((long)(uintptr_t)A.data, (long)(uintptr_t)GB.data, (long)(uintptr_t)G.data, M,
-                      1, K, 0, 1, skg, 8, 0, (long)(uintptr_t)sg.p, (long)(uintptr_t)s, 0);
+            rc = gemm((long long)(uintptr_t)A.data, (long long)(uintptr_t)GB.data, (long long)(uintptr_t)G.data, M,
+                      1, K, 0, 1, skg, 8, 0, (long long)(uintptr_t)sg.p, (long long)(uintptr_t)s, 0);
             hipDeviceSynchronize();
         }
     }
@@ -7779,7 +7779,7 @@ static void check_i8a8_numerics() {
         const uint16_t sbw = f32_to_bf16(0.75f + (rnd() + 0.5f) * 0.75f);
         const float sb = bf16_to_f32(sbw);
         float sa = 1.0f / sb;
-        const int steps = (int)std::lrint(rnd() * 16.0f);
+        const int steps = (int)std::llrint(rnd() * 16.0f);
         for (int j = 0; j < std::abs(steps); ++j) sa = std::nextafter(sa, steps > 0 ? 4.0f : 0.0f);
         uint16_t r[3];
         for (int mode = 0; mode < 3; ++mode)
@@ -7833,7 +7833,7 @@ static void check_i8a8_numerics() {
             /* Random codes over the whole int8 range, a saturated group on one row and one
              * column (sub = 127 * -128 * 128), an all-zero group, and scales that step 2^6
              * between neighbouring groups, so a scale read from the group beside is far off. */
-            auto code = [&]() { const float u = rnd(); return (rng.s & 0x3f00u) == 0 ? (int8_t)-128 : (int8_t)std::lrint(u * 254.0f); };
+            auto code = [&]() { const float u = rnd(); return (rng.s & 0x3f00u) == 0 ? (int8_t)-128 : (int8_t)std::llrint(u * 254.0f); };
             for (long long m = 0; m < c.M; ++m) for (long long k = 0; k < c.K; ++k) A(m, k) = code();
             for (long long n = 0; n < c.N; ++n) for (long long k = 0; k < c.K; ++k) B(n, k) = code();
             if (G > 1) for (long long k = c.grp; k < 2 * c.grp; ++k) { A(0, k) = 127; B(0, k) = -128; }

@@ -1647,7 +1647,7 @@ std::vector<uint8_t> wav(const std::vector<int16_t>& s, int ch, int rate) {
 std::vector<int16_t> tone(int rate, double seconds, double hz, double amp) {
     std::vector<int16_t> s((size_t)(rate * seconds));
     for (size_t i = 0; i < s.size(); ++i)
-        s[i] = (int16_t)std::lround(amp * 32767.0 * std::sin(2.0 * M_PI * hz * (double)i / rate));
+        s[i] = (int16_t)std::llround(amp * 32767.0 * std::sin(2.0 * M_PI * hz * (double)i / rate));
     return s;
 }
 
@@ -1851,7 +1851,7 @@ TEST(the_rgba_decode_keeps_alpha_and_the_rgb_decode_drops_it_uncomposited) {
                 bad += fa.rgba[i * 4 + c] != want[c];
                 bad += f.rgb[i * 3 + c] != want[c];
             }
-            bad += fa.rgba[i * 4 + 3] != (uint8_t)std::lround(255.0 * x / 32.0);
+            bad += fa.rgba[i * 4 + 3] != (uint8_t)std::llround(255.0 * x / 32.0);
         }
     CHECK_EQ(bad, 0);
 }

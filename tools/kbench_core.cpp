@@ -11,9 +11,13 @@
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
+#if !defined(_WIN32)
 #include <elf.h>
+#endif
 #include <fcntl.h>
+#if !defined(_WIN32)
 #include <link.h>
+#endif
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -802,6 +806,7 @@ uint64_t fingerprint(const void* p, size_t n) {
 
 namespace {
 
+#if !defined(_WIN32)
 /* The NT_GNU_BUILD_ID descriptor of one loaded object, from its PT_NOTE segments in memory. */
 std::string build_id_in(const dl_phdr_info* info) {
     for (int i = 0; i < info->dlpi_phnum; ++i) {
@@ -827,6 +832,7 @@ std::string build_id_in(const dl_phdr_info* info) {
     }
     return std::string();
 }
+#endif
 
 std::string real_path(const std::string& p) {
     char buf[4096];
@@ -836,6 +842,11 @@ std::string real_path(const std::string& p) {
 
 struct Loaded { std::string path, build_id; };
 
+#if defined(_WIN32)
+/* A PE image carries no build id the tree's linker writes; a library is identified by its file's
+ * size and time of last write, which change whenever it is rebuilt. Asked per path below. */
+std::vector<Loaded> loaded_objects() { return {}; }
+#else
 std::vector<Loaded> loaded_objects() {
     std::vector<Loaded> v;
     dl_iterate_phdr([](dl_phdr_info* info, size_t, void* data) -> int {
@@ -847,6 +858,7 @@ std::vector<Loaded> loaded_objects() {
     }, &v);
     return v;
 }
+#endif
 
 /* The CPU's model name and feature flags: libm resolves FMA or non-FMA implementations of exp, log
  * and pow at load from them, and those differ in the last bit. */
@@ -868,6 +880,12 @@ std::string cpu_identity() {
 
 std::string build_id_of(const std::string& path) {
     const std::string want = real_path(path);
+#if defined(_WIN32)
+    struct stat st{};
+    if (::stat(want.c_str(), &st) == 0)
+        return fmt("%llx-%llx%09llx", (unsigned long long)st.st_size,
+                   (unsigned long long)st.st_mtim.tv_sec, (unsigned long long)st.st_mtim.tv_nsec);
+#endif
     for (const Loaded& l : loaded_objects())
         if (l.path == want) return l.build_id;
     return std::string();

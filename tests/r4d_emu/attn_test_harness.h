@@ -237,7 +237,7 @@ inline int run(const Case& c, Fn fn, std::mt19937& rng, ScratchFn scratch_hook =
 
     /* the reference */
     double max_err = 0, max_ref = 0, se = 0, sr = 0;
-    long bad = 0, nan_out = 0;
+    long long bad = 0, nan_out = 0;
     for (int s = 0; s < n_seq; ++s)
         for (int i = 0; i < c.qlen[s]; ++i)
             for (int h = 0; h < qh; ++h) {
@@ -292,7 +292,7 @@ inline int run(const Case& c, Fn fn, std::mt19937& rng, ScratchFn scratch_hook =
             }
     const double rel = std::sqrt(se / std::max(sr, 1e-30));
     const bool ok = bad == 0 && nan_out == 0 && rel < 5e-3;
-    std::printf("%-44s rows %4d %s rel_l2 %.2e  max_abs %.2e  bad %ld  nan %ld  %s\n", c.name.c_str(), rows,
+    std::printf("%-44s rows %4d %s rel_l2 %.2e  max_abs %.2e  bad %lld  nan %lld  %s\n", c.name.c_str(), rows,
                 launches > 1 ? "split" : emu_last_block == 512 ? "wmma " : "     ", rel, max_err, bad, nan_out,
                 ok ? "PASS" : "FAIL");
     if (c.expect_wmma >= 0 && (emu_last_block == 512) != (c.expect_wmma == 1)) {

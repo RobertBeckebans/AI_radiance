@@ -2269,7 +2269,7 @@ TEST(the_normal_forms_agree_with_an_independent_implementation) {
         while (i < hex.size()) {
             size_t j = hex.find(' ', i);
             if (j == std::string::npos) j = hex.size();
-            out += tokfix::cp_utf8((uint32_t)std::stoul(hex.substr(i, j - i), nullptr, 16));
+            out += tokfix::cp_utf8((uint32_t)std::stoull(hex.substr(i, j - i), nullptr, 16));
             i = j + 1;
         }
         return out;

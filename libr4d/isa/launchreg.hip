@@ -111,7 +111,7 @@ int main(int argc, char** argv) {
     hipStream_t s2;
     if (hipStreamCreate(&s2) != hipSuccess) { std::printf("second stream\n"); return 1; }
     std::atomic<bool> run{true};
-    std::atomic<long> other{0};
+    std::atomic<long long> other{0};
     std::thread rank1([&] {
         while (run.load(std::memory_order_relaxed)) {
             for (int i = 0; i < N; ++i) hipLaunchKernelGGL(local_k, dim3(1), dim3(64), 0, s2, d);
@@ -145,7 +145,7 @@ int main(int argc, char** argv) {
     row("so, many kernels", a_many);
     row("so, 45 DISTINCT", a_dist);
     row("in-binary, 2 threads", a_tp2);
-    std::printf("  the second thread submitted %ld launches while that arm ran\n",
+    std::printf("  the second thread submitted %lld launches while that arm ran\n",
                 other.load());
     return 0;
 }

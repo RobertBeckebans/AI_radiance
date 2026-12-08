@@ -79,7 +79,7 @@ inline void moe_debug_weights(RadCtx* c_, int layer, int64_t top_k, rad_buf ids,
                               bool f32 = false) {
     static const char* dbg = std::getenv("RADIANCE_DEBUG_ROUTING");
     if (!dbg || !ids || !ew) return;
-    static const int want = (int)std::strtol(dbg, nullptr, 10);
+    static const int want = (int)std::strtoll(dbg, nullptr, 10);
     if ((want >= 0 && layer != want) || !dbg_first(layer, "moe")) return;
 
     void* pi = rad_buf_ptr(c_, ids);

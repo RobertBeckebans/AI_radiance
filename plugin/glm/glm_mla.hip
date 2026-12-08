@@ -69,7 +69,7 @@ constexpr int64_t kScratch = 512ll * PART * 4;
 constexpr int64_t kMatrixScratch = 2048ll * PART * 4;
 
 struct Meta {
-    long qr, qh, kp, kt, bp, bc, lp, orr, oh;
+    long long qr, qh, kp, kt, bp, bc, lp, orr, oh;
     int rows, heads, blocks, bs, pages, splits;
     float scale;
 };
@@ -108,17 +108,17 @@ __global__ __launch_bounds__(128) void attend_i8(const uint16_t* q, const int8_t
     const int lane = threadIdx.x & 31, head = blockIdx.y * 4 + (threadIdx.x >> 5), r = blockIdx.x,
               split = blockIdx.z;
     if (head >= m.heads) return;
-    const int live = min(max(len[(long)r * m.lp], 0), m.blocks * m.bs);
-    const int begin = (int)((long)live * split / m.splits),
-              end = (int)((long)live * (split + 1) / m.splits);
+    const int live = min(max(len[(long long)r * m.lp], 0), m.blocks * m.bs);
+    const int begin = (int)((long long)live * split / m.splits),
+              end = (int)((long long)live * (split + 1) / m.splits);
     float query[16], value[16] = {};
-    load_query(q + (long)r * m.qr + (long)head * m.qh + lane * 16, query);
+    load_query(q + (long long)r * m.qr + (long long)head * m.qh + lane * 16, query);
     float max_score = -INFINITY, den = 0;
     for (int token = begin; token < end; ++token) {
-        const int page = bt[(long)r * m.bp + (token / m.bs) * m.bc];
+        const int page = bt[(long long)r * m.bp + (token / m.bs) * m.bc];
         if (page < 0 || page >= m.pages) continue;
         float key[16];
-        load_key(kv + (long)page * m.kp + (long)(token % m.bs) * m.kt, lane, key);
+        load_key(kv + (long long)page * m.kp + (long long)(token % m.bs) * m.kt, lane, key);
         float score = 0;
 #pragma unroll
         for (int j = 0; j < 16; ++j) score += query[j] * key[j];
@@ -139,10 +139,10 @@ __global__ __launch_bounds__(128) void attend_i8(const uint16_t* q, const int8_t
     if (m.splits == 1) {
 #pragma unroll
         for (int j = 0; j < 16; ++j)
-            out[(long)r * m.orr + (long)head * m.oh + lane * 16 + j] =
+            out[(long long)r * m.orr + (long long)head * m.oh + lane * 16 + j] =
                 f32_to_bf16(den > 0 ? value[j] / den : 0);
     } else {
-        float* dst = scratch + (((long)r * m.heads + head) * m.splits + split) * PART;
+        float* dst = scratch + (((long long)r * m.heads + head) * m.splits + split) * PART;
 #pragma unroll
         for (int j = 0; j < 16; ++j) dst[lane * 16 + j] = value[j];
         if (!lane) {
@@ -172,12 +172,12 @@ __global__ __launch_bounds__(128) void attend_matrix_i8(const uint16_t* q, const
     __shared__ __align__(16) uint16_t query[16 * 520], keys[16 * 520], prob_hi[2][16 * 24],
         prob_lo[2][16 * 24];
     __shared__ float score[16 * 16], maximum[16], denominator[16], alpha[16], kscale[16][2];
-    __shared__ long source[16];
+    __shared__ long long source[16];
     const int tid = threadIdx.x, lane = tid & 31, wave = tid >> 5;
     const int r = blockIdx.x, h0 = blockIdx.y * 16, split = blockIdx.z;
-    const int live = min(max(len[(long)r * m.lp], 0), m.blocks * m.bs);
+    const int live = min(max(len[(long long)r * m.lp], 0), m.blocks * m.bs);
     for (int j = tid; j < 16 * 512; j += 128)
-        query[(j / 512) * 520 + j % 512] = q[(long)r * m.qr + (long)(h0 + j / 512) * m.qh + j % 512];
+        query[(j / 512) * 520 + j % 512] = q[(long long)r * m.qr + (long long)(h0 + j / 512) * m.qh + j % 512];
     if (tid < 16) {
         maximum[tid] = -INFINITY;
         denominator[tid] = 0;
@@ -185,15 +185,15 @@ __global__ __launch_bounds__(128) void attend_matrix_i8(const uint16_t* q, const
     v8f value[8];
 #pragma unroll
     for (int nt = 0; nt < 8; ++nt) value[nt] = (v8f){ 0 };
-    const int begin = (int)((long)live * split / m.splits),
-              end = (int)((long)live * (split + 1) / m.splits);
+    const int begin = (int)((long long)live * split / m.splits),
+              end = (int)((long long)live * (split + 1) / m.splits);
     __syncthreads();
     for (int start = begin; start < end; start += 16) {
         if (tid < 16) {
             const int token = start + tid;
-            const int page = token < end ? bt[(long)r * m.bp + (token / m.bs) * m.bc] : -1;
-            const long at =
-                page >= 0 && page < m.pages ? (long)page * m.kp + (long)(token % m.bs) * m.kt : -1;
+            const int page = token < end ? bt[(long long)r * m.bp + (token / m.bs) * m.bc] : -1;
+            const long long at =
+                page >= 0 && page < m.pages ? (long long)page * m.kp + (long long)(token % m.bs) * m.kt : -1;
             source[tid] = at;
             kscale[tid][0] = at >= 0 ? h2f(*(const uint16_t*)(kv + at + D)) : 0.0f;
             kscale[tid][1] = at >= 0 ? h2f(*(const uint16_t*)(kv + at + D + 2)) : 0.0f;
@@ -206,7 +206,7 @@ __global__ __launch_bounds__(128) void attend_matrix_i8(const uint16_t* q, const
 #pragma unroll
             for (int j = 0; j < 8; ++j) {
                 const int flat = tid + j * 128;
-                const long at = source[flat >> 6];
+                const long long at = source[flat >> 6];
                 part[j] = codes8(kv + (at >= 0 ? at : 0) + (flat & 63) * 8);
                 if (at < 0) part[j] = make_uint4(0, 0, 0, 0);
             }
@@ -289,15 +289,15 @@ __global__ __launch_bounds__(128) void attend_matrix_i8(const uint16_t* q, const
             const int row = (lane >> 4) * 8 + j, head = h0 + row;
             if (m.splits == 1) {
                 const float den = denominator[row];
-                out[(long)r * m.orr + (long)head * m.oh + col] =
+                out[(long long)r * m.orr + (long long)head * m.oh + col] =
                     f32_to_bf16(den > 0 ? value[nt][j] / den : 0);
             } else
-                scratch[(((long)r * m.heads + head) * m.splits + split) * PART + col] =
+                scratch[(((long long)r * m.heads + head) * m.splits + split) * PART + col] =
                     value[nt][j];
         }
     }
     if (m.splits > 1 && tid < 16) {
-        float* dst = scratch + (((long)r * m.heads + h0 + tid) * m.splits + split) * PART;
+        float* dst = scratch + (((long long)r * m.heads + h0 + tid) * m.splits + split) * PART;
         dst[D] = maximum[tid];
         dst[D + 1] = denominator[tid];
     }
@@ -307,7 +307,7 @@ __global__ __launch_bounds__(128) void attend_matrix_i8(const uint16_t* q, const
 __global__ __launch_bounds__(128) void merge(const float* scratch, uint16_t* out, Meta m) {
     const int lane = threadIdx.x & 31, head = blockIdx.y * 4 + (threadIdx.x >> 5), r = blockIdx.x;
     if (head >= m.heads) return;
-    const float* src = scratch + ((long)r * m.heads + head) * m.splits * PART;
+    const float* src = scratch + ((long long)r * m.heads + head) * m.splits * PART;
     float max_score = -INFINITY;
     for (int s = 0; s < m.splits; ++s)
         if (src[s * PART + D + 1] > 0) max_score = fmaxf(max_score, src[s * PART + D]);
@@ -322,7 +322,7 @@ __global__ __launch_bounds__(128) void merge(const float* scratch, uint16_t* out
     }
 #pragma unroll
     for (int j = 0; j < 16; ++j)
-        out[(long)r * m.orr + (long)head * m.oh + lane * 16 + j] =
+        out[(long long)r * m.orr + (long long)head * m.oh + lane * 16 + j] =
             f32_to_bf16(den > 0 ? value[j] / den : 0);
 }
 
@@ -353,19 +353,19 @@ __global__ __launch_bounds__(128) void attend_i6r(const uint16_t* q, const uint8
               split = blockIdx.z;
     if (head >= m.heads) return;
     const int half = lane >> 4, rh = (rot >> half) & 1;
-    const int live = min(max(len[(long)r * m.lp], 0), m.blocks * m.bs);
-    const int begin = (int)((long)live * split / m.splits),
-              end = (int)((long)live * (split + 1) / m.splits);
+    const int live = min(max(len[(long long)r * m.lp], 0), m.blocks * m.bs);
+    const int begin = (int)((long long)live * split / m.splits),
+              end = (int)((long long)live * (split + 1) / m.splits);
     float query[16], value[16] = {};
-    load_query(q + (long)r * m.qr + (long)head * m.qh + lane * 16, query);
+    load_query(q + (long long)r * m.qr + (long long)head * m.qh + lane * 16, query);
     /* R q for this half, once: the keys are R latent, so the dot is q . latent in this basis. */
     r4d_i4r::rot_half<16, 16>(query, lane, 0.0625f, rot, rh);
     float max_score = -INFINITY, den = 0;
     for (int token = begin; token < end; ++token) {
-        const int page = bt[(long)r * m.bp + (token / m.bs) * m.bc];
+        const int page = bt[(long long)r * m.bp + (token / m.bs) * m.bc];
         if (page < 0 || page >= m.pages) continue;
         float key[16];
-        load_key6(kv + (long)page * m.kp + (long)(token % m.bs) * m.kt, lane, key);
+        load_key6(kv + (long long)page * m.kp + (long long)(token % m.bs) * m.kt, lane, key);
         float score = 0;
 #pragma unroll
         for (int j = 0; j < 16; ++j) score += query[j] * key[j];
@@ -391,11 +391,11 @@ __global__ __launch_bounds__(128) void attend_i6r(const uint16_t* q, const uint8
         r4d_i4r::unrot_half<16, 16>(value, lane, 0.0625f, rot, rh);
 #pragma unroll
         for (int j = 0; j < 16; ++j)
-            out[(long)r * m.orr + (long)head * m.oh + lane * 16 + j] = f32_to_bf16(value[j]);
+            out[(long long)r * m.orr + (long long)head * m.oh + lane * 16 + j] = f32_to_bf16(value[j]);
     } else {
         /* The split's partials stay in the rotated basis, the space they were summed in; merge_i6r
          * un-rotates the sum once. */
-        float* dst = scratch + (((long)r * m.heads + head) * m.splits + split) * PART;
+        float* dst = scratch + (((long long)r * m.heads + head) * m.splits + split) * PART;
 #pragma unroll
         for (int j = 0; j < 16; ++j) dst[lane * 16 + j] = value[j];
         if (!lane) {
@@ -411,7 +411,7 @@ __global__ __launch_bounds__(128) void merge_i6r(const float* scratch, uint16_t*
     const int lane = threadIdx.x & 31, head = blockIdx.y * 4 + (threadIdx.x >> 5), r = blockIdx.x;
     if (head >= m.heads) return;
     const int rh = (rot >> (lane >> 4)) & 1;
-    const float* src = scratch + ((long)r * m.heads + head) * m.splits * PART;
+    const float* src = scratch + ((long long)r * m.heads + head) * m.splits * PART;
     float max_score = -INFINITY;
     for (int s = 0; s < m.splits; ++s)
         if (src[s * PART + D + 1] > 0) max_score = fmaxf(max_score, src[s * PART + D]);
@@ -429,7 +429,7 @@ __global__ __launch_bounds__(128) void merge_i6r(const float* scratch, uint16_t*
     r4d_i4r::unrot_half<16, 16>(value, lane, 0.0625f, rot, rh);
 #pragma unroll
     for (int j = 0; j < 16; ++j)
-        out[(long)r * m.orr + (long)head * m.oh + lane * 16 + j] = f32_to_bf16(value[j]);
+        out[(long long)r * m.orr + (long long)head * m.oh + lane * 16 + j] = f32_to_bf16(value[j]);
 }
 
 }  /* namespace */
@@ -447,7 +447,7 @@ extern "C" int rad_glm_mla_i8_launch(const RadArgs* a, RadStream stream) {
         return RAD_E_DTYPE;
     for (int i = 0; i < 5; ++i)
         if (!a->t[i].data) return RAD_E_INVAL;
-    const long heads = rad_args_geti_or(a, "heads", 0), bs = rad_args_geti_or(a, "block_size", 0);
+    const long long heads = rad_args_geti_or(a, "heads", 0), bs = rad_args_geti_or(a, "block_size", 0);
     const float scale = (float)rad_args_getf_or(a, "scale", 0);
     if (rad_args_geti_or(a, "latent_dim", 0) != D || heads < 1 || heads > 64 || bs < 1 ||
         bs > 256 || !std::isfinite(scale) || scale <= 0 || q.rank != 3 || q.shape[0] < 1 ||
@@ -468,14 +468,14 @@ extern "C" int rad_glm_mla_i8_launch(const RadArgs* a, RadStream stream) {
     const bool matrix = heads % 16 == 0 && std::getenv("RADIANCE_GLM_MLA_WAVE") == nullptr;
     int splits;
     if (matrix) {
-        const long jobs = q.shape[0] * heads / 16;
-        splits = (int)std::min(64l, (64 + jobs - 1) / jobs);
-        splits = (int)std::max(1l, std::min((long)splits, (bt.shape[1] * bs + 15) / 16));
+        const long long jobs = q.shape[0] * heads / 16;
+        splits = (int)std::min(64ll, (64 + jobs - 1) / jobs);
+        splits = (int)std::max(1ll, std::min((long long)splits, (bt.shape[1] * bs + 15) / 16));
         if (!a->scratch || a->scratch_bytes < kMatrixScratch) splits = 1;
     } else {
-        const long jobs = q.shape[0] * heads;
-        splits = (int)std::min(16l, (256 + jobs - 1) / jobs);
-        splits = (int)std::max(1l, std::min((long)splits, (bt.shape[1] * bs + 63) / 64));
+        const long long jobs = q.shape[0] * heads;
+        splits = (int)std::min(16ll, (256 + jobs - 1) / jobs);
+        splits = (int)std::max(1ll, std::min((long long)splits, (bt.shape[1] * bs + 63) / 64));
         if (!a->scratch || a->scratch_bytes < kScratch) splits = 1;
     }
     Meta m{ q.stride[0],  q.stride[1],     kv.stride[0],  kv.stride[2],
@@ -510,7 +510,7 @@ extern "C" int rad_glm_mla_i6r_launch(const RadArgs* a, RadStream stream) {
         return RAD_E_DTYPE;
     for (int i = 0; i < 5; ++i)
         if (!a->t[i].data) return RAD_E_INVAL;
-    const long heads = rad_args_geti_or(a, "heads", 0), bs = rad_args_geti_or(a, "block_size", 0);
+    const long long heads = rad_args_geti_or(a, "heads", 0), bs = rad_args_geti_or(a, "block_size", 0);
     const float scale = (float)rad_args_getf_or(a, "scale", 0);
     if (rad_args_geti_or(a, "latent_dim", 0) != D || heads < 1 || heads > 64 || bs < 1 ||
         bs > 256 || !std::isfinite(scale) || scale <= 0 || q.rank != 3 || q.shape[0] < 1 ||
@@ -530,9 +530,9 @@ extern "C" int rad_glm_mla_i6r_launch(const RadArgs* a, RadStream stream) {
     if (((uintptr_t)kv.data & 3) || (kv.stride[2] & 3) || (kv.stride[0] & 3)) return RAD_E_STRIDE;
     /* The wave form's splits, as the int8 row's: enough waves to fill the card, bounded by the
      * shortest live history and by the scratch the builder lent. */
-    const long jobs = q.shape[0] * heads;
-    int splits = (int)std::min(16l, (256 + jobs - 1) / jobs);
-    splits = (int)std::max(1l, std::min((long)splits, (bt.shape[1] * bs + 63) / 64));
+    const long long jobs = q.shape[0] * heads;
+    int splits = (int)std::min(16ll, (256 + jobs - 1) / jobs);
+    splits = (int)std::max(1ll, std::min((long long)splits, (bt.shape[1] * bs + 63) / 64));
     if (!a->scratch || a->scratch_bytes < kScratch) splits = 1;
     Meta m{ q.stride[0],  q.stride[1],     kv.stride[0],  kv.stride[2],
             bt.stride[0], bt.stride[1],    len.stride[0], o.stride[0],

@@ -905,8 +905,8 @@ struct MetaKV {
     MetaKV& drop(const char* k) {
         for (size_t i = 0; i < keys.size(); ++i)
             if (keys[i] == k) {
-                keys.erase(keys.begin() + (long)i);
-                vals.erase(vals.begin() + (long)i);
+                keys.erase(keys.begin() + (long long)i);
+                vals.erase(vals.begin() + (long long)i);
                 break;
             }
         return *this;

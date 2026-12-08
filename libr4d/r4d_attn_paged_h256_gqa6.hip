@@ -121,7 +121,7 @@ static int prefill_combine(const R4DArgs* a, int splits, hipStream_t s) {
 }
 
 // Split law: r4d_decode_splits (r4d_attn_decode_h256_gqa6.hip).
-extern "C" long r4d_attn_decode_h256_gqa6_scratch_bytes(const R4DArgs* a) {
+extern "C" long long r4d_attn_decode_h256_gqa6_scratch_bytes(const R4DArgs* a) {
     return r4d_decode_scratch(a, r4d_decode_splits(a, D_TILE), D_OPT);
 }
 
@@ -351,7 +351,7 @@ static int decode_common(const RadArgs* a, R4DArgs* r, int head_dim, int which, 
     int rc = fill_paged_row(a, r, head_dim, row > 0 ? row : 2LL * head_dim, q_pitched);
     if (rc != RAD_OK) return rc;
     /* a QLD instance reads q_ld whatever q is: dense is the pitch q_heads * head_dim */
-    if (q_pitched && r->q_ld == 0) r->q_ld = (long)r->q_heads * head_dim;
+    if (q_pitched && r->q_ld == 0) r->q_ld = (long long)r->q_heads * head_dim;
     /* each cache head serves `rep` query groups: the kernel's grid and its gqa check count groups */
     r->kv_heads *= rep;
     r->kv_rep = rep;

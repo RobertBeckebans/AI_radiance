@@ -46,8 +46,8 @@ struct HaloArgs {
     const float* q_descale;     // unused: the query is bf16
     void*        scratch;       // split-KV partials (decode only), or null
     int num_seqs, q_len, q_heads, kv_heads, head_dim, block_size, max_blocks;
-    long kv_block_stride;       // elements between consecutive blocks
-    long kv_head_stride;        // elements between kv heads inside a block
+    long long kv_block_stride;       // elements between consecutive blocks
+    long long kv_head_stride;        // elements between kv heads inside a block
     float scale;
     int  splits;                // decode only; 0 = let the split law choose
     int  max_ctx;               // host-visible context bound (seqused_k is device-side)
@@ -81,7 +81,7 @@ struct HaloArgs {
     // (q_heads / GQA) and the cache holds kv_heads / kv_rep heads. 0 or 1 is one head a group. It
     // runs a gqa of GQA * kv_rep on the kernel compiled for GQA, whose workgroup holds at most 64
     // rows of q_len * GQA: the 31B's DFlash drafter, gqa 8 at a block of 16, on the gqa-4 kernel.
-    long q_ld;
+    long long q_ld;
     int  kv_rep;
     // The engine's chained launch (RadKernelChainFn, halo_chain.h): the decode path launches its
     // chained forms. fill_paged sets it from the resolved `chain` parameter.
@@ -117,13 +117,13 @@ int  halo_attn_decode_h256_gqa6_bf16kv (const HaloArgs* a, hipStream_t stream);
 // only (q_len * gqa <= 64).
 int  halo_attn_decode_h128_gqa4_fp8kv  (const HaloArgs* a, hipStream_t stream);
 int  halo_attn_decode_h128_gqa4_bf16kv (const HaloArgs* a, hipStream_t stream);
-long halo_attn_decode_h128_gqa4_scratch_bytes(const HaloArgs* a);
+long long halo_attn_decode_h128_gqa4_scratch_bytes(const HaloArgs* a);
 // ...with HaloArgs::kv_rep and q_ld read: a gqa of 4 * kv_rep over a cache of kv_heads / kv_rep.
 int  halo_attn_decode_h128_gqa4_rep_fp8kv  (const HaloArgs* a, hipStream_t stream);
 int  halo_attn_decode_h128_gqa4_rep_bf16kv (const HaloArgs* a, hipStream_t stream);
 // Bytes of split-KV partial buffer one decode launch of this shape needs. Independent of the cache
 // dtype: the partials are f16 either way.
-long halo_attn_decode_h256_gqa6_scratch_bytes(const HaloArgs* a);
+long long halo_attn_decode_h256_gqa6_scratch_bytes(const HaloArgs* a);
 // The Gemma 4 dense sliding-window geometry: head_dim 256, 2 queries per KV head. Both bands:
 // decode (q_len*gqa <= 64, i.e. q_len <= 32) and windowed prefill, which is the h256/gqa6
 // halo_attn_prefill_kernel with the window bit on.
@@ -131,20 +131,20 @@ int  halo_attn_prefill_h256_gqa2_fp8kv (const HaloArgs* a, hipStream_t stream);
 int  halo_attn_prefill_h256_gqa2_bf16kv(const HaloArgs* a, hipStream_t stream);
 int  halo_attn_decode_h256_gqa2_fp8kv  (const HaloArgs* a, hipStream_t stream);
 int  halo_attn_decode_h256_gqa2_bf16kv (const HaloArgs* a, hipStream_t stream);
-long halo_attn_decode_h256_gqa2_scratch_bytes(const HaloArgs* a);
+long long halo_attn_decode_h256_gqa2_scratch_bytes(const HaloArgs* a);
 /* Gemma 3 sliding window (halo_attn_paged_h128_gqa2w.hip): head_dim 128, gqa 2, window >= 1. */
 int  halo_attn_prefill_h128_gqa2w_fp8kv (const HaloArgs* a, hipStream_t stream);
 int  halo_attn_prefill_h128_gqa2w_bf16kv(const HaloArgs* a, hipStream_t stream);
 int  halo_attn_decode_h128_gqa2w_fp8kv  (const HaloArgs* a, hipStream_t stream);
 int  halo_attn_decode_h128_gqa2w_bf16kv (const HaloArgs* a, hipStream_t stream);
-long halo_attn_decode_h128_gqa2w_scratch_bytes(const HaloArgs* a);
+long long halo_attn_decode_h128_gqa2w_scratch_bytes(const HaloArgs* a);
 /* A DFlash2 drafter's sliding window (halo_attn_paged_h128_gqa8w.hip): head_dim 128, gqa 8,
  * window >= 1 (RadixArk/Qwen4-35B-A3B-Dflash2). */
 int  halo_attn_prefill_h128_gqa8w_bf16kv(const HaloArgs* a, hipStream_t stream);
 int  halo_attn_prefill_h128_gqa8w_i8kv  (const HaloArgs* a, hipStream_t stream);
 int  halo_attn_decode_h128_gqa8w_bf16kv (const HaloArgs* a, hipStream_t stream);
 int  halo_attn_decode_h128_gqa8w_i8kv   (const HaloArgs* a, hipStream_t stream);
-long halo_attn_decode_h128_gqa8w_scratch_bytes(const HaloArgs* a);
+long long halo_attn_decode_h128_gqa8w_scratch_bytes(const HaloArgs* a);
 // ...with q at HaloArgs::q_ld (attn_paged_qrow).
 int  halo_attn_decode_h256_gqa2_qld_fp8kv  (const HaloArgs* a, hipStream_t stream);
 int  halo_attn_decode_h256_gqa2_qld_bf16kv (const HaloArgs* a, hipStream_t stream);
@@ -187,8 +187,8 @@ int halo_gdn_chunk_scan_k128_v128_c64_bf16(
 int halo_gdn_chunk_scan_k128_v128_c64_bf16_sidx(
         const void* q, const void* k, const void* v, const void* A,
         const void* g, const void* beta, const void* h0, void* o, void* ht,
-        const void* cu, const void* ssm_state_indices, long indices_stride,
-        long state_slot_stride, long state_head_stride,
+        const void* cu, const void* ssm_state_indices, long long indices_stride,
+        long long state_slot_stride, long long state_head_stride,
         int N, int H, int Hg, int K, int V, int bt,
         float scale, int state_fp16, void* stream);
 void halo_gdn_dims(int* head_k, int* head_v, int* chunk);
@@ -235,8 +235,8 @@ int halo_dflash_select_bf16(
 // Replaces FLA's rmsnorm_fn. act: 0 = silu/swish, 1 = sigmoid. Prefill only; the decode kernel
 // folds the same arithmetic into its epilogue.
 int halo_gdn_gated_rmsnorm_h128_bf16(const void* x, const void* z, const void* w, void* o,
-                                    long rows, long xrow, long zrow, long orow,
-                                    long zheads, long ztok, int width,
+                                    long long rows, long long xrow, long long zrow, long long orow,
+                                    long long zheads, long long ztok, int width,
                                     float eps, int act, void* stream);
 
 // The recurrent delta-rule update decode runs: gating, the qk l2 norm, the state update and the
@@ -245,11 +245,11 @@ int halo_gdn_gated_rmsnorm_h128_bf16(const void* x, const void* z, const void* w
 // fused_sigmoid_gating_delta_rule_update.
 int halo_gdn_recurrent_update_k128_v128_bf16_fp32state(
         const void* q, const void* k, const void* v, const void* a, const void* b,
-        long ab_stride, int ab_is_bf16, const void* A_log, const void* dt_bias, void* state,
-        long state_slot_stride, long state_head_stride, void* o, void* oq, void* os,
-        long oq_pitch, long os_ld, const void* cu,
-        const void* ssm_state_indices, long indices_stride, const void* num_accepted,
-        const void* z_gate, long z_pitch, const void* norm_weight, float norm_eps, int norm_act,
+        long long ab_stride, int ab_is_bf16, const void* A_log, const void* dt_bias, void* state,
+        long long state_slot_stride, long long state_head_stride, void* o, void* oq, void* os,
+        long long oq_pitch, long long os_ld, const void* cu,
+        const void* ssm_state_indices, long long indices_stride, const void* num_accepted,
+        const void* z_gate, long long z_pitch, const void* norm_weight, float norm_eps, int norm_act,
         int N, int H, int Hg, int K, int V, float scale, float softplus_thr, int state_fp16,
         void* stream);
 
@@ -262,66 +262,66 @@ enum { HALO_AR_HANDLE_BYTES = 64 };
 // IPC scratch helpers, startup-only: alloc returns the device pointer and writes the IPC handle
 // (up to HANDLE_BYTES) into out_handle. A refused export (beside another engine on the same cards)
 // leaves it zeroed with *out_len 0: libhalo's ranks are threads of one process and share the pointer.
-long halo_ar_ipc_alloc(long size, int finegrained, char* out_handle, int* out_len);
+long long halo_ar_ipc_alloc(long long size, int finegrained, char* out_handle, int* out_len);
 // Strided peer (or local) device-to-device copy through the copy engines; pitches and width in
 // bytes, height in rows. Returns 0 or -100 - hipError_t.
-int halo_p2p_copy2d_kernel(long dst, long src, long dpitch, long spitch, long width, long height,
-                          int bx, int by, int threads, long stream);
-int halo_p2p_fence(long stream);
-int halo_p2p_copy2d(long dst, long src, long dpitch, long spitch, long width, long height,
-                   long stream);
-void halo_ar_ipc_free(long p);
-void halo_ar_ipc_enable_peer(long peer);
+int halo_p2p_copy2d_kernel(long long dst, long long src, long long dpitch, long long spitch, long long width, long long height,
+                          int bx, int by, int threads, long long stream);
+int halo_p2p_fence(long long stream);
+int halo_p2p_copy2d(long long dst, long long src, long long dpitch, long long spitch, long long width, long long height,
+                   long long stream);
+void halo_ar_ipc_free(long long p);
+void halo_ar_ipc_enable_peer(long long peer);
 // Exchange buffers in pinned, fine-grained host memory, for cards that cannot reach each other's
 // VRAM. Zeroed; the address is valid on every card and the CPU. Startup-only.
-long halo_ar_host_alloc(long size);
-void halo_ar_host_free(long p);
+long long halo_ar_host_alloc(long long size);
+void halo_ar_host_free(long long p);
 // Exact sum, fp32 accumulate, bf16 / fp16 / fp32 payload (dtype 0 / 1 / 2).
-void halo_ar_oneshot_2rank_exact(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                                long seq_ctrs, long slot_stride16, long inp, long out, long n_elem,
-                                long dtype, long stream, long nblocks, long nthreads, long drain,
-                                long acq);
+void halo_ar_oneshot_2rank_exact(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                                long long seq_ctrs, long long slot_stride16, long long inp, long long out, long long n_elem,
+                                long long dtype, long long stream, long long nblocks, long long nthreads, long long drain,
+                                long long acq);
 // Same topology, with the wire payload Walsh-Hadamard rotated and quantised to 6 bits per element
 // in groups of 64 (plus a bf16 scale per group). Lossy; bf16 / fp16 payload only. loc_pack is this
 // rank's own packed copy, so the reduce folds exactly the bytes it sent.
-void halo_ar_oneshot_2rank_wht6(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                               long seq_ctrs, long loc_pack, long slot_stride_bytes,
-                               long scale_off_bytes, long inp, long out, long n_elem, long dtype,
-                               long stream, long nblocks, long nthreads, long drain, long acq);
+void halo_ar_oneshot_2rank_wht6(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                               long long seq_ctrs, long long loc_pack, long long slot_stride_bytes,
+                               long long scale_off_bytes, long long inp, long long out, long long n_elem, long long dtype,
+                               long long stream, long long nblocks, long long nthreads, long long drain, long long acq);
 // The exact all-reduce of `y` [M][n] bf16 with hc_write as its epilogue: h[r][c*n + i] +=
 // inj[r][c] * y[r][i] over the reduced y, byte-identical to all_reduce then hc_write. `irow` and
 // `hrow` are the pitches of inj [M][hc] and h [M][hc*n] in elements; y is tight. A non-zero `gate`
 // is the engine's link word, ended once the peer's push has landed (halo_ar_link_landed);
 // `gate_ctr` is its block counter. The gather form below takes the same pair.
-void halo_ar_hc_write(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                     long seq_ctrs, long slot_stride16, long y, long inj, long h, long M, long n,
-                     long hc, long irow, long hrow, long stream, long nblocks, long nthreads,
-                     long drain, long acq, long gate, long gate_ctr);
+void halo_ar_hc_write(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                     long long seq_ctrs, long long slot_stride16, long long y, long long inj, long long h, long long M, long long n,
+                     long long hc, long long irow, long long hrow, long long stream, long long nblocks, long long nthreads,
+                     long long drain, long long acq, long long gate, long long gate_ctr);
 // The same with the MoE gather as its prologue: y is produced, not read, from the routed experts'
 // rows `ye` [M*top_k][ye_ld] summed to token order by weights `ew` [M][ew_ld] and `sorted`
 // [M*top_k], with the shared arm `sh` [M][sh_ld] and its gate `sg` folded when both are non-zero.
 // Byte-identical to moe_gather, all_reduce, hc_write. A non-zero `inv` is M*top_k int32 device
 // scratch for the inverse slot table a prefill-sized call reads instead of a per-block LDS one.
 // Returns 0, or a negative code for a shape it does not serve.
-int  halo_ar_gather_hc_write(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                            long seq_ctrs, long slot_stride16, long y, long inj, long h, long M,
-                            long n, long hc, long irow, long hrow, long ye, long ew, long sorted,
-                            long sh, long sg, long ye_ld, long ew_ld, long sh_ld, long sg_ld,
-                            long top_k, long sig, long stream, long nblocks, long nthreads,
-                            long drain, long acq, long inv, long gate, long gate_ctr);
+int  halo_ar_gather_hc_write(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                            long long seq_ctrs, long long slot_stride16, long long y, long long inj, long long h, long long M,
+                            long long n, long long hc, long long irow, long long hrow, long long ye, long long ew, long long sorted,
+                            long long sh, long long sg, long long ye_ld, long long ew_ld, long long sh_ld, long long sg_ld,
+                            long long top_k, long long sig, long long stream, long long nblocks, long long nthreads,
+                            long long drain, long long acq, long long inv, long long gate, long long gate_ctr);
 // halo_ar_hc_write and halo_ar_gather_hc_write on the rotated 6-bit wire (halo_ar_oneshot_2rank_wht6's
 // format, loc_pack and scratch split): byte-identical to all_reduce on that wire then hc_write,
 // with `ye` non-zero preceded by moe_gather. Gather operands as halo_ar_gather_hc_write; its slot
 // table is built in LDS, and the grid is widened until a block's table fits. M*n must be a
 // multiple of 64. `gate` / `gate_ctr` as halo_ar_hc_write. Returns 0, or a negative code for a
 // shape it does not serve.
-int  halo_ar_hc_write_wht6(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                          long seq_ctrs, long loc_pack, long slot_stride_bytes,
-                          long scale_off_bytes, long y, long inj, long h, long M, long n, long hc,
-                          long irow, long hrow, long ye, long ew, long sorted, long sh, long sg,
-                          long ye_ld, long ew_ld, long sh_ld, long sg_ld, long top_k, long sig,
-                          long stream, long nblocks, long nthreads, long drain, long acq,
-                          long gate, long gate_ctr);
+int  halo_ar_hc_write_wht6(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                          long long seq_ctrs, long long loc_pack, long long slot_stride_bytes,
+                          long long scale_off_bytes, long long y, long long inj, long long h, long long M, long long n, long long hc,
+                          long long irow, long long hrow, long long ye, long long ew, long long sorted, long long sh, long long sg,
+                          long long ye_ld, long long ew_ld, long long sh_ld, long long sg_ld, long long top_k, long long sig,
+                          long long stream, long long nblocks, long long nthreads, long long drain, long long acq,
+                          long long gate, long long gate_ctr);
 int  halo_ar_max_blocks(void);                                   // the two 2-rank kernels
 void halo_ar_wht6_dims(int* group, int* bits, int* chunk_elems); // rotated-6-bit payload only
 
@@ -330,11 +330,11 @@ void halo_ar_wht6_dims(int* group, int* bits, int* chunk_elems); // rotated-6-bi
 // reduction: `out` is 2 * n_elem elements, this rank's input at rank * n_elem and the peer's at
 // (1 - rank) * n_elem. `dtype` only gives the element size; the payload is never summed, because
 // the vocab-parallel sampler gathers (u32 token id, f32 logit) pairs.
-void halo_ar_gather_2rank(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                         long seq_ctrs, long slot_stride16, long inp, long out, long n_elem,
-                         long dtype, long rank, long row_elems, long stream, long nblocks,
-                         long nthreads, long drain, long acq, long dpitch,
-                         long spitch);
+void halo_ar_gather_2rank(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                         long long seq_ctrs, long long slot_stride16, long long inp, long long out, long long n_elem,
+                         long long dtype, long long rank, long long row_elems, long long stream, long long nblocks,
+                         long long nthreads, long long drain, long long acq, long long dpitch,
+                         long long spitch);
 
 // ---- all-reduce: one-shot, push, 4 or 8 ranks over P2P -------------------------------------
 // The same algorithm at width (halo_ar_oneshot_Nrank_exact.hip). Peer arguments are in ascending
@@ -344,18 +344,18 @@ void halo_ar_gather_2rank(long peer_scratch, long my_scratch, long peer_flags, l
 // per block of capacity (halo_ar_seq.h).
 // Three ranks is the same kernel at WS=3; the wide family does not need a power of two. The
 // two-shot serves 3 too, with shards one word uneven where the message does not divide.
-void halo_ar_oneshot_3rank_exact(long peer_scratch0, long peer_scratch1,
-                                long peer_flags0, long peer_flags1,
-                                long my_scratch, long my_flags, long seq_ctrs, long slot_stride16,
-                                long inp, long out, long n_elem, long dtype, long rank,
-                                long stream, long nblocks, long nthreads, long drain, long acq,
-                                long pub);
-void halo_ar_oneshot_4rank_exact(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                long peer_flags0, long peer_flags1, long peer_flags2,
-                                long my_scratch, long my_flags, long seq_ctrs, long slot_stride16,
-                                long inp, long out, long n_elem, long dtype, long rank,
-                                long stream, long nblocks, long nthreads, long drain, long acq,
-                                long pub, long gate, long gate_ctr);
+void halo_ar_oneshot_3rank_exact(long long peer_scratch0, long long peer_scratch1,
+                                long long peer_flags0, long long peer_flags1,
+                                long long my_scratch, long long my_flags, long long seq_ctrs, long long slot_stride16,
+                                long long inp, long long out, long long n_elem, long long dtype, long long rank,
+                                long long stream, long long nblocks, long long nthreads, long long drain, long long acq,
+                                long long pub);
+void halo_ar_oneshot_4rank_exact(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                long long my_scratch, long long my_flags, long long seq_ctrs, long long slot_stride16,
+                                long long inp, long long out, long long n_elem, long long dtype, long long rank,
+                                long long stream, long long nblocks, long long nthreads, long long drain, long long acq,
+                                long long pub, long long gate, long long gate_ctr);
 // The two wide releases' extra pair at four ranks: `gate` is the engine's link word (0 when this
 // launch holds nothing -- the host mailbox, a recorded pass, or a width the row does not release),
 // `gate_ctr` the block counter beside the sequence counters (halo_ar_seq.h). The 3- and 8-rank
@@ -364,47 +364,47 @@ void halo_ar_oneshot_4rank_exact(long peer_scratch0, long peer_scratch1, long pe
 // The 2-rank gather's placement on the wide family's transport: `out` is world * n_elem elements,
 // rank r's slice at r * n_elem, or row-interleaved [rows][world][row] when row_elems > 0. Shares
 // the wide all-reduce's instance (scratch, [block][source] flags, seq counters).
-void halo_ar_gather_3rank(long peer_scratch0, long peer_scratch1, long peer_flags0,
-                         long peer_flags1, long my_scratch, long my_flags, long seq_ctrs,
-                         long slot_stride16, long inp, long out, long n_elem, long dtype,
-                         long rank, long row_elems, long stream, long nblocks, long nthreads,
-                         long drain, long acq, long pub, long dpitch,
-                         long spitch);
-void halo_ar_oneshot_8rank_exact(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                long peer_scratch3, long peer_scratch4, long peer_scratch5,
-                                long peer_scratch6, long peer_flags0, long peer_flags1,
-                                long peer_flags2, long peer_flags3, long peer_flags4,
-                                long peer_flags5, long peer_flags6, long my_scratch,
-                                long my_flags, long seq_ctrs, long slot_stride16, long inp,
-                                long out, long n_elem, long dtype, long rank, long stream,
-                                long nblocks, long nthreads, long drain, long acq, long pub);
+void halo_ar_gather_3rank(long long peer_scratch0, long long peer_scratch1, long long peer_flags0,
+                         long long peer_flags1, long long my_scratch, long long my_flags, long long seq_ctrs,
+                         long long slot_stride16, long long inp, long long out, long long n_elem, long long dtype,
+                         long long rank, long long row_elems, long long stream, long long nblocks, long long nthreads,
+                         long long drain, long long acq, long long pub, long long dpitch,
+                         long long spitch);
+void halo_ar_oneshot_8rank_exact(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                long long peer_scratch3, long long peer_scratch4, long long peer_scratch5,
+                                long long peer_scratch6, long long peer_flags0, long long peer_flags1,
+                                long long peer_flags2, long long peer_flags3, long long peer_flags4,
+                                long long peer_flags5, long long peer_flags6, long long my_scratch,
+                                long long my_flags, long long seq_ctrs, long long slot_stride16, long long inp,
+                                long long out, long long n_elem, long long dtype, long long rank, long long stream,
+                                long long nblocks, long long nthreads, long long drain, long long acq, long long pub);
 // halo_ar_hc_write at four ranks: the 4-rank exact one-shot of `y` [M][n] bf16, in place, with
 // hc_write as its epilogue, byte-identical to that all-reduce then hc_write. Buffers, peer order,
 // flag values and slots match halo_ar_oneshot_4rank_exact, so the two (and the two-shots) may share
 // one instance. `irow`/`hrow` as halo_ar_hc_write; y is tight.
-void halo_ar_hc_write_4rank(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                           long peer_flags0, long peer_flags1, long peer_flags2,
-                           long my_scratch, long my_flags, long seq_ctrs, long slot_stride16,
-                           long y, long inj, long h, long M, long n, long hc, long irow,
-                           long hrow, long rank, long stream, long nblocks, long nthreads,
-                           long drain, long acq, long pub, long gate, long gate_ctr);
+void halo_ar_hc_write_4rank(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                           long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                           long long my_scratch, long long my_flags, long long seq_ctrs, long long slot_stride16,
+                           long long y, long long inj, long long h, long long M, long long n, long long hc, long long irow,
+                           long long hrow, long long rank, long long stream, long long nblocks, long long nthreads,
+                           long long drain, long long acq, long long pub, long long gate, long long gate_ctr);
 // halo_ar_hc_write_4rank with the MoE gather as its prologue, byte-identical to moe_gather, the
 // 4-rank exact all-reduce, then hc_write. Gather operands, `inv` and the grid rule are
 // halo_ar_gather_hc_write's; buffers, peer order, flag values and slots are
 // halo_ar_oneshot_4rank_exact's. Exact wire only.
-void halo_ar_gather_hc_write_4rank(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                  long peer_flags0, long peer_flags1, long peer_flags2,
-                                  long my_scratch, long my_flags, long seq_ctrs,
-                                  long slot_stride16, long y, long inj, long h, long M, long n,
-                                  long hc, long irow, long hrow, long ye, long ew, long sorted,
-                                  long sh, long sg, long ye_ld, long ew_ld, long sh_ld,
-                                  long sg_ld, long top_k, long sig, long rank, long stream,
-                                  long nblocks, long nthreads, long drain, long acq, long pub,
-                                  long inv, long gate, long gate_ctr);
+void halo_ar_gather_hc_write_4rank(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                  long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                  long long my_scratch, long long my_flags, long long seq_ctrs,
+                                  long long slot_stride16, long long y, long long inj, long long h, long long M, long long n,
+                                  long long hc, long long irow, long long hrow, long long ye, long long ew, long long sorted,
+                                  long long sh, long long sg, long long ye_ld, long long ew_ld, long long sh_ld,
+                                  long long sg_ld, long long top_k, long long sig, long long rank, long long stream,
+                                  long long nblocks, long long nthreads, long long drain, long long acq, long long pub,
+                                  long long inv, long long gate, long long gate_ctr);
 // The inverse slot table both widths' gather forms read at a prefill-sized call: inv[f] = the
 // sorted row holding slot f, -1 where none does, over T = M*top_k int32. One block, on `stream`.
 // Returns 0 or a negative / HIP error code.
-int  halo_ar_gather_inv(long inv, long sorted, long T, long stream);
+int  halo_ar_gather_inv(long long inv, long long sorted, long long T, long long stream);
 void halo_ar_wide_dims(int* max_blocks, int* nb_design, int* max_peers);
 
 // ---- all-reduce: two-shot, 3, 4 or 8 ranks over P2P ----------------------------------------
@@ -422,38 +422,38 @@ void halo_ar_wide_dims(int* max_blocks, int* nb_design, int* max_peers);
 // word offsets (2^28 elements is 2^26 words at fp32). A lower bound would send large prefill
 // chunks (e.g. 8192 tokens at Gemma 4's 2816 width, 23M-46M elements) to the one-shot.
 enum { HALO_AR_TWOSHOT_WIDE_MAX_ELEMS = 268435456, HALO_AR_TS_MAX_PIECES = 16 };
-void halo_ar_twoshot_3rank_exact(long peer_scratch0, long peer_scratch1, long peer_flags0,
-                                long peer_flags1, long my_scratch, long my_flags, long seq_ctrs,
-                                long slot_stride16, long inp, long out, long n_elem, long dtype,
-                                long rank, long stream, long nblocks, long nthreads, long drain,
-                                long acq, long pub);
-void halo_ar_twoshot_4rank_exact(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                long peer_flags0, long peer_flags1, long peer_flags2,
-                                long my_scratch, long my_flags, long seq_ctrs,
-                                long slot_stride16, long inp, long out, long n_elem, long dtype,
-                                long rank, long stream, long nblocks, long nthreads, long drain,
-                                long acq, long pub, long gate, long gate_ctr, long chain);
+void halo_ar_twoshot_3rank_exact(long long peer_scratch0, long long peer_scratch1, long long peer_flags0,
+                                long long peer_flags1, long long my_scratch, long long my_flags, long long seq_ctrs,
+                                long long slot_stride16, long long inp, long long out, long long n_elem, long long dtype,
+                                long long rank, long long stream, long long nblocks, long long nthreads, long long drain,
+                                long long acq, long long pub);
+void halo_ar_twoshot_4rank_exact(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                long long my_scratch, long long my_flags, long long seq_ctrs,
+                                long long slot_stride16, long long inp, long long out, long long n_elem, long long dtype,
+                                long long rank, long long stream, long long nblocks, long long nthreads, long long drain,
+                                long long acq, long long pub, long long gate, long long gate_ctr, long long chain);
 // The four-rank exact two-shot with both pushes coded losslessly at ~12.2 bits a bf16 value (the
 // same bytes out; halo_ar_twoshot_Nrank_exact.hip). halo_ar_twoshot_coded_ok says whether a message
 // and slot fit the coded form: bf16, shards of whole 256-value waves, two coded regions a slot.
-int halo_ar_twoshot_coded_ok(long n_elem, long dtype, long world, long slot_stride16);
-void halo_ar_twoshot_4rank_exact_coded(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                      long peer_flags0, long peer_flags1, long peer_flags2,
-                                      long my_scratch, long my_flags, long seq_ctrs,
-                                      long slot_stride16, long inp, long out, long n_elem,
-                                      long rank, long stream, long nblocks, long nthreads,
-                                      long drain, long acq, long pub, long gate, long gate_ctr,
-                                      long chain);
-void halo_ar_twoshot_8rank_exact(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                long peer_scratch3, long peer_scratch4, long peer_scratch5,
-                                long peer_scratch6, long peer_flags0, long peer_flags1,
-                                long peer_flags2, long peer_flags3, long peer_flags4,
-                                long peer_flags5, long peer_flags6, long my_scratch,
-                                long my_flags, long seq_ctrs, long slot_stride16, long inp,
-                                long out, long n_elem, long dtype, long rank, long stream,
-                                long nblocks, long nthreads, long drain, long acq, long pub,
-                                const int* shard_weights, long pieces, long timeline,
-                                long form);
+int halo_ar_twoshot_coded_ok(long long n_elem, long long dtype, long long world, long long slot_stride16);
+void halo_ar_twoshot_4rank_exact_coded(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                      long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                      long long my_scratch, long long my_flags, long long seq_ctrs,
+                                      long long slot_stride16, long long inp, long long out, long long n_elem,
+                                      long long rank, long long stream, long long nblocks, long long nthreads,
+                                      long long drain, long long acq, long long pub, long long gate, long long gate_ctr,
+                                      long long chain);
+void halo_ar_twoshot_8rank_exact(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                long long peer_scratch3, long long peer_scratch4, long long peer_scratch5,
+                                long long peer_scratch6, long long peer_flags0, long long peer_flags1,
+                                long long peer_flags2, long long peer_flags3, long long peer_flags4,
+                                long long peer_flags5, long long peer_flags6, long long my_scratch,
+                                long long my_flags, long long seq_ctrs, long long slot_stride16, long long inp,
+                                long long out, long long n_elem, long long dtype, long long rank, long long stream,
+                                long long nblocks, long long nthreads, long long drain, long long acq, long long pub,
+                                const int* shard_weights, long long pieces, long long timeline,
+                                long long form);
 // `form` is HALO_AR8_FORM_* (halo_ar_shards.h), the same on every rank: lockstep, ring or split,
 // all with the same bits. `timeline`, a diagnostic, is 0 or a device buffer of
 // nblocks * HALO_AR_TL_WORDS int64 that every block fills with wall-clock stamps (halo_ar_wide.h):
@@ -467,18 +467,18 @@ void halo_ar_twoshot_8rank_exact(long peer_scratch0, long peer_scratch1, long pe
 // loc_pack). numel must be whole 32-element groups, split over the ranks as evenly as they divide
 // (the first ng % ws shards one group longer), with every slot laid out for the longest shard.
 // The 4-rank entry still requires numel % 128 == 0, the even split.
-void halo_ar_twoshot_3rank_ti8(long peer_scratch0, long peer_scratch1, long peer_flags0,
-                              long peer_flags1, long my_scratch, long my_flags, long seq_ctrs,
-                              long slot_stride_bytes, long inp, long out, long n_elem,
-                              long dtype, long rank, long stream, long nblocks,
-                              long nthreads, long drain, long acq, long pub);
-void halo_ar_twoshot_4rank_ti8(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                              long peer_flags0, long peer_flags1, long peer_flags2,
-                              long my_scratch, long my_flags, long seq_ctrs,
-                              long slot_stride_bytes, long inp, long out, long n_elem,
-                              long dtype, long rank, long stream, long nblocks,
-                              long nthreads, long drain, long acq, long pub, long gate,
-                              long gate_ctr);
+void halo_ar_twoshot_3rank_ti8(long long peer_scratch0, long long peer_scratch1, long long peer_flags0,
+                              long long peer_flags1, long long my_scratch, long long my_flags, long long seq_ctrs,
+                              long long slot_stride_bytes, long long inp, long long out, long long n_elem,
+                              long long dtype, long long rank, long long stream, long long nblocks,
+                              long long nthreads, long long drain, long long acq, long long pub);
+void halo_ar_twoshot_4rank_ti8(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                              long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                              long long my_scratch, long long my_flags, long long seq_ctrs,
+                              long long slot_stride_bytes, long long inp, long long out, long long n_elem,
+                              long long dtype, long long rank, long long stream, long long nblocks,
+                              long long nthreads, long long drain, long long acq, long long pub, long long gate,
+                              long long gate_ctr);
 void halo_ar_ti8_dims(int* group, int* group_bytes);  // tiered-int8 wire only
 
 // ---- GEMM ----------------------------------------------------------------------------------
@@ -487,20 +487,20 @@ void halo_ar_ti8_dims(int* group, int* group_bytes);  // tiered-int8 wire only
 // heights, where the weight read is the whole cost. K divisible by SK with (K/SK) a multiple of
 // 8 and at most eight 256-element tiles; `nt` 1 streams the weight past the cache. Returns 0, or
 // negative on a shape it does not serve.
-int  halo_gemm_bf16_nt_m16(long a, long w, long c, int M, int K, int N, int WV, int SK, int nt,
-                          long stream);
+int  halo_gemm_bf16_nt_m16(long long a, long long w, long long c, int M, int K, int N, int WV, int SK, int nt,
+                          long long stream);
 int  halo_gemm_bf16_nt_m16_max_m(void);
 // Skinny bf16 GEMM for M up to 64: C[M,N] = A[M,K] @ W[N,K]^T with 16x16x16 WMMA, so a 16-wide K
 // step costs ceil(M/16) activation fragments and one weight fragment.
-void halo_gemm_bf16_nt_m64(long a, long w, long c, int M, int K, int N, int WV, int SK, int MB,
-                          long stream);
+void halo_gemm_bf16_nt_m64(long long a, long long w, long long c, int M, int K, int N, int WV, int SK, int MB,
+                          long long stream);
 int  halo_gemm_bf16_nt_m64_max_m(void);
 // The same GEMM at prefill row counts: LDS-staged tiles, eight waves a block, output bytes
 // identical to halo_gemm_bf16_nt_m64 at the same split count SK. `tile` picks the block: 1 = 128 x
 // 128, 2 = 64 x 64; halo_gemm_bf16_nt_tiled_arm is the automatic choice. K a multiple of 64.
 // Returns 0, negative on a shape it does not serve, or the launch's HIP error.
-int  halo_gemm_bf16_nt_tiled(long a, long w, long c, int M, int K, int N, int SK, int tile,
-                            long stream);
+int  halo_gemm_bf16_nt_tiled(long long a, long long w, long long c, int M, int K, int N, int SK, int tile,
+                            long long stream);
 int  halo_gemm_bf16_nt_tiled_arm(int M, int N);
 
 // Skinny GEMM with a 4-bit weight: C[M,N] = A[M,K] @ dequant(Wq)[N,K]^T, f16 A, bf16 C. The weight
@@ -509,16 +509,16 @@ int  halo_gemm_bf16_nt_tiled_arm(int M, int N);
 // path is one global_load_b128 per lane per four k steps. Wq is N*K/2 bytes; Wsz is one dword per
 // (row, group): the f16 scale low, the f16 of -(1024 + zero) high. N must be a multiple of 16 and
 // K divisible by SK * group().
-void halo_gemm_w4a16_nt_m64(long a, long wq, long wsz, long c, int M, int K, int N,
-                           int WV, int SK, int MB, int NPW, int NT, long stream);
+void halo_gemm_w4a16_nt_m64(long long a, long long wq, long long wsz, long long c, int M, int K, int N,
+                           int WV, int SK, int MB, int NPW, int NT, long long stream);
 int  halo_gemm_w4a16_nt_m64_max_m(void);
 int  halo_gemm_w4a16_nt_m64_group(void);
 
 // Skinny GEMM with an 8-bit weight: same fragment order, packed-block size and (scale, zero) dword
 // as halo_gemm_w4a16_nt_m64, with one packed block covering 32 K instead of 64. q in 0..255. Wq is
 // N*K bytes.
-void halo_gemm_w8a16_nt_m64(long a, long wq, long wsz, long c, int M, int K, int N,
-                           int WV, int SK, int MB, int NPW, int NT, long stream);
+void halo_gemm_w8a16_nt_m64(long long a, long long wq, long long wsz, long long c, int M, int K, int N,
+                           int WV, int SK, int MB, int NPW, int NT, long long stream);
 int  halo_gemm_w8a16_nt_m64_max_m(void);
 int  halo_gemm_w8a16_nt_m64_group(void);
 
@@ -534,35 +534,35 @@ int  halo_rowtopk_bf16_chunks(int N, int NCH);
 // [K/group][Mpad] group-major sums: the activation, quantiser and layout of
 // halo_gemm_w4a8_asym_nt_m64. Wq is N*K/4 bytes; Ws is the shared (f16 scale, f16 of
 // -(1024+zero)) dword per (row, group).
-void halo_gemm_w2a8_nt(long a, long ascale, long wq, long ws, long asum, long c,
-                      int M, int K, int N, int WV, int SK, int MB, int NPW, int NT, long stream);
+void halo_gemm_w2a8_nt(long long a, long long ascale, long long wq, long long ws, long long asum, long long c,
+                      int M, int K, int N, int WV, int SK, int MB, int NPW, int NT, long long stream);
 int  halo_gemm_w2a8_nt_group(void);
 
 // 4-bit weight, 8-bit activation. Signed 4-bit codes, per-row activation scale, int8 WMMA.
-void halo_gemm_w4a8_nt_m64(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                          int WV, int SK, int MB, int NPW, int NT, long stream);
+void halo_gemm_w4a8_nt_m64(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                          int WV, int SK, int MB, int NPW, int NT, long long stream);
 // Asymmetric variant: the WMMA reads the weight nibble unsigned and the stored zero point is
 // corrected with `asum` from halo_quant_act_i8_asum. Same packed weight and scale dword; the zero
 // is the f16 of -(1024 + zero) in its high half, the f16 kernel's encoding.
-void halo_gemm_w4a8_asym_nt_m64(long a, long ascale, long wq, long ws, long asum, long c,
+void halo_gemm_w4a8_asym_nt_m64(long long a, long long ascale, long long wq, long long ws, long long asum, long long c,
                                int M, int K, int N, int WV, int SK, int MB, int NPW, int NT,
-                               long stream);
+                               long long stream);
 // The same GEMM tiled for prefill batches, where the skinny kernel's 64-row block re-reads the
 // weight M/64 times. Same packed weight and pre-shuffled activation; N must be a multiple of 256
 // and K of the scale group. `variant` is one of the kernel's compiled tile arms (halo_rows.cpp,
 // kTileArms); 0 is the shipped default.
-void halo_gemm_w4a8_tiled(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                         long stream, int variant = 0);
+void halo_gemm_w4a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                         long long stream, int variant = 0);
 // Same kernel on the asymmetric grid: unsigned nibbles plus halo_quant_act_i8_asum's [G][Mpad] row
 // sums.
-void halo_gemm_w4a8_asym_tiled(long a, long ascale, long wq, long ws, long asum, long c, int M,
-                              int K, int N, long stream, int variant = 0);
+void halo_gemm_w4a8_asym_tiled(long long a, long long ascale, long long wq, long long ws, long long asum, long long c, int M,
+                              int K, int N, long long stream, int variant = 0);
 // The same GEMM for prefill row counts where the matrix pipe, not the weight stream, is the limit.
 // Same packed weight and rotated int8 activation as the tiled kernel; N a multiple of BN (256 at
 // the default shape), K of the scale group. The activation is stored half-major in LDS so one
 // `ds_load_b128` fetches two k steps, and the group fold is plain `v_fmac_f32` so VOPD can pair it.
-void halo_gemm_w4a8_prefill(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                           long stream, int variant = 0);
+void halo_gemm_w4a8_prefill(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                           long long stream, int variant = 0);
 int  halo_gemm_w4a8_nt_m64_max_m(void);
 int  halo_gemm_w4a8_nt_m64_group(void);
 
@@ -571,8 +571,8 @@ int  halo_gemm_w4a8_nt_m64_group(void);
 // the A side uses, with one f16 scale per (output row, group() of K) in an f16-only plane; the
 // per-row activation scale is applied at the store. `a` is the same permuted int8 buffer
 // halo_gemm_w4a8_nt_m64 reads. Wq is N*K bytes; Ws is N*K/group() f16.
-void halo_gemm_w8a8_nt_m64(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                          int WV, int SK, int MB, int NPW, int NT, long stream);
+void halo_gemm_w8a8_nt_m64(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                          int WV, int SK, int MB, int NPW, int NT, long long stream);
 int  halo_gemm_w8a8_nt_m64_max_m(void);
 int  halo_gemm_w8a8_nt_m64_group(void);
 int  halo_gemm_w8a8_nt_m64_kpb(void);
@@ -580,35 +580,35 @@ int  halo_gemm_w8a8_nt_m64_kpb(void);
 // weight M/(MB*16) times. Same packed weight and permuted activation; N a multiple of the variant's
 // BN (256 at the default shape), K of the scale group. Built on halo_gemm_w4a8_tiled's "unpack at
 // staging" path, whose LDS buffer already holds bytes.
-void halo_gemm_w8a8_tiled(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                         long stream, int variant = 0);
+void halo_gemm_w8a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                         long long stream, int variant = 0);
 
 // OCP-MXFP4 weight, fp8 activation. e2m1 elements with one E8M0 exponent per 32 K, folded
 // against a per-row reference exponent so the inner loop has no rescale; fp8 WMMA.
 // as_group 0 = one f32 activation scale per row, 128 = one per (row, 128 of K) at row stride as_rs.
-void halo_gemm_mxfp4a8_nt_m64(long a, long ascale, long wq, long ws, long wref, long c,
+void halo_gemm_mxfp4a8_nt_m64(long long a, long long ascale, long long wq, long long ws, long long wref, long long c,
                              int M, int K, int N, int WV, int SK, int MB, int NPW,
-                             int as_group, int as_rs, long stream,
+                             int as_group, int as_rs, long long stream,
                              int lda = 0, int ldws = 0, int ldc = 0);
 // libhalo only: the same launch reading the activation from a decoded bf16 plane it writes into
 // `scratch` first (at least M*K*2 bytes; smaller or null keeps the in-kernel decode). The rows
 // pass the op's scratch here; the bytes are the plain entry's.
-void halo_gemm_mxfp4a8_nt_m64_plane(long a, long ascale, long wq, long ws, long wref, long c,
+void halo_gemm_mxfp4a8_nt_m64_plane(long long a, long long ascale, long long wq, long long ws, long long wref, long long c,
                                    int M, int K, int N, int WV, int SK, int MB, int NPW,
-                                   int as_group, int as_rs, long stream, int lda, int ldws,
-                                   int ldc, long scratch, long scratch_bytes);
+                                   int as_group, int as_rs, long long stream, int lda, int ldws,
+                                   int ldc, long long scratch, long long scratch_bytes);
 int  halo_gemm_mxfp4a8_nt_m64_max_m(void);
 int  halo_gemm_mxfp4a8_nt_m64_group(void);
 // The same weight tiled for prefill: a 256-row block reads A fragments from a fragment-ordered copy
 // of the activation (`at`, written by halo_mxfp4a8_tile_a, at least halo_mxfp4a8_tile_a_bytes long)
 // and unpacks the weight once per K slab. TN (2 or 4, 0 = by M) is the per-wave column width in
 // 16-column fragments. as_group as halo_gemm_mxfp4a8_nt_m64.
-void halo_gemm_mxfp4a8_tiled(long at, long ascale, long wq, long ws, long wref, long c,
-                            int M, int K, int N, int TN, int as_group, int as_rs, long stream,
+void halo_gemm_mxfp4a8_tiled(long long at, long long ascale, long long wq, long long ws, long long wref, long long c,
+                            int M, int K, int N, int TN, int as_group, int as_rs, long long stream,
                             int ldws = 0, int ldc = 0);
 // `lda` is the activation's row pitch in bytes (0 = K), for a window of a wider plane.
-void halo_mxfp4a8_tile_a(long a, long at, int M, int K, long stream, int lda = 0);
-long halo_mxfp4a8_tile_a_bytes(int M, int K);
+void halo_mxfp4a8_tile_a(long long a, long long at, int M, int K, long long stream, int lda = 0);
+long long halo_mxfp4a8_tile_a_bytes(int M, int K);
 int  halo_gemm_mxfp4a8_tiled_group(void);
 // The decode band (M <= 128) is halo_rad_gemm_mxfp4a8_decode only: its split-K partial is the op's
 // scratch, which only the plugin ABI provides.
@@ -634,17 +634,17 @@ int  halo_gemm_mxfp4a8_decode_max_m(void);
 //
 // `w_ld` is bytes per weight row and `sw_ld` elements per scale row, 0 meaning tight. All return 0
 // or a negative code instead of throwing, since they are reachable from C consumers.
-int  halo_gemm_fp8a16_nt_m1(long a, long wq, long ws, long c,
-                           int M, int K, int N, int w_ld, int sw_ld, int rb, long stream);
+int  halo_gemm_fp8a16_nt_m1(long long a, long long wq, long long ws, long long c,
+                           int M, int K, int N, int w_ld, int sw_ld, int rb, long long stream);
 // The same GEMM for M <= halo_gemm_fp8a16_nt_m1_max_m(): M token rows against each weight row, so
 // the weight is read once. `a` is [M][K] with `a_ld` elements a row and `c` is [M][N] with `c_ld`
 // (0 = N). This is the speculative-verify width; the 16-wide fp8a8 tile needs a quantise launch
 // first and reaches a lower fraction of the memory ceiling on the same weight traffic.
-int  halo_gemm_fp8a16_nt_mt(long a, long wq, long ws, long c, int M, int K, int N,
-                           int a_ld, int c_ld, int w_ld, int sw_ld, long stream);
+int  halo_gemm_fp8a16_nt_mt(long long a, long long wq, long long ws, long long c, int M, int K, int N,
+                           int a_ld, int c_ld, int w_ld, int sw_ld, long long stream);
 /* The lm_head at fp8, scales interleaved in each row's tail; see the .hip for why that layout. */
-int  halo_logits_gemm_fp8(long a, long wq, long c, int M, int K, int N,
-                         int a_ld, int c_ld, int w_ld, long stream);
+int  halo_logits_gemm_fp8(long long a, long long wq, long long c, int M, int K, int N,
+                         int a_ld, int c_ld, int w_ld, long long stream);
 int  halo_gemm_fp8a16_nt_m1_block(void);
 int  halo_gemm_fp8a16_nt_m1_max_m(void);
 
@@ -654,10 +654,10 @@ int  halo_gemm_fp8a16_nt_m1_max_m(void);
 //
 // Split-K is not bit-comparable across settings: ksplit repartitions K, so the accumulation order
 // differs. Two runs of the same binary still agree.
-int  halo_gemm_fp8a8_nt_m16(long a, long ascale, long wq, long ws, long c,
+int  halo_gemm_fp8a8_nt_m16(long long a, long long ascale, long long wq, long long ws, long long c,
                            int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                           long scratch, long scratch_bytes, long stream);
-long halo_gemm_fp8a8_nt_m16_scratch(int M, int K, int N);
+                           long long scratch, long long scratch_bytes, long long stream);
+long long halo_gemm_fp8a8_nt_m16_scratch(int M, int K, int N);
 int  halo_gemm_fp8a8_nt_m16_max_m(void);
 // Test hook: pins the narrow tile's wave count, normally a launch heuristic over (N, M), for every
 // subsequent call on every thread; 0 restores the rule. Not for serving; halo_selftest holds it for
@@ -733,43 +733,43 @@ void halo_ar8_test_settings(const struct HaloAr8Settings* s);
 // Refuses, without fallback, any shape the fold does not fit: M past the band, K not a multiple of
 // 256, `nout` not a multiple of 128 (a block emits exactly one 128-column scale group), or a grid
 // the split rule would widen.
-int  halo_gemm_fp8a8_gated_nt_m16(long a, long ascale, long wq, long ws,
-                                 long q, long s, long y, int act,
+int  halo_gemm_fp8a8_gated_nt_m16(long long a, long long ascale, long long wq, long long ws,
+                                 long long q, long long s, long long y, int act,
                                  int M, int K, int nout,
                                  int a_ld, int sa_ld, int w_ld, int sw_ld,
-                                 int q_ld, int s_ld, int y_ld, long stream);
+                                 int q_ld, int s_ld, int y_ld, long long stream);
 int  halo_gemm_fp8a8_gated_nt_m16_max_m(void);
 // The narrow GEMM with a bias: `bias` bf16 [N], added to each output column's f32 accumulator before
 // its one rounding, and C written at row pitch `c_ld` (0 = N), so C may be a column slice of a wider
 // buffer. Never split. M up to halo_gemm_fp8a8_nt_m16_max_m(); K a multiple of 128, N of 16.
-int  halo_gemm_fp8a8_bias_nt_m16(long a, long ascale, long wq, long ws, long bias, long c,
+int  halo_gemm_fp8a8_bias_nt_m16(long long a, long long ascale, long long wq, long long ws, long long bias, long long c,
                                 int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                                int c_ld, long stream);
-int  halo_gemm_fp8a8_tiled(long a, long ascale, long wq, long ws, long c,
+                                int c_ld, long long stream);
+int  halo_gemm_fp8a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c,
                           int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                          long stream);
+                          long long stream);
 // The same two GEMMs at int8 codes for both operands (halo_gemm_fp8a8.hip's I8 instantiations):
 // the activation i8 with an f32 scale per (row, 128 K), the weight i8 in the same fragment order
 // with a bf16 scale per row per 128 K, tile-major: ws is [N/16][ceil(K/128)][16] (written by
 // halo_fp8_layout.cpp's i8 hooks); sw_ld is not read.
-int  halo_gemm_i8a8_nt_m16(long a, long ascale, long wq, long ws, long c,
+int  halo_gemm_i8a8_nt_m16(long long a, long long ascale, long long wq, long long ws, long long c,
                           int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                          long scratch, long scratch_bytes, long stream);
+                          long long scratch, long long scratch_bytes, long long stream);
 // The lm_head at int8 codes: halo_logits_gemm_fp8's row layout (codes, the row's bf16 scales in its
 // tail, the pad) with i8 codes and a scale per 128 columns.
-int  halo_logits_gemm_i8(long a, long wq, long c, int M, int K, int N, int a_ld, int c_ld,
-                        int w_ld, long stream);
-int  halo_gemm_i8a8_tiled(long a, long ascale, long wq, long ws, long c,
+int  halo_logits_gemm_i8(long long a, long long wq, long long c, int M, int K, int N, int a_ld, int c_ld,
+                        int w_ld, long long stream);
+int  halo_gemm_i8a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c,
                          int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                         long stream);
+                         long long stream);
 int  halo_gemm_fp8a8_block(void);
 
 // Per-(row, 128-column) symmetric E4M3 quantisation of a bf16 activation, read by the fp8a8 GEMMs.
 // Plain row-major output, unlike halo_quant_act_i8's fragment order: the fp8a8 GEMMs stage both
 // operands through the same byte copy and swizzle. The scale is amax/448, a dequant multiplier
 // like the checkpoint's weight_scale_inv, so the GEMM multiplies both scales and never divides.
-int  halo_quant_act_fp8(long a, long q, long s, int M, int K,
-                       int x_ld, int q_ld, int s_ld, long stream);
+int  halo_quant_act_fp8(long long a, long long q, long long s, int M, int K,
+                       int x_ld, int q_ld, int s_ld, long long stream);
 int  halo_quant_act_fp8_group(void);
 
 // The same quantiser fused into the pass that produced the row. Both write the bf16 output the
@@ -778,28 +778,28 @@ int  halo_quant_act_fp8_group(void);
 // `w_f32` gives the norm gain's width; `mode` is 0 for silu and 1 for sigmoid.
 // A non-null `res` is the fused_add_rms_norm form: `res += x`, rounded to bf16 and stored, then
 // normalised, bit-identical to the `add` + `rmsnorm` pair. It may alias `y`.
-int  halo_rmsnorm_quant_fp8(long x, long res, long w, long y, long q, long s, int M, int n,
+int  halo_rmsnorm_quant_fp8(long long x, long long res, long long w, long long y, long long q, long long s, int M, int n,
                            float eps, float wadd, int w_f32, int x_ld, int r_ld, int y_ld,
-                           int q_ld, int s_ld, long stream);
-int  halo_gated_quant_fp8(long gu, long y, long q, long s, int M, int n, int mode,
-                         int gu_ld, int y_ld, int q_ld, int s_ld, long stream);
+                           int q_ld, int s_ld, long long stream);
+int  halo_gated_quant_fp8(long long gu, long long y, long long q, long long s, int M, int n, int mode,
+                         int gu_ld, int y_ld, int q_ld, int s_ld, long long stream);
 // The two above with had_quant_act_i8g's quantiser on the pass instead (the `_had_quant_i8g`
 // forms): the width-128 Hadamard, then int8 codes at amax / 127 per (row, 128), for a weight at
 // i8a8h. `q` is int8, `n` a multiple of 128, and `y` keeps the unrotated bf16 value. The codes
 // are the producer + had_quant_act_i8g pair's bytes.
-int  halo_rmsnorm_had_quant_i8g(long x, long res, long w, long y, long q, long s, int M, int n,
+int  halo_rmsnorm_had_quant_i8g(long long x, long long res, long long w, long long y, long long q, long long s, int M, int n,
                                float eps, float wadd, int w_f32, int x_ld, int r_ld, int y_ld,
-                               int q_ld, int s_ld, long stream);
-int  halo_gated_had_quant_i8g(long gu, long y, long q, long s, int M, int n, int mode,
-                             int gu_ld, int y_ld, int q_ld, int s_ld, long stream);
+                               int q_ld, int s_ld, long long stream);
+int  halo_gated_had_quant_i8g(long long gu, long long y, long long q, long long s, int M, int n, int mode,
+                             int gu_ld, int y_ld, int q_ld, int s_ld, long long stream);
 // The activation is rounded to bf16 before the product, matching the unfused `sigmoid` then `mul`
 // pair with a bf16 buffer between them.
 // The same epilogue with the gate in a different buffer from what it scales, as in gated
 // attention: `x` is the attention output and the gate a column slice of the [q|gate] projection.
 // A row is then a (token, head) pair; both sources are a fixed stride apart and the scale plane
 // lands where the out projection reads it. `g` is passed already offset to the gate half.
-int  halo_gate_quant_fp8(long g, long x, long y, long q, long s, int M, int n, int mode,
-                        int g_ld, int x_ld, int y_ld, int q_ld, int s_ld, long stream);
+int  halo_gate_quant_fp8(long long g, long long x, long long y, long long q, long long s, int M, int n, int mode,
+                        int g_ld, int x_ld, int y_ld, int q_ld, int s_ld, long long stream);
 
 // The same norm with the preceding tensor-parallel all-reduce folded in. Every row-parallel
 // linear's output is all-reduced then normalised (128 adjacent dispatches per decode step); fused,
@@ -809,32 +809,32 @@ int  halo_gate_quant_fp8(long g, long x, long y, long q, long s, int M, int n, i
 // int8 twin halo_ar_ln_had_quant_i8 it has two wires: `wire` 0 is the exact bf16 payload, 6 the
 // rotated 6-bit one. Wire 6 needs `n` to be a multiple of halo_ar_rmsnorm_quant_fp8_chunk_elems()
 // so a chunk never straddles a row.
-int  halo_ar_rmsnorm_quant_fp8(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                              long seq_ctrs, long slot_stride16,
-                              long x, long res, long w, long y, long q, long s,
+int  halo_ar_rmsnorm_quant_fp8(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                              long long seq_ctrs, long long slot_stride16,
+                              long long x, long long res, long long w, long long y, long long q, long long s,
                               int M, int n, float eps, float wadd, int w_f32,
-                              int r_ld, int y_ld, int q_ld, int s_ld, long stream,
+                              int r_ld, int y_ld, int q_ld, int s_ld, long long stream,
                               int nblocks, int nthreads, int drain, int acq, int wire,
-                              long loc_pack, long loc_scale_off, long wp = 0);
+                              long long loc_pack, long long loc_scale_off, long long wp = 0);
 int  halo_ar_rmsnorm_quant_fp8_chunk_elems(void);
 // Its rotated int8 form, as halo_rmsnorm_had_quant_i8g: the reduction and the norm unchanged, the
 // norm's pass quantised by had_quant_act_i8g's rule. No post-norm. `group` 128, or IQ8R's 256
 // (ar_rmsnorm_had_quant_iq8r: one scale per 256 columns, n a multiple of 256).
-int  halo_ar_rmsnorm_had_quant_i8g(long peer_scratch, long my_scratch, long peer_flags,
-                                  long my_flags, long seq_ctrs, long slot_stride16,
-                                  long x, long res, long w, long y, long q, long s,
+int  halo_ar_rmsnorm_had_quant_i8g(long long peer_scratch, long long my_scratch, long long peer_flags,
+                                  long long my_flags, long long seq_ctrs, long long slot_stride16,
+                                  long long x, long long res, long long w, long long y, long long q, long long s,
                                   int M, int n, float eps, float wadd, int w_f32,
-                                  int r_ld, int y_ld, int q_ld, int s_ld, long stream,
+                                  int r_ld, int y_ld, int q_ld, int s_ld, long long stream,
                                   int nblocks, int nthreads, int drain, int acq, int wire,
-                                  long loc_pack, long loc_scale_off, int group = 128);
+                                  long long loc_pack, long long loc_scale_off, int group = 128);
 
 // The same IPC with the sandwich-norm junction after it (halo_rmsnorm_quant_i8.hip): post-norm of
 // the reduced `x` (`wp`), the residual add, the [1] scalar (`sc`), the norm (`w`) and the w4a8
 // GEMM's per-row int8 quantiser. Exact wire only; `x` is the message and takes no pitch.
-int  halo_ar_rmsnorm_quant_i8(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                             long seq_ctrs, long slot_stride16, long x, long res, long w, long wp,
-                             long sc, int sc_f32, long y, long q, long s, int M, int n, float eps,
-                             float wadd, int w_f32, int r_ld, int y_ld, long stream, int nblocks,
+int  halo_ar_rmsnorm_quant_i8(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                             long long seq_ctrs, long long slot_stride16, long long x, long long res, long long w, long long wp,
+                             long long sc, int sc_f32, long long y, long long q, long long s, int M, int n, float eps,
+                             float wadd, int w_f32, int r_ld, int y_ld, long long stream, int nblocks,
                              int drain, int acq, int grp = 0);
 // ...and at four ranks, on the wide family's transport: halo_ar_oneshot_4rank_exact's IPC
 // arguments (peers in ascending rank, this rank's own, the counters, the slot stride), `pub`, the
@@ -843,14 +843,14 @@ int  halo_ar_rmsnorm_quant_i8(long peer_scratch, long my_scratch, long peer_flag
 // counting on the two words at `tail_ctr` (ar_rmsnorm_quant_i8_tail_kernel). With `sp` 1 or 2 the
 // all-reduce split around the junction instead (ar_rmsnorm_quant_i8_sp_kernel): q and S on every
 // row, the residual on this rank's rows (every row at 2), `x` left as it came.
-int  halo_ar_rmsnorm_quant_i8_4rank(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                   long peer_flags0, long peer_flags1, long peer_flags2,
-                                   long my_scratch, long my_flags, long seq_ctrs,
-                                   long slot_stride16, long x, long res, long w, long wp, long sc,
-                                   int sc_f32, long y, long q, long s, int M, int n, float eps,
+int  halo_ar_rmsnorm_quant_i8_4rank(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                   long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                   long long my_scratch, long long my_flags, long long seq_ctrs,
+                                   long long slot_stride16, long long x, long long res, long long w, long long wp, long long sc,
+                                   int sc_f32, long long y, long long q, long long s, int M, int n, float eps,
                                    float wadd, int w_f32, int r_ld, int y_ld, int rank,
-                                   long stream, int nblocks, int drain, int acq, int pub,
-                                   long gate, long gate_ctr, long tail_ctr, int tail_nbt,
+                                   long long stream, int nblocks, int drain, int acq, int pub,
+                                   long long gate, long long gate_ctr, long long tail_ctr, int tail_nbt,
                                    int chain, int sp);
 
 // ---- sampling ----------------------------------------------------------------------------------
@@ -867,9 +867,9 @@ struct HaloSpecDraw {
 // `logits[pos*col_stride + v*row_stride]`, so either head layout is read without a transpose.
 // `query` may be 0; `u` is two uniforms a position. `n_vocab` is the full vocabulary: a
 // vocab-parallel rank gathers the other bands first, since a nucleus needs the whole distribution.
-int  halo_sample_chain_f32(long logits, long query, long u, long out,
+int  halo_sample_chain_f32(long long logits, long long query, long long u, long long out,
                           int M, int n_vocab, int row_stride, int col_stride,
-                          float temperature, float top_p, int top_k, float min_p, long stream);
+                          float temperature, float top_p, int top_k, float min_p, long long stream);
 
 // ---------------------------------------------------------------------------- the quantisers
 //
@@ -903,11 +903,11 @@ void halo_ar_ln_wire_dims(int* stage_bits, int* chunk_elems, int* chunk_bytes,
 // means the norm's own width), or -1 when no block count does. A block count below it is one the
 // launcher refuses.
 int  halo_ar_ln_blocks_min(int M, int K, int had, int nthreads, int wire);
-void halo_ar_ln_had_quant_i8(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                            long seq_ctrs, long slot_stride16,
-                            long x, long residual, long wgain, long out_bf16, long q, long s,
+void halo_ar_ln_had_quant_i8(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                            long long seq_ctrs, long long slot_stride16,
+                            long long x, long long residual, long long wgain, long long out_bf16, long long q, long long s,
                             int M, int K, int had, float eps, float wadd,
-                            long stream, int nblocks, int nthreads, int drain, int acq,
+                            long long stream, int nblocks, int nthreads, int drain, int acq,
                             int wire = 0);
 // An elementwise gated product, then the same Hadamard and int8 quantiser. Mode 0 is silu(a)*b
 // (down_proj's input, vLLM's silu_and_mul); mode 1 is sigmoid(a)*b (o_proj's input, since
@@ -936,8 +936,8 @@ void halo_ar_ln_had_quant_i8(long peer_scratch, long my_scratch, long peer_flags
 // `twos` selects the encoding: 1 for the symmetric grid's two's-complement code (value =
 // (n^8)-8, what radiance_w4.pack writes), 0 for the asymmetric grid's unsigned nibble minus a
 // per-group zero. They differ by bit 3; the wrong one agrees for n<8 and is off by 16 above.
-void halo_dequant_w4_bf16(long wq, long ws, long out, int N, int K, int group, int twos,
-                         long stream);
+void halo_dequant_w4_bf16(long long wq, long long ws, long long out, int N, int K, int group, int twos,
+                         long long stream);
 
 // ---- the small bf16 model ops (halo_model_bf16.hip) ---------------------------------------------
 //
@@ -952,68 +952,68 @@ void halo_dequant_w4_bf16(long wq, long ws, long out, int N, int K, int group, i
 // `vocab_off` is the first global row this rank holds: the table is a vocab-parallel slice and an
 // id outside it writes zeros, so summing the ranks reconstructs the embedding. 0 means the whole
 // table.
-int halo_embed_lookup_bf16(long tok, long wte, long x, int M, int n_embd, int n_vocab,
-                          int vocab_off, int x_ld, long stream);
+int halo_embed_lookup_bf16(long long tok, long long wte, long long x, int M, int n_embd, int n_vocab,
+                          int vocab_off, int x_ld, long long stream);
 // The same lookup with a runtime scale on found rows (x = table[id] * scale); 1.0 is the plain
 // copy, and a missed row still writes zero. Gemma 4 scales its embedding by sqrt(n_embd) at the
 // lookup rather than in the table.
-int halo_embed_lookup_bf16_scaled(long tok, long wte, long x, int M, int n_embd, int n_vocab,
-                                 int vocab_off, int x_ld, float scale, long stream);
-int halo_gather_rows_bf16(long x, long idx, long y, int M, int n, int src_rows,
-                         int x_ld, int y_ld, long stream);
+int halo_embed_lookup_bf16_scaled(long long tok, long long wte, long long x, int M, int n_embd, int n_vocab,
+                                 int vocab_off, int x_ld, float scale, long long stream);
+int halo_gather_rows_bf16(long long x, long long idx, long long y, int M, int n, int src_rows,
+                         int x_ld, int y_ld, long long stream);
 // y = x * rsqrt(mean(x^2) + eps) * (w + wadd). `wadd` is GemmaRMSNorm's `1 +`, added in f32 after
 // the bf16 load (see halo_rmsnorm_had_quant_i8). `w_f32` says whether the gain is f32 (as every
 // architecture plugin declares it) or bf16; the activation is bf16 either way.
-int halo_rmsnorm_bf16(long x, long w, long y, int M, int n, float eps, float wadd, int w_f32,
-                     int x_ld, int y_ld, long stream);
+int halo_rmsnorm_bf16(long long x, long long w, long long y, int M, int n, float eps, float wadd, int w_f32,
+                     int x_ld, int y_ld, long long stream);
 // y = x * rsqrt(mean(x^2) + eps): rmsnorm without the gain multiply, Gemma's value normalisation.
-int halo_rmsnorm_p_bf16(long x, long y, int M, int n, float eps, int x_ld, int y_ld, long stream);
+int halo_rmsnorm_p_bf16(long long x, long long y, int M, int n, float eps, int x_ld, int y_ld, long long stream);
 // `op` 0 sums, 1 multiplies. A `b_ld` of 0 broadcasts one row of n elements to every row (a bias
 // add).
-int halo_binary_bf16(long a, long b, long y, int M, int n, int op,
-                    int a_ld, int b_ld, int y_ld, long stream);
-int halo_sigmoid_bf16(long x, long y, int M, int n, int x_ld, int y_ld, long stream);
-int halo_fill_bf16(long y, int M, int n, int y_ld, float value, long stream);
-int halo_fill_f32(long y, int M, int n, int y_ld, float value, long stream);
+int halo_binary_bf16(long long a, long long b, long long y, int M, int n, int op,
+                    int a_ld, int b_ld, int y_ld, long long stream);
+int halo_sigmoid_bf16(long long x, long long y, int M, int n, int x_ld, int y_ld, long long stream);
+int halo_fill_bf16(long long y, int M, int n, int y_ld, float value, long long stream);
+int halo_fill_f32(long long y, int M, int n, int y_ld, float value, long long stream);
 // y[.., i] = silu(gu[.., i]) * gu[.., n + i]. The gate is the first half, the order rad-convert
 // fuses gate_proj and up_proj in.
-int halo_silu_mul_bf16(long gu, long y, int M, int n, int gu_ld, int y_ld, long stream);
+int halo_silu_mul_bf16(long long gu, long long y, int M, int n, int gu_ld, int y_ld, long long stream);
 // y[.., i] = gelu_tanh(gu[.., i]) * gu[.., n + i]. The gate is the first half; the tanh
 // approximation (Gemma's gelu_pytorch_tanh), not erf.
-int halo_gelu_mul_bf16(long gu, long y, int M, int n, int gu_ld, int y_ld, long stream);
+int halo_gelu_mul_bf16(long long gu, long long y, int M, int n, int gu_ld, int y_ld, long long stream);
 // In place over `n_rope_heads` consecutive heads of a row; later heads (the V heads of a fused
 // projection) are untouched. `gptj` 0 pairs i with i + rot/2 (NeoX, and mrope when every position
 // component is equal); 1 pairs 2i with 2i+1. `rot` may be less than head_dim: the frequency
 // exponent divides by `rot`, so the rotated prefix is a complete rotary of its own width.
-int halo_rope_bf16(long qkv, long pos, int M, int head_dim, int n_rope_heads, int rot, int gptj,
-                  float theta, float rscale, int row_pitch, long stream);
+int halo_rope_bf16(long long qkv, long long pos, int M, int head_dim, int n_rope_heads, int rot, int gptj,
+                  float theta, float rscale, int row_pitch, long long stream);
 // The multi-component rotary (docs/OPS.md, `rope`): `mode` 2 mrope, 3 imrope, 4 axial over
 // `sec[0..n_sec)`, component c of token m at pos[c * plane + m]. plane 0 is the call above.
 // `den` is the width the base ladder's exponent divides by: `rot` (the `rotary` ladder, the
 // default) or `head_dim` (the `head` ladder, the proportional variant). The `rope` row resolves it
 // from its `ladder` param; the plain form above passes `rot`.
-int halo_rope_mc_bf16(long qkv, long pos, int M, int head_dim, int n_rope_heads, int rot, int den,
+int halo_rope_mc_bf16(long long qkv, long long pos, int M, int head_dim, int n_rope_heads, int rot, int den,
                       int gptj, float theta, float rscale, int row_pitch, int mode, const int* sec,
-                      int n_sec, int plane, long stream);
+                      int n_sec, int plane, long long stream);
 // C[M,N] f32 = A[M,K] bf16 @ W[N,K]^T bf16, f32 accumulate. The output is f32 because the
 // engine's logits buffer is: a bf16 logit has eight mantissa bits, too coarse for a nucleus cut
 // that compares neighbouring probabilities. K must be a multiple of 8.
-int halo_logits_gemm_bf16(long a, long w, long c, int M, int K, int N, int a_ld, int c_ld,
-                         long stream);
+int halo_logits_gemm_bf16(long long a, long long w, long long c, int M, int K, int N, int a_ld, int c_ld,
+                         long long stream);
 // The same bytes from a wave per four vocabulary columns; K must be 4096.
-int halo_logits_gemm_bf16_cols(long a, long w, long c, int M, int K, int N, int a_ld, int c_ld,
-                              long stream);
+int halo_logits_gemm_bf16_cols(long long a, long long w, long long c, int M, int K, int N, int a_ld, int c_ld,
+                              long long stream);
 // Scatter into kv_cache[n_blocks, kv_heads, block_size, 2*head_dim]: K at [.., d], V at
 // [.., head_dim + d], slot decomposing as block = slot / block_size, offset = slot % block_size.
-int halo_kv_store_bf16(long k, long v, long slot, long kv, int M, int head_dim, int kv_heads,
-                      int block_size, int n_blocks, int k_ld, int v_ld, long stream);
+int halo_kv_store_bf16(long long k, long long v, long long slot, long long kv, int M, int head_dim, int kv_heads,
+                      int block_size, int n_blocks, int k_ld, int v_ld, long long stream);
 // The same scatter into an E4M3 cache, read by the fp8kv attention family. `k_scale` and `v_scale`
 // are the descales the reader multiplies by, so this divides by them; the read side has one per
 // (sequence, head), hence a caller constant here. 1.0 is vLLM's default and what the attention
 // kernels assume when their descale pointers are null. head_dim must be a multiple of 4.
-int halo_kv_store_fp8(long k, long v, long slot, long kv, int M, int head_dim, int kv_heads,
+int halo_kv_store_fp8(long long k, long long v, long long slot, long long kv, int M, int head_dim, int kv_heads,
                      int block_size, int n_blocks, int k_ld, int v_ld,
-                     float k_scale, float v_scale, long stream);
+                     float k_scale, float v_scale, long long stream);
 
 // ---- the decomposed sampler chain (halo_sample_stages_f32.hip) -----------------------------------
 //

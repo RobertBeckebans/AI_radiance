@@ -1823,7 +1823,7 @@ int Engine::step_loop() {
          * profiled step is several times slower. */
         static const int prof_every = [] {
             const char* v = std::getenv("RADIANCE_PROFILE_EVERY");
-            const int n = (v && *v) ? (int)std::strtol(v, nullptr, 10) : 32;
+            const int n = (v && *v) ? (int)std::strtoll(v, nullptr, 10) : 32;
             return n > 0 ? n : 32;
         }();
         if (cfg_.profile_ops && b->step > 0 && (b->step % prof_every) == 0)

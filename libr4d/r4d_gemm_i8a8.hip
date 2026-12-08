@@ -787,7 +787,7 @@ uint32_t narrow_mw(uint32_t n, uint32_t m) {
     /* `R4D_F8_MWLOG` prints each distinct (N, M) once, up to 64 (n_ff in a container is already
      * per rank, so the shapes must be read, not derived). */
     static const bool mwlog = [] { const char* v = std::getenv("R4D_F8_MWLOG");
-                                   return v && std::strtoul(v, nullptr, 10) != 0; }();
+                                   return v && std::strtoull(v, nullptr, 10) != 0; }();
     if (mwlog) {
         static std::mutex lm;
         static uint64_t seen[64];
@@ -876,12 +876,12 @@ extern "C" void r4d_gemm_i8a8_pin_split_waves(int waves) {
 // fixes the order K partials are summed in, so a row slice of a wider linear (N rows of a
 // split_n-row weight) passes the whole width to sum each output as the whole linear does: the
 // slice's outputs are then the linear's to the bit.
-static long m16_scratch(int M, int K, int N, int split_n) {
+static long long m16_scratch(int M, int K, int N, int split_n) {
     if (M <= 0 || K <= 0 || N <= 0 || M > r4d_gemm_i8a8_nt_m16_max_m()) return 0;
     uint32_t ck = 0;
     const uint32_t k2 = narrow_ksplit((uint32_t)(split_n > 0 ? split_n : N), (uint32_t)K,
                                       (uint32_t)M, &ck);
-    return k2 > 1 ? (long)k2 * M * N * (long)sizeof(float) : 0;
+    return k2 > 1 ? (long long)k2 * M * N * (long long)sizeof(float) : 0;
 }
 
 // C[M,N] = A[M,K] @ dequant(Wq)[N,K]^T for M <= 64, int8 codes on both sides.
@@ -894,9 +894,9 @@ static long m16_scratch(int M, int K, int N, int split_n) {
 //
 // Returns 0, or a negative code for a shape it does not serve. `scratch` may be 0. `split_n` is
 // m16_scratch's. `wide` selects the scale group: 256 (IQ8R, K a multiple of 256) over 128.
-static int gemm_i8a8_nt_m16_emit(long a, long ascale, long wq, long ws, long c,
+static int gemm_i8a8_nt_m16_emit(long long a, long long ascale, long long wq, long long ws, long long c,
                                  int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                                 long scratch, long scratch_bytes, RadStream stream, bool wide,
+                                 long long scratch, long long scratch_bytes, RadStream stream, bool wide,
                                  int split_n, bool chain) {
     int emit_rc = RAD_OK;
     if (!a || !ascale || !wq || !ws || !c) return -1;
@@ -962,7 +962,7 @@ static int gemm_i8a8_nt_m16_emit(long a, long ascale, long wq, long ws, long c,
     uint32_t ck = 0;
     uint32_t ksplit = narrow_ksplit((uint32_t)(split_n > 0 ? split_n : N), (uint32_t)K,
                                     (uint32_t)M, &ck);
-    const long need = ksplit > 1 ? (long)ksplit * M * N * (long)sizeof(float) : 0;
+    const long long need = ksplit > 1 ? (long long)ksplit * M * N * (long long)sizeof(float) : 0;
     if (need && (!scratch || scratch_bytes < need)) { ksplit = 1; ck = 0; }
 
     const dim3 grid(gx, 1, ksplit);
@@ -1030,35 +1030,35 @@ static int gemm_i8a8_nt_m16_emit(long a, long ascale, long wq, long ws, long c,
 // (gemm_8a8_prefill_kernel). No split-K: the grid is ceil(M/128) x N/128, hundreds of blocks at any
 // prefill shape.
 template <int RB = 0, uint32_t SB = kBlock>
-static int gemm_8a8_tiled(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                          int a_ld, int sa_ld, int w_ld, int sw_ld, long stream);
+static int gemm_8a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                          int a_ld, int sa_ld, int w_ld, int sw_ld, long long stream);
 
 // The int8 form: i8 codes for both operands and a bf16 weight scale per row per 128 K (ws is
 // [N][ceil(K/128)]).
-extern "C" int r4d_gemm_i8a8_tiled(long a, long ascale, long wq, long ws, long c,
+extern "C" int r4d_gemm_i8a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c,
                                    int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                                   long stream) {
+                                   long long stream) {
     return gemm_8a8_tiled<>(a, ascale, wq, ws, c, M, K, N, a_ld, sa_ld, w_ld, sw_ld, stream);
 }
 
 // The same with the weight's scale one per 8 rows and 128 K (each row of the plane holding its
 // block's value), folded as a block scale (gemm_8a8_prefill_kernel's RB).
-extern "C" int r4d_gemm_i8a8_rb8_tiled(long a, long ascale, long wq, long ws, long c,
+extern "C" int r4d_gemm_i8a8_rb8_tiled(long long a, long long ascale, long long wq, long long ws, long long c,
                                        int M, int K, int N, int a_ld, int sa_ld, int w_ld,
-                                       int sw_ld, long stream) {
+                                       int sw_ld, long long stream) {
     return gemm_8a8_tiled<8>(a, ascale, wq, ws, c, M, K, N, a_ld, sa_ld, w_ld, sw_ld, stream);
 }
 
 // The same at a weight scale per 32 rows, a wave's: one scale per wave.
-extern "C" int r4d_gemm_i8a8_rb32_tiled(long a, long ascale, long wq, long ws, long c,
+extern "C" int r4d_gemm_i8a8_rb32_tiled(long long a, long long ascale, long long wq, long long ws, long long c,
                                         int M, int K, int N, int a_ld, int sa_ld, int w_ld,
-                                        int sw_ld, long stream) {
+                                        int sw_ld, long long stream) {
     return gemm_8a8_tiled<32>(a, ascale, wq, ws, c, M, K, N, a_ld, sa_ld, w_ld, sw_ld, stream);
 }
 
 template <int RB, uint32_t SB>
-static int gemm_8a8_tiled(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                          int a_ld, int sa_ld, int w_ld, int sw_ld, long stream) {
+static int gemm_8a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                          int a_ld, int sa_ld, int w_ld, int sw_ld, long long stream) {
     if (!a || !ascale || !wq || !ws || !c) return -1;
     if (M <= 0 || K <= 0 || N <= 0) return -2;
     // Required: the fold assumes whole SB-column scale blocks, and a block's 128 weight rows are
@@ -1107,7 +1107,7 @@ extern "C" int r4d_rad_gemm_i8a8_m16(const RadArgs* a, RadStream stream) {
     const int e = gemm_i8a8_nt_m16_emit(
         r4d_addr(g.a), r4d_addr(g.ascale), r4d_addr(g.b), r4d_addr(g.bscale), r4d_addr(g.y),
         (int)g.M, (int)g.K, (int)g.N, (int)g.a_ld, (int)g.sa_ld, (int)g.w_ld, (int)g.sw_ld,
-        (long)(uintptr_t)a->scratch, (long)a->scratch_bytes, stream,
+        (long long)(uintptr_t)a->scratch, (long long)a->scratch_bytes, stream,
         g.group == R4D_I8_GROUP_WIDE,
         (int)r4d_geti_or(a, "split_n", 0), r4d_geti_or(a, "chain", 0) != 0);
     return e == 0 ? RAD_OK : RAD_E_SHAPE;
@@ -1188,11 +1188,11 @@ extern "C" int r4d_rad_gemm_i8a8_tiled(const RadArgs* a, RadStream s) {
         ? gemm_8a8_tiled<0, 256u>(
               r4d_addr(g.a), r4d_addr(g.ascale), r4d_addr(g.b), r4d_addr(g.bscale), r4d_addr(g.y),
               (int)g.M, (int)g.K, (int)g.N, (int)g.a_ld, (int)g.sa_ld, (int)g.w_ld, (int)g.sw_ld,
-              (long)(uintptr_t)s)
+              (long long)(uintptr_t)s)
         : r4d_gemm_i8a8_tiled(
         r4d_addr(g.a), r4d_addr(g.ascale), r4d_addr(g.b), r4d_addr(g.bscale), r4d_addr(g.y),
         (int)g.M, (int)g.K, (int)g.N, (int)g.a_ld, (int)g.sa_ld, (int)g.w_ld, (int)g.sw_ld,
-        (long)(uintptr_t)s);
+        (long long)(uintptr_t)s);
     return e == 0 ? RAD_OK : RAD_E_SHAPE;
 }
 
@@ -1225,7 +1225,7 @@ extern "C" int r4d_rad_gemm_i8a8_rb8_tiled(const RadArgs* a, RadStream s) {
     const int e = r4d_gemm_i8a8_rb8_tiled(
         r4d_addr(g.a), r4d_addr(g.ascale), r4d_addr(g.b), r4d_addr(g.bscale), r4d_addr(g.y),
         (int)g.M, (int)g.K, (int)g.N, (int)g.a_ld, (int)g.sa_ld, (int)g.w_ld, (int)g.sw_ld,
-        (long)(uintptr_t)s);
+        (long long)(uintptr_t)s);
     return e == 0 ? RAD_OK : RAD_E_SHAPE;
 }
 
@@ -1236,7 +1236,7 @@ extern "C" int r4d_rad_gemm_i8a8_rb32_tiled(const RadArgs* a, RadStream s) {
     const int e = r4d_gemm_i8a8_rb32_tiled(
         r4d_addr(g.a), r4d_addr(g.ascale), r4d_addr(g.b), r4d_addr(g.bscale), r4d_addr(g.y),
         (int)g.M, (int)g.K, (int)g.N, (int)g.a_ld, (int)g.sa_ld, (int)g.w_ld, (int)g.sw_ld,
-        (long)(uintptr_t)s);
+        (long long)(uintptr_t)s);
     return e == 0 ? RAD_OK : RAD_E_SHAPE;
 }
 

@@ -116,6 +116,14 @@ function(rad_add_plugin name kind)
   set_target_properties(${name} PROPERTIES
     PREFIX "" OUTPUT_NAME "${name}"
     LIBRARY_OUTPUT_DIRECTORY ${RAD_PLUGIN_OUT}/${kind})
+  if(WIN32)
+    # A DLL exports nothing unless told to, and binds the host's C ABI through an import library
+    # (win/RadWindows.cmake).
+    set_target_properties(${name} PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+    if(TARGET rad_host_import)
+      target_link_libraries(${name} PRIVATE rad_host_import)
+    endif()
+  endif()
   if(RAD_HIP_FOUND AND P_HIP_SOURCES)
     rad_hipify(${name} ${P_GPU_TARGETS})
   endif()

@@ -325,7 +325,7 @@ void Front::remove(const std::string& name) {
         changed_.notify_all();
         changed_.wait(lk, [&] { return e->leases == 0 && e->waiting == 0; });
         for (size_t j = 0; j < entries_.size(); ++j)
-            if (entries_[j].get() == e) { entries_.erase(entries_.begin() + (long)j); break; }
+            if (entries_[j].get() == e) { entries_.erase(entries_.begin() + (long long)j); break; }
         return;
     }
 }

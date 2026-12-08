@@ -239,10 +239,10 @@ __device__ __forceinline__ void r4d_ar_twoshot_wide_exact_body(
 // us at the plain lane launch (2 x 256) against 996 us coded at 4 x 1024, with the GEMM beside it
 // 746 -> 724 us. Below 1024 threads a launch codes too slowly (2 x 256: 2492 us).
 struct R4dArcRegion { unsigned* packed; unsigned* bases; int4* shadow; };
-__host__ __device__ constexpr size_t r4d_arc_shadow_off(long SL) {
+__host__ __device__ constexpr size_t r4d_arc_shadow_off(long long SL) {
   return ((size_t)12 * SL + (size_t)SL / 8 + 15) & ~(size_t)15;
 }
-__host__ __device__ constexpr size_t r4d_arc_region_bytes(long SL) {
+__host__ __device__ constexpr size_t r4d_arc_region_bytes(long long SL) {
   return (r4d_arc_shadow_off(SL) + (size_t)16 * SL + 255) & ~(size_t)255;
 }
 __device__ __forceinline__ R4dArcRegion r4d_arc_region(const void* p, int SL) {
@@ -419,32 +419,32 @@ __global__ void r4dchain_ar_twoshot_coded(R4D_ARTC_PARAMS) {
 
 // --- host side ---
 template <int WS>
-static void ar_twoshot_launch(const long* peer_scratch, const long* peer_flags, long my_scratch,
-                              long my_flags, long seq_ctrs, long slot_stride16, long inp,
-                              long out, long n_elem, long dtype, long rank, long stream_i,
-                              long nblocks, long nthreads, long drain, long acq, long pub,
-                              long gate, long gate_ctr, const int* shard_weights,
-                              long pieces, long timeline, long form, bool chain = false) {
+static void ar_twoshot_launch(const long long* peer_scratch, const long long* peer_flags, long long my_scratch,
+                              long long my_flags, long long seq_ctrs, long long slot_stride16, long long inp,
+                              long long out, long long n_elem, long long dtype, long long rank, long long stream_i,
+                              long long nblocks, long long nthreads, long long drain, long long acq, long long pub,
+                              long long gate, long long gate_ctr, const int* shard_weights,
+                              long long pieces, long long timeline, long long form, bool chain = false) {
   constexpr int NPEERS = WS - 1;
   if (rank < 0 || rank >= WS)
     throw std::runtime_error("all_reduce: rank " + std::to_string(rank) +
                              " out of range for the " + std::to_string(WS) +
                              " ranks this entry point is compiled for");
   const int esize = (dtype == 2) ? 4 : 2;
-  const long nbytes = (long)n_elem * esize;
+  const long long nbytes = (long long)n_elem * esize;
   if (nbytes % 16 != 0) throw std::runtime_error("all_reduce: n_elem*esize not 16B-aligned");
   if (n_elem > R4D_AR_TWOSHOT_WIDE_MAX_ELEMS)
     throw std::runtime_error("all_reduce: n_elem " + std::to_string(n_elem) +
                              " exceeds the twoshot band (" +
                              std::to_string(R4D_AR_TWOSHOT_WIDE_MAX_ELEMS) +
                              " elems); use the fallback path");
-  const long n16 = nbytes / 16;
+  const long long n16 = nbytes / 16;
   if (!shard_weights && n16 < WS)
     throw std::runtime_error("all_reduce: message (" + std::to_string(n16) +
                              " 16B words) is shorter than one word a rank");
   if (n16 < 1) throw std::runtime_error("all_reduce: empty message");
   if (shard_weights) {
-    long wsum = 0;
+    long long wsum = 0;
     for (int s = 0; s < WS; ++s) {
       if (shard_weights[s] < 0 || shard_weights[s] > R4D_AR_SHARD_WEIGHT_MAX)
         throw std::runtime_error("all_reduce: shard weight out of range");
@@ -452,13 +452,13 @@ static void ar_twoshot_launch(const long* peer_scratch, const long* peer_flags, 
     }
     if (wsum <= 0) throw std::runtime_error("all_reduce: shard weights sum to zero");
   }
-  long off[WS + 1];
-  const long sh_max = r4d_ar_shard_table(n16, WS, shard_weights, off);
+  long long off[WS + 1];
+  const long long sh_max = r4d_ar_shard_table(n16, WS, shard_weights, off);
   R4DArShardOff<WS> sh{};
   for (int s = 0; s <= WS; ++s) sh.off[s] = (int)off[s];
   sh.sh_max = (int)sh_max;
   // regions A and B each hold the longest shard
-  if (2 * sh_max > (long)slot_stride16)
+  if (2 * sh_max > (long long)slot_stride16)
     throw std::runtime_error("all_reduce: shard (" + std::to_string(sh_max) +
                              " 16B words) needs 2x inside the per-source slot stride (" +
                              std::to_string(slot_stride16) + ")");
@@ -478,7 +478,7 @@ static void ar_twoshot_launch(const long* peer_scratch, const long* peer_flags, 
     throw std::runtime_error("all_reduce: form " + std::to_string(form) + " at " +
                              std::to_string(WS) + " ranks (ring and split are eight-rank forms)");
   // a block's share of the longest shard bounds the pieces worth a handshake each
-  const long words_a_block = (sh_max + nb - 1) / nb;
+  const long long words_a_block = (sh_max + nb - 1) / nb;
   const int np = (int)(pieces < words_a_block ? pieces : words_a_block);
 
   R4DArWidePeers<int4, NPEERS> peers{};
@@ -493,11 +493,11 @@ static void ar_twoshot_launch(const long* peer_scratch, const long* peer_flags, 
 
   // Checked against the allocations: scratch backs 2*WS slots of the stride, flags one word per
   // (block, source rank), seq a handshake and a parity word per block of capacity (r4d_ar_seq.h).
-  const long slot_bytes = 2L * WS * (long)slot_stride16 * 16;
-  const long flag_bytes = (long)nb * WS * (long)sizeof(unsigned int);
+  const long long slot_bytes = 2LL * WS * (long long)slot_stride16 * 16;
+  const long long flag_bytes = (long long)nb * WS * (long long)sizeof(unsigned int);
   r4d_ar_check_extent(my_scratch, slot_bytes, "all_reduce", "my_scratch");
   r4d_ar_check_extent(my_flags, flag_bytes, "all_reduce", "my_flags");
-  r4d_ar_check_extent(seq_ctrs, 2L * R4D_AR_WIDE_MAX_BLOCKS * (long)sizeof(unsigned int),
+  r4d_ar_check_extent(seq_ctrs, 2LL * R4D_AR_WIDE_MAX_BLOCKS * (long long)sizeof(unsigned int),
                       "all_reduce", "seq_ctrs");
   for (int i = 0; i < NPEERS; ++i) {
     r4d_ar_check_extent(peer_scratch[i], slot_bytes, "all_reduce", "peer scratch");
@@ -539,65 +539,65 @@ static void ar_twoshot_launch(const long* peer_scratch, const long* peer_flags, 
 #undef R4D_AR_TS_LAUNCH_F
 }
 
-void r4d_ar_twoshot_3rank_exact(long peer_scratch0, long peer_scratch1, long peer_flags0,
-                                long peer_flags1, long my_scratch, long my_flags, long seq_ctrs,
-                                long slot_stride16, long inp, long out, long n_elem, long dtype,
-                                long rank, long stream, long nblocks, long nthreads, long drain,
-                                long acq, long pub) {
-  const long ps[2] = {peer_scratch0, peer_scratch1};
-  const long pf[2] = {peer_flags0, peer_flags1};
+void r4d_ar_twoshot_3rank_exact(long long peer_scratch0, long long peer_scratch1, long long peer_flags0,
+                                long long peer_flags1, long long my_scratch, long long my_flags, long long seq_ctrs,
+                                long long slot_stride16, long long inp, long long out, long long n_elem, long long dtype,
+                                long long rank, long long stream, long long nblocks, long long nthreads, long long drain,
+                                long long acq, long long pub) {
+  const long long ps[2] = {peer_scratch0, peer_scratch1};
+  const long long pf[2] = {peer_flags0, peer_flags1};
   /* No link gate at three ranks: the row answers 1, the engine releases by barrier. */
   ar_twoshot_launch<3>(ps, pf, my_scratch, my_flags, seq_ctrs, slot_stride16, inp, out, n_elem,
-                       dtype, rank, stream, nblocks, nthreads, drain, acq, pub, 0L, 0L, nullptr,
-                       1L, 0L, 0L);
+                       dtype, rank, stream, nblocks, nthreads, drain, acq, pub, 0LL, 0LL, nullptr,
+                       1LL, 0LL, 0LL);
 }
 
-void r4d_ar_twoshot_4rank_exact(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                long peer_flags0, long peer_flags1, long peer_flags2,
-                                long my_scratch, long my_flags, long seq_ctrs,
-                                long slot_stride16, long inp, long out, long n_elem, long dtype,
-                                long rank, long stream, long nblocks, long nthreads, long drain,
-                                long acq, long pub, long gate, long gate_ctr, long chain) {
+void r4d_ar_twoshot_4rank_exact(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                long long my_scratch, long long my_flags, long long seq_ctrs,
+                                long long slot_stride16, long long inp, long long out, long long n_elem, long long dtype,
+                                long long rank, long long stream, long long nblocks, long long nthreads, long long drain,
+                                long long acq, long long pub, long long gate, long long gate_ctr, long long chain) {
   r4d_ar_twoshot_4rank_exact_w(peer_scratch0, peer_scratch1, peer_scratch2, peer_flags0,
                                peer_flags1, peer_flags2, my_scratch, my_flags, seq_ctrs,
                                slot_stride16, inp, out, n_elem, dtype, rank, stream, nblocks,
                                nthreads, drain, acq, pub, gate, gate_ctr, chain, nullptr);
 }
 
-void r4d_ar_twoshot_4rank_exact_w(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                  long peer_flags0, long peer_flags1, long peer_flags2,
-                                  long my_scratch, long my_flags, long seq_ctrs,
-                                  long slot_stride16, long inp, long out, long n_elem, long dtype,
-                                  long rank, long stream, long nblocks, long nthreads, long drain,
-                                  long acq, long pub, long gate, long gate_ctr, long chain,
+void r4d_ar_twoshot_4rank_exact_w(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                  long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                  long long my_scratch, long long my_flags, long long seq_ctrs,
+                                  long long slot_stride16, long long inp, long long out, long long n_elem, long long dtype,
+                                  long long rank, long long stream, long long nblocks, long long nthreads, long long drain,
+                                  long long acq, long long pub, long long gate, long long gate_ctr, long long chain,
                                   const int* shard_weights) {
-  const long ps[3] = {peer_scratch0, peer_scratch1, peer_scratch2};
-  const long pf[3] = {peer_flags0, peer_flags1, peer_flags2};
+  const long long ps[3] = {peer_scratch0, peer_scratch1, peer_scratch2};
+  const long long pf[3] = {peer_flags0, peer_flags1, peer_flags2};
   ar_twoshot_launch<4>(ps, pf, my_scratch, my_flags, seq_ctrs, slot_stride16, inp, out, n_elem,
                        dtype, rank, stream, nblocks, nthreads, drain, acq, pub, gate, gate_ctr,
-                       shard_weights, 1L, 0L, 0L, chain != 0);
+                       shard_weights, 1LL, 0LL, 0LL, chain != 0);
 }
 
 /* The coded form's conditions: bf16, a message that shards evenly into whole waves' 32 chunks
  * (256 values) a rank, and a slot that holds two coded regions. */
-int r4d_ar_twoshot_coded_ok(long n_elem, long dtype, long world, long slot_stride16) {
+int r4d_ar_twoshot_coded_ok(long long n_elem, long long dtype, long long world, long long slot_stride16) {
   if (dtype != 0 || world <= 0 || n_elem % (world * 256) != 0) return 0;
-  const long SL = n_elem / 8 / world;
+  const long long SL = n_elem / 8 / world;
   return 2 * r4d_arc_region_bytes(SL) <= (size_t)slot_stride16 * 16 ? 1 : 0;
 }
 
-void r4d_ar_twoshot_4rank_exact_coded(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                      long peer_flags0, long peer_flags1, long peer_flags2,
-                                      long my_scratch, long my_flags, long seq_ctrs,
-                                      long slot_stride16, long inp, long out, long n_elem,
-                                      long rank, long stream, long nblocks, long nthreads,
-                                      long drain, long acq, long pub, long gate, long gate_ctr,
-                                      long chain) {
+void r4d_ar_twoshot_4rank_exact_coded(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                      long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                      long long my_scratch, long long my_flags, long long seq_ctrs,
+                                      long long slot_stride16, long long inp, long long out, long long n_elem,
+                                      long long rank, long long stream, long long nblocks, long long nthreads,
+                                      long long drain, long long acq, long long pub, long long gate, long long gate_ctr,
+                                      long long chain) {
   constexpr int WS = 4;
   if (!r4d_ar_twoshot_coded_ok(n_elem, 0, WS, slot_stride16))
     throw std::runtime_error("all_reduce (coded): message or slot outside the coded form");
   if (rank < 0 || rank >= WS) throw std::runtime_error("all_reduce (coded): rank out of range");
-  const long n16 = n_elem / 8, SL = n16 / WS;
+  const long long n16 = n_elem / 8, SL = n16 / WS;
   int nb = (int)nblocks;
   if (nb < 1) nb = 4;
   if (nb > R4D_AR_WIDE_MAX_BLOCKS) nb = R4D_AR_WIDE_MAX_BLOCKS;
@@ -607,8 +607,8 @@ void r4d_ar_twoshot_4rank_exact_coded(long peer_scratch0, long peer_scratch1, lo
   if (nt > 1024) nt = 1024;
   nt &= ~31;
   R4DArWidePeers<int4, WS - 1> peers{};
-  const long ps[3] = {peer_scratch0, peer_scratch1, peer_scratch2};
-  const long pf[3] = {peer_flags0, peer_flags1, peer_flags2};
+  const long long ps[3] = {peer_scratch0, peer_scratch1, peer_scratch2};
+  const long long pf[3] = {peer_flags0, peer_flags1, peer_flags2};
   for (int i = 0; i < WS - 1; ++i) {
     if (!ps[i] || !pf[i]) throw std::runtime_error("all_reduce (coded): null peer pointer");
     peers.scratch[i] = (int4*)ps[i];
@@ -622,22 +622,22 @@ void r4d_ar_twoshot_4rank_exact_coded(long peer_scratch0, long peer_scratch1, lo
       (int)pub, (long long*)gate, (unsigned int*)gate_ctr);
 }
 
-void r4d_ar_twoshot_8rank_exact(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                long peer_scratch3, long peer_scratch4, long peer_scratch5,
-                                long peer_scratch6, long peer_flags0, long peer_flags1,
-                                long peer_flags2, long peer_flags3, long peer_flags4,
-                                long peer_flags5, long peer_flags6, long my_scratch,
-                                long my_flags, long seq_ctrs, long slot_stride16, long inp,
-                                long out, long n_elem, long dtype, long rank, long stream,
-                                long nblocks, long nthreads, long drain, long acq, long pub,
-                                const int* shard_weights, long pieces, long timeline,
-                                long form) {
-  const long ps[7] = {peer_scratch0, peer_scratch1, peer_scratch2, peer_scratch3,
+void r4d_ar_twoshot_8rank_exact(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                long long peer_scratch3, long long peer_scratch4, long long peer_scratch5,
+                                long long peer_scratch6, long long peer_flags0, long long peer_flags1,
+                                long long peer_flags2, long long peer_flags3, long long peer_flags4,
+                                long long peer_flags5, long long peer_flags6, long long my_scratch,
+                                long long my_flags, long long seq_ctrs, long long slot_stride16, long long inp,
+                                long long out, long long n_elem, long long dtype, long long rank, long long stream,
+                                long long nblocks, long long nthreads, long long drain, long long acq, long long pub,
+                                const int* shard_weights, long long pieces, long long timeline,
+                                long long form) {
+  const long long ps[7] = {peer_scratch0, peer_scratch1, peer_scratch2, peer_scratch3,
                       peer_scratch4, peer_scratch5, peer_scratch6};
-  const long pf[7] = {peer_flags0, peer_flags1, peer_flags2, peer_flags3,
+  const long long pf[7] = {peer_flags0, peer_flags1, peer_flags2, peer_flags3,
                       peer_flags4, peer_flags5, peer_flags6};
   /* No link gate at eight ranks: the row answers 1, the engine releases by barrier. */
   ar_twoshot_launch<8>(ps, pf, my_scratch, my_flags, seq_ctrs, slot_stride16, inp, out, n_elem,
-                       dtype, rank, stream, nblocks, nthreads, drain, acq, pub, 0L, 0L,
+                       dtype, rank, stream, nblocks, nthreads, drain, acq, pub, 0LL, 0LL,
                        shard_weights, pieces, timeline, form);
 }

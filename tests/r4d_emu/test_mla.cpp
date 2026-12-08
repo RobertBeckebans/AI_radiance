@@ -278,7 +278,7 @@ int run(const Case& c, std::mt19937& rng) {
             continue;
         }
         double max_err = 0;
-        long bad = 0;
+        long long bad = 0;
         for (size_t i = 0; i < out.size(); ++i) {
             const float got = rad_bf16_to_f32(out[i]);
             const double e = std::fabs(got - want[i]);
@@ -328,7 +328,7 @@ int run(const Case& c, std::mt19937& rng) {
             }
         }
         std::printf("%-40s %-5s M %3d H %2d blocks %3d  passes %5llu raster %5llu second %5llu  "
-                    "max_abs %.2e  bad %ld%s  %s\n",
+                    "max_abs %.2e  bad %lld%s  %s\n",
                     c.name.c_str(), pairing, M, H, B, stats[0], stats[2], stats[1], max_err, bad,
                     note.c_str(), ok ? "PASS" : "FAIL");
         fails += !ok;
@@ -398,7 +398,7 @@ int run_rows(const Case& c, std::mt19937& rng) {
             continue;
         }
         double max_err = 0;
-        long bad = 0;
+        long long bad = 0;
         for (size_t i = 0; i < out.size(); ++i) {
             const float got = rad_bf16_to_f32(out[i]);
             const double e = std::fabs(got - want[i]);
@@ -422,7 +422,7 @@ int run_rows(const Case& c, std::mt19937& rng) {
             note = "  (differs from form 3)";
             ok = false;
         }
-        std::printf("%-40s form %d M %3d H %2d blocks %3d  max_abs %.2e  bad %ld%s  %s\n",
+        std::printf("%-40s form %d M %3d H %2d blocks %3d  max_abs %.2e  bad %lld%s  %s\n",
                     c.name.c_str(), form, M, H, B, max_err, bad, note.c_str(), ok ? "PASS" : "FAIL");
         fails += !ok;
     }
@@ -554,7 +554,7 @@ int run_split(const char* name, int world, int fresh_rows, std::mt19937& rng) {
         std::printf("%-40s the gathered runs do not land on their rows  FAIL\n", name);
         ++fails;
     }
-    long bad[2] = { 0, 0 };
+    long long bad[2] = { 0, 0 };
     double max_err[2] = { 0, 0 }, apart = 0;
     for (size_t i = 0; i < want.size(); ++i) {
         const float got[2] = { rad_bf16_to_f32(heads_out[i]), rad_bf16_to_f32(rows_out[i]) };
@@ -566,8 +566,8 @@ int run_split(const char* name, int world, int fresh_rows, std::mt19937& rng) {
         apart = std::max(apart, (double)std::fabs(got[0] - got[1]));
     }
     const bool ok = !fails && !bad[0] && !bad[1];
-    std::printf("%-40s T %3d world %d run %2d last %2d  heads max_abs %.2e bad %ld  rows max_abs "
-                "%.2e bad %ld  apart %.2e  %s\n",
+    std::printf("%-40s T %3d world %d run %2d last %2d  heads max_abs %.2e bad %lld  rows max_abs "
+                "%.2e bad %lld  apart %.2e  %s\n",
                 name, T, world, run, T - (world - 1) * run, max_err[0], bad[0], max_err[1], bad[1],
                 apart, ok ? "PASS" : "FAIL");
     return !ok;
@@ -627,7 +627,7 @@ int run_rowwise(std::mt19937& rng) {
                                          "16-head tile", &m16 },
                                      { "rows kernel", &rows } }) {
         int same_even = 0, same_odd = 0, max_ulp = 0;
-        long diff = 0;
+        long long diff = 0;
         double max_abs = 0;
         for (size_t i = 0; i < head.size(); ++i)
             max_abs = std::max(max_abs, (double)std::fabs(rad_bf16_to_f32((*got)[i]) -
@@ -645,7 +645,7 @@ int run_rowwise(std::mt19937& rng) {
         /* The 16-head tile must give the union's first rows bit for bit. */
         const bool ok = std::strcmp(name, "16-head tile") || same_even == M / 2;
         std::printf("rowwise: %-12s vs head form (union pairs): rows bit-identical %d/%d first, "
-                    "%d/%d second of a pair; %ld of %d elements differ, at most %d bf16 steps, "
+                    "%d/%d second of a pair; %lld of %d elements differ, at most %d bf16 steps, "
                     "max abs %.2e  %s\n",
                     name, same_even, M / 2, same_odd, M / 2, diff, M * H * D, max_ulp, max_abs,
                     ok ? "PASS" : "FAIL");
@@ -833,7 +833,7 @@ int run_paged_tile(const char* name, int heads, int bs, const std::vector<int>& 
                     if (pageid < 0 || pageid >= pages) continue;
                     acc += p[(size_t)t] * (double)f32(kvb[((size_t)pageid * bs + t % bs) * rs + c]);
                 }
-                const long at = ((long)r * heads + h) * D + c;
+                const long long at = ((long long)r * heads + h) * D + c;
                 float v = den > 0 ? (float)(acc / den) : 0.0f;
                 if (gated) v = f32(bf16(v)) * g;
                 want[(size_t)at] = (double)f32(bf16(v));
@@ -860,7 +860,7 @@ int run_paged_tile(const char* name, int heads, int bs, const std::vector<int>& 
      * ungated cases land inside the matrix row's tighter 1e-5 bound. */
     auto bad_vs = [&](const std::vector<uint16_t>& out) {
         double max_err = 0;
-        long bad = 0;
+        long long bad = 0;
         for (size_t i = 0; i < out.size(); ++i) {
             if (out[i] == 0xffff) {
                 ++bad;
@@ -871,18 +871,18 @@ int run_paged_tile(const char* name, int heads, int bs, const std::vector<int>& 
             if (!std::isfinite(got) || e > 2e-3 + 0.008 * std::fabs(want[i])) ++bad;
             if (std::isfinite(got)) max_err = std::max(max_err, e);
         }
-        return std::pair<long, double>{ bad, max_err };
+        return std::pair<long long, double>{ bad, max_err };
     };
     if (refusal) {
-        long untouched = 0;
+        long long untouched = 0;
         for (uint16_t v : tile) untouched += v == 0xffff;
-        const bool ok = untouched == (long)tile.size();
-        std::printf("%-40s M %3d under the floor: %ld/%zu written, decode row serves  %s\n", name, M,
-                    (long)tile.size() - untouched, tile.size(), ok ? "PASS" : "FAIL");
+        const bool ok = untouched == (long long)tile.size();
+        std::printf("%-40s M %3d under the floor: %lld/%zu written, decode row serves  %s\n", name, M,
+                    (long long)tile.size() - untouched, tile.size(), ok ? "PASS" : "FAIL");
         if (!ok) return 1;
         const auto [db, de] = bad_vs(decode);
         const bool d_ok = db == 0;
-        std::printf("%-40s decode row vs f64 reference: %ld bad, max %.2e  %s\n", name, db, de,
+        std::printf("%-40s decode row vs f64 reference: %lld bad, max %.2e  %s\n", name, db, de,
                     d_ok ? "PASS" : "FAIL");
         return d_ok ? 0 : 1;
     }
@@ -893,7 +893,7 @@ int run_paged_tile(const char* name, int heads, int bs, const std::vector<int>& 
         const auto [bad, max_err] = bad_vs(*out);
         const bool ok = bad == 0;
         fails += !ok;
-        std::printf("%-40s %-6s bs %2d H %2d M %3d: %ld bad of %zu, max %.2e  %s\n", name, what,
+        std::printf("%-40s %-6s bs %2d H %2d M %3d: %lld bad of %zu, max %.2e  %s\n", name, what,
                     bs, heads, M, bad, out->size(), max_err, ok ? "PASS" : "FAIL");
     }
     return fails;
@@ -1103,7 +1103,7 @@ int run_expand(const ExpandCase& c, std::mt19937& rng) {
     int eov = 0;
     const RadTensor offt = tens(offv, RAD_I32, { 2 }), eot = tens(&eov, RAD_I32, { 1 });
     auto erc = [&](const RadTensor& kv_t, const RadTensor& bt_t, const RadTensor& o_t, int latent,
-                   int bss, long off_v, long slots_v) {
+                   int bss, long long off_v, long long slots_v) {
         offv[0] = (int)off_v;  /* the body reads the offset from the operand */
         RadTensor t[7] = { kv_t, bt_t, suu, ww, o_t, offt, eot };
         RadParam p[8]{};
@@ -1690,7 +1690,7 @@ int run_expand_rows(const ExpandRowsCase& c, std::mt19937& rng) {
                     to = tens(out.data(), RAD_BF16, { P, H, bs, 512 }),
                     tt = tens(tbl.data(), RAD_I32, { 1, P });
     auto erc = [&](const RadTensor& x_t, const RadTensor& o_t, const RadTensor& c_t, int latent,
-                   int rope_d, long slots_v, long Mv = 0) {
+                   int rope_d, long long slots_v, long long Mv = 0) {
         RadTensor t[5] = { x_t, ww, c_t, o_t, tt };
         RadParam p[8]{};
         const char* keys[7] = { "M", "heads", "latent_dim", "rope_dim", "block_size", "n_seq",

@@ -167,7 +167,7 @@ __device__ __forceinline__ uint4 e4m3x8_bf16(const unsigned char* __restrict__ c
  * consecutive codes of every 512-element step (one 16-byte load, so a wave requests 512 bytes like
  * the bf16 dots). The sixteen share one 128-group, whose scale multiplies the lane's partial sum
  * for the step. kU steps are loaded before the first is summed. K is a multiple of 512. */
-constexpr long kHc8Step = kWave * 16;
+constexpr long long kHc8Step = kWave * 16;
 
 __device__ __forceinline__ float hc8_dot16(const unsigned short* __restrict__ sv, uint4 c) {
     float wf[16], nf[16];
@@ -183,28 +183,28 @@ __device__ __forceinline__ float hc8_dot16(const unsigned short* __restrict__ sv
 
 template <int kU>
 __device__ __forceinline__ float hc8_dot_down(const unsigned short* __restrict__ sv,
-                                              const unsigned char* __restrict__ wr, long K,
+                                              const unsigned char* __restrict__ wr, long long K,
                                               int lane) {
     const float* __restrict__ sr = (const float*)(wr + K);
     float acc = 0.0f;
-    long  j = 0;
+    long long  j = 0;
     for (; j + kHc8Step * kU <= K; j += kHc8Step * kU) {
         uint4 c[kU];
         float s[kU];
 #pragma unroll
         for (int u = 0; u < kU; ++u) {
-            const long e = j + (long)u * kHc8Step + lane * 16;
+            const long long e = j + (long long)u * kHc8Step + lane * 16;
             c[u] = *(const uint4*)(wr + e);
             s[u] = sr[e / halo_hc8::kDownGroup];
         }
 #pragma unroll
         for (int u = 0; u < kU; ++u) {
-            const long e = j + (long)u * kHc8Step + lane * 16;
+            const long long e = j + (long long)u * kHc8Step + lane * 16;
             acc = fmaf(hc8_dot16(sv + e, c[u]), s[u], acc);
         }
     }
     for (; j < K; j += kHc8Step) {
-        const long e = j + lane * 16;
+        const long long e = j + lane * 16;
         acc = fmaf(hc8_dot16(sv + e, *(const uint4*)(wr + e)), sr[e / halo_hc8::kDownGroup], acc);
     }
     return acc;
@@ -216,10 +216,10 @@ __device__ __forceinline__ float hc8_dot_down(const unsigned short* __restrict__
  * (five at lowrank 320); kUpMaxQ bounds lowrank at 512. */
 constexpr int kUpMaxQ = 8;
 template <int RG>
-__device__ __forceinline__ void hc8_dot_up(const float* __restrict__ sd, long lr,
+__device__ __forceinline__ void hc8_dot_up(const float* __restrict__ sd, long long lr,
                                            const unsigned char* __restrict__ wr, int q4,
                                            float* acc) {
-    const long G = lr / 4, k0 = (long)q4 * G;
+    const long long G = lr / 4, k0 = (long long)q4 * G;
     const int  nq = (int)(G / 16);
     uint4 c[kUpMaxQ];
 #pragma unroll
@@ -235,7 +235,7 @@ __device__ __forceinline__ void hc8_dot_up(const float* __restrict__ sd, long lr
         e4m3x8(c[i].z, c[i].w, wf + 8);
 #pragma unroll
         for (int r = 0; r < RG; ++r) {
-            const float* dr = sd + (long)r * lr + k0 + 16 * i;
+            const float* dr = sd + (long long)r * lr + k0 + 16 * i;
 #pragma unroll
             for (int t = 0; t < 16; ++t) acc[r] = fmaf(wf[t], dr[t], acc[r]);
         }
@@ -261,14 +261,14 @@ __device__ __forceinline__ float wave_sum(float v) { return halo_wave_sum(v); }
  * weight is [vocab, n] and a wide output would need a different weight shape. */
 __global__ __launch_bounds__(kThreads)
 void hc_enter_kernel(const unsigned short* __restrict__ x, unsigned short* __restrict__ h,
-                     long rows, long n, int hc, long xrow, long hrow) {
-    const long r = blockIdx.y;
+                     long long rows, long long n, int hc, long long xrow, long long hrow) {
+    const long long r = blockIdx.y;
     if (r >= rows) return;
     const unsigned short* xp = x + r * xrow;
     unsigned short*       hp = h + r * hrow;
-    for (long i = (long)blockIdx.x * kThreads + threadIdx.x; i < n; i += (long)gridDim.x * kThreads) {
+    for (long long i = (long long)blockIdx.x * kThreads + threadIdx.x; i < n; i += (long long)gridDim.x * kThreads) {
         const unsigned short v = xp[i];
-        for (int c = 0; c < hc; ++c) hp[(long)c * n + i] = v;
+        for (int c = 0; c < hc; ++c) hp[(long long)c * n + i] = v;
     }
 }
 
@@ -278,8 +278,8 @@ void hc_enter_kernel(const unsigned short* __restrict__ x, unsigned short* __res
  * block input and gates only, never the residual. */
 __device__ __forceinline__ void hc_write_kernel_body(const unsigned short* __restrict__ y, const unsigned short* __restrict__ inj,
                      unsigned short* __restrict__ h,
-                     long rows, long n, int hc, long yrow, long irow, long hrow) {
-    const long r = blockIdx.y;
+                     long long rows, long long n, int hc, long long yrow, long long irow, long long hrow) {
+    const long long r = blockIdx.y;
     if (r >= rows) return;
     /* Gains go through LDS, not a register array: with a runtime `hc`, `g[c]` would be a dynamic
      * private index, which the compiler spills to scratch. */
@@ -288,10 +288,10 @@ __device__ __forceinline__ void hc_write_kernel_body(const unsigned short* __res
     __syncthreads();
     const unsigned short* yp = y + r * yrow;
     unsigned short*       hp = h + r * hrow;
-    for (long i = (long)blockIdx.x * kThreads + threadIdx.x; i < n; i += (long)gridDim.x * kThreads) {
+    for (long long i = (long long)blockIdx.x * kThreads + threadIdx.x; i < n; i += (long long)gridDim.x * kThreads) {
         const float v = bf2f(yp[i]);
         for (int c = 0; c < hc; ++c) {
-            unsigned short* p = hp + (long)c * n + i;
+            unsigned short* p = hp + (long long)c * n + i;
             *p = f2bf(bf2f(*p) + s_g[c] * v);
         }
     }
@@ -302,7 +302,7 @@ template <class CH = HaloUnchained>
 __global__ __launch_bounds__(kThreads)
 void hc_write_kernel(const unsigned short* __restrict__ y, const unsigned short* __restrict__ inj,
                      unsigned short* __restrict__ h,
-                     long rows, long n, int hc, long yrow, long irow, long hrow) {
+                     long long rows, long long n, int hc, long long yrow, long long irow, long long hrow) {
     if (CH::on) halo_chain_wait();
     hc_write_kernel_body(y, inj, h, rows, n, hc, yrow, irow, hrow);
     if (CH::on) halo_chain_done();
@@ -322,22 +322,22 @@ void hc_write_kernel(const unsigned short* __restrict__ y, const unsigned short*
  * own slot's block of the table, and projection and additive rows may share one launch. */
 __global__ __launch_bounds__(kThreads)
 void hc_project_kernel(unsigned short* __restrict__ h, const float* __restrict__ v,
-                       const int32_t* __restrict__ on, long rows, long n, long hrow, float scale) {
-    const long r = blockIdx.y;
+                       const int32_t* __restrict__ on, long long rows, long long n, long long hrow, float scale) {
+    const long long r = blockIdx.y;
     if (r >= rows) return;
     const int32_t sw = on[r];
     if (sw == 0) return;                   /* a row's switch: the whole workgroup takes it */
-    unsigned short* hp = h + r * hrow + (long)blockIdx.x * n;
+    unsigned short* hp = h + r * hrow + (long long)blockIdx.x * n;
     if (sw < 0) {
-        const float* __restrict__ d = v + (-(long)sw - 1);
-        for (long i = threadIdx.x; i < n; i += kThreads)
+        const float* __restrict__ d = v + (-(long long)sw - 1);
+        for (long long i = threadIdx.x; i < n; i += kThreads)
             hp[i] = f2bf(bf2f(hp[i]) + scale * d[i]);
         return;
     }
-    const float* __restrict__ d = v + ((long)sw - 1); /* this row's direction */
+    const float* __restrict__ d = v + ((long long)sw - 1); /* this row's direction */
 
     float acc = 0.0f;
-    for (long i = threadIdx.x; i < n; i += kThreads) acc += bf2f(hp[i]) * d[i];
+    for (long long i = threadIdx.x; i < n; i += kThreads) acc += bf2f(hp[i]) * d[i];
     /* A wave sums itself and the waves meet in LDS, at kWave 32: the shuttle is the wave's own
      * width here, not the 64 a 64-wide __shfl_down would assume but gfx12 does not run. */
     __shared__ float s_g[kWaves];
@@ -352,7 +352,7 @@ void hc_project_kernel(unsigned short* __restrict__ h, const float* __restrict__
     __syncthreads();
 
     const float g = s_g[0];
-    for (long i = threadIdx.x; i < n; i += kThreads) hp[i] = f2bf(bf2f(hp[i]) - g * d[i]);
+    for (long long i = threadIdx.x; i < n; i += kThreads) hp[i] = f2bf(bf2f(hp[i]) - g * d[i]);
 }
 
 /* A wave's dot product of the LDS vector with a contiguous bf16 row, using 512-byte loads but
@@ -395,7 +395,7 @@ extern "C" int halo_rad_hc_enter(const RadArgs* a, RadStream s) {
     const unsigned blocks = (unsigned)((n + kThreads - 1) / kThreads);
     hipLaunchKernelGGL(hc_enter_kernel, dim3(blocks, (unsigned)rows), dim3(kThreads), 0,
                        (hipStream_t)s, (const unsigned short*)x->data, (unsigned short*)h->data,
-                       (long)rows, (long)n, (int)hc, (long)xrow, (long)hrow);
+                       (long long)rows, (long long)n, (int)hc, (long long)xrow, (long long)hrow);
     return (int)hipGetLastError();
 }
 
@@ -418,8 +418,8 @@ extern "C" int halo_rad_hc_write(const RadArgs* a, RadStream stream) {
 #define HALO_HCW(CH)                                                                              \
     HALO_EMIT(stream, hc_write_kernel<CH>, dim3(blocks, (unsigned)rows), dim3(kThreads), 0,       \
               (const unsigned short*)y->data, (const unsigned short*)inj->data,                   \
-              (unsigned short*)h->data, (long)rows, (long)n, (int)hc, (long)yrow, (long)irow,      \
-              (long)hrow)
+              (unsigned short*)h->data, (long long)rows, (long long)n, (int)hc, (long long)yrow, (long long)irow,      \
+              (long long)hrow)
     const int erc = halo_geti_or(a, "chain", 0) != 0 && rows <= 64 ? HALO_HCW(r4dchain)
                                                                   : HALO_HCW(HaloUnchained);
 #undef HALO_HCW
@@ -446,6 +446,6 @@ extern "C" int halo_rad_hc_project(const RadArgs* a, RadStream stream) {
 
     return HALO_EMIT(stream, hc_project_kernel, dim3((unsigned)hc, (unsigned)rows), dim3(kThreads),
                     0, (unsigned short*)h->data, (const float*)v->data,
-                    (const int32_t*)on->data, (long)rows, (long)n, (long)hrow,
+                    (const int32_t*)on->data, (long long)rows, (long long)n, (long long)hrow,
                     (float)halo_getf(a, "scale", 1.0));
 }

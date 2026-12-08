@@ -281,7 +281,7 @@ __global__ __launch_bounds__(THR) void ar_rmsnorm_quant_fp8_kernel(
     const void* __restrict__ wp,
     uint16_t* __restrict__ y, uint8_t* __restrict__ q, float* __restrict__ s,
     int4* peer_base, const int4* my_base, unsigned int* peer_flags, unsigned int* my_flags,
-    unsigned int* seq_ctrs, char* loc_pack, long loc_scale_off, int M, uint32_t n, uint32_t nkb,
+    unsigned int* seq_ctrs, char* loc_pack, long long loc_scale_off, int M, uint32_t n, uint32_t nkb,
     float eps, float wadd, uint32_t r_ld, uint32_t y_ld, uint32_t q_ld, uint32_t s_ld,
     int slot_stride16, int drain, int acq, unsigned int nbw) {
     __shared__ float lds[THR / kWave];
@@ -289,7 +289,7 @@ __global__ __launch_bounds__(THR) void ar_rmsnorm_quant_fp8_kernel(
     const int b = (int)blockIdx.x, nb = (int)gridDim.x;
     const uint32_t tid = threadIdx.x;
     /* Integer arithmetic only, so both ranks land on the same split. */
-    const int r0 = (int)(((long)b * M) / nb), r1 = (int)(((long)(b + 1) * M) / nb);
+    const int r0 = (int)(((long long)b * M) / nb), r1 = (int)(((long long)(b + 1) * M) / nb);
     /* Chunks per row and this block's window into the global chunk numbering, derived identically
      * on both ranks from (M, nb, n). */
     const int cpr = WIRE ? (int)(n / ARQ_CE) : 0;
@@ -339,7 +339,7 @@ __global__ __launch_bounds__(THR) void ar_rmsnorm_quant_fp8_kernel(
 #pragma unroll
             for (int t = 0; t < ARQ_ITERS; ++t) {
                 const int g = c * ARQ_CG + t * ARQ_GPW + gw;
-                const long off = (long)g * ARQ_GROUP + (long)lig * ARQ_EPL;
+                const long long off = (long long)g * ARQ_GROUP + (long long)lig * ARQ_EPL;
                 float v[ARQ_EPL];
 #pragma unroll
                 for (int i = 0; i < ARQ_EPL; ++i) v[i] = bf2f(x[off + i]);
@@ -489,7 +489,7 @@ __global__ __launch_bounds__(THR) void ar_rmsnorm_quant_fp8_kernel(
                          + (float)((int)(lsy & ARQ_MASK) + ARQ_QMIN) * lsc;
                 }
                 arq_wht(v, lig);
-                const long off = (long)g * ARQ_GROUP + (long)lig * ARQ_EPL;
+                const long long off = (long long)g * ARQ_GROUP + (long long)lig * ARQ_EPL;
 #pragma unroll
                 for (int i = 0; i < ARQ_EPL; ++i) x[off + i] = f2bf(v[i]);
             }
@@ -568,13 +568,13 @@ extern "C" int r3dh_ar_rmsnorm_quant_fp8_chunk_elems(void) { return ARQ_CE; }
 
 // `hi8` is the rotated int8 form (ar_rmsnorm_had_quant_i8g): `q` is int8, n % 128 == 0, and there
 // is no post-norm.
-static int ar_rmsnorm_quant_launch(long peer_scratch, long my_scratch, long peer_flags,
-                                   long my_flags, long seq_ctrs, long slot_stride16,
-                                   long x, long res, long w, long y, long q, long s,
+static int ar_rmsnorm_quant_launch(long long peer_scratch, long long my_scratch, long long peer_flags,
+                                   long long my_flags, long long seq_ctrs, long long slot_stride16,
+                                   long long x, long long res, long long w, long long y, long long q, long long s,
                                    int M, int n, float eps, float wadd, int w_f32,
-                                   int r_ld, int y_ld, int q_ld, int s_ld, long stream,
+                                   int r_ld, int y_ld, int q_ld, int s_ld, long long stream,
                                    int nblocks, int nthreads, int drain, int acq, int wire,
-                                   long loc_pack, long loc_scale_off, long wp, bool hi8,
+                                   long long loc_pack, long long loc_scale_off, long long wp, bool hi8,
                                    bool wide = false) {
     if (!x || !w || !q || !s) return -1;
     if (wp && (!res || wire != 0)) return -10;   // a post-norm needs the stream and the exact wire
@@ -614,7 +614,7 @@ static int ar_rmsnorm_quant_launch(long peer_scratch, long my_scratch, long peer
                        (uint16_t*)y, (uint8_t*)q, (float*)s, (int4*)peer_scratch,                \
                        (const int4*)my_scratch, (unsigned int*)peer_flags,                       \
                        (unsigned int*)my_flags, (unsigned int*)seq_ctrs, (char*)loc_pack,        \
-                       (long)loc_scale_off, M, (uint32_t)n,                                      \
+                       (long long)loc_scale_off, M, (uint32_t)n,                                      \
                        (uint32_t)nkb, eps, wadd, (uint32_t)r_ld, (uint32_t)y_ld, (uint32_t)q_ld, \
                        (uint32_t)s_ld, (int)slot_stride16, drain, acq, (unsigned)nbw)
 #define R3DH_ARQ_P(wf, rs, T, W, PO) R3DH_ARQ_H(wf, rs, T, W, PO, false)
@@ -641,13 +641,13 @@ static int ar_rmsnorm_quant_launch(long peer_scratch, long my_scratch, long peer
     return hipGetLastError() == hipSuccess ? 0 : -4;
 }
 
-extern "C" int r3dh_ar_rmsnorm_quant_fp8(long peer_scratch, long my_scratch, long peer_flags,
-                                        long my_flags, long seq_ctrs, long slot_stride16,
-                                        long x, long res, long w, long y, long q, long s,
+extern "C" int r3dh_ar_rmsnorm_quant_fp8(long long peer_scratch, long long my_scratch, long long peer_flags,
+                                        long long my_flags, long long seq_ctrs, long long slot_stride16,
+                                        long long x, long long res, long long w, long long y, long long q, long long s,
                                         int M, int n, float eps, float wadd, int w_f32,
-                                        int r_ld, int y_ld, int q_ld, int s_ld, long stream,
+                                        int r_ld, int y_ld, int q_ld, int s_ld, long long stream,
                                         int nblocks, int nthreads, int drain, int acq, int wire,
-                                        long loc_pack, long loc_scale_off, long wp) {
+                                        long long loc_pack, long long loc_scale_off, long long wp) {
     return ar_rmsnorm_quant_launch(peer_scratch, my_scratch, peer_flags, my_flags, seq_ctrs,
                                    slot_stride16, x, res, w, y, q, s, M, n, eps, wadd, w_f32,
                                    r_ld, y_ld, q_ld, s_ld, stream, nblocks, nthreads, drain, acq,
@@ -655,13 +655,13 @@ extern "C" int r3dh_ar_rmsnorm_quant_fp8(long peer_scratch, long my_scratch, lon
 }
 
 // The same with had_quant_act_i8g's quantiser on the norm's pass (no post-norm).
-extern "C" int r3dh_ar_rmsnorm_had_quant_i8g(long peer_scratch, long my_scratch, long peer_flags,
-                                            long my_flags, long seq_ctrs, long slot_stride16,
-                                            long x, long res, long w, long y, long q, long s,
+extern "C" int r3dh_ar_rmsnorm_had_quant_i8g(long long peer_scratch, long long my_scratch, long long peer_flags,
+                                            long long my_flags, long long seq_ctrs, long long slot_stride16,
+                                            long long x, long long res, long long w, long long y, long long q, long long s,
                                             int M, int n, float eps, float wadd, int w_f32,
-                                            int r_ld, int y_ld, int q_ld, int s_ld, long stream,
+                                            int r_ld, int y_ld, int q_ld, int s_ld, long long stream,
                                             int nblocks, int nthreads, int drain, int acq,
-                                            int wire, long loc_pack, long loc_scale_off,
+                                            int wire, long long loc_pack, long long loc_scale_off,
                                             int group) {
     if (group != (int)kGroup && group != 2 * (int)kGroup) return -12;
     return ar_rmsnorm_quant_launch(peer_scratch, my_scratch, peer_flags, my_flags, seq_ctrs,

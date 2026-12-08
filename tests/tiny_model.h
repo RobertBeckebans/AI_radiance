@@ -166,7 +166,7 @@ inline std::vector<Tensor> read_safetensors(const std::string& path) {
         const uint64_t a = v["data_offsets"][0].get<uint64_t>();
         const uint64_t b = v["data_offsets"][1].get<uint64_t>();
         if (8 + n + b > raw.size() || b < a) return {};
-        t.bytes.assign(raw.begin() + (long)(8 + n + a), raw.begin() + (long)(8 + n + b));
+        t.bytes.assign(raw.begin() + (long long)(8 + n + a), raw.begin() + (long long)(8 + n + b));
         ts.push_back(std::move(t));
     }
     return ts;
@@ -913,12 +913,12 @@ inline bool write_llama_ct_int4(const std::string& dir, const Llama& s, bool asy
                 }
                 const float span = asym ? (hi - lo) / 15.0f : std::max(-lo, hi) / 7.0f;
                 const float scale = std::exp2(std::ceil(std::log2(std::max(span, 1e-20f))));
-                const int z = asym ? std::clamp((int)std::lround(-lo / scale) - 8, -8, 7) : 0;
+                const int z = asym ? std::clamp((int)std::llround(-lo / scale) - 8, -8, 7) : 0;
                 rad_store_f32(sc.bytes.data(), RAD_BF16, n * ng + g, scale);
                 if (asym) put(zp.bytes, (n / 8) * ng + g, (int)(n % 8), z + 8);
                 for (int64_t k = g * G; k < (g + 1) * G; ++k) {
                     const float v = rad_load_f32(t.bytes.data(), RAD_BF16, n * K + k);
-                    const int q = std::clamp((int)std::lround(v / scale) + z, -8, 7);
+                    const int q = std::clamp((int)std::llround(v / scale) + z, -8, 7);
                     put(p.bytes, n * (K / 8) + k / 8, (int)(k % 8), q + 8);
                 }
             }

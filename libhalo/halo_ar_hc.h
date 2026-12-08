@@ -34,7 +34,7 @@ struct HaloArGather {
   const int* sorted;          // [T] the (token * top_k + slot) each sorted row holds
   const unsigned short* sh;   // [M, sh_ld] the shared arm, or null
   const unsigned short* sg;   // [M, sg_ld] its gate, or null
-  long ye_ld, ew_ld, sh_ld, sg_ld;
+  long long ye_ld, ew_ld, sh_ld, sg_ld;
   int top_k, T, sig;
 };
 
@@ -63,13 +63,13 @@ __device__ __forceinline__ int4 halo_ar_gather_word(const HaloArGather& G,
     int ii[kU];
 #pragma unroll
     for (int u = 0; u < kU; ++u) {
-      ii[u] = j0 + u < K ? (INV ? inv[(long)row * K + j0 + u] : s_i[r * K + j0 + u]) : -1;
-      v[u] = *reinterpret_cast<const int4*>(G.ye + (long)(ii[u] < 0 ? 0 : ii[u]) * G.ye_ld + i0);
+      ii[u] = j0 + u < K ? (INV ? inv[(long long)row * K + j0 + u] : s_i[r * K + j0 + u]) : -1;
+      v[u] = *reinterpret_cast<const int4*>(G.ye + (long long)(ii[u] < 0 ? 0 : ii[u]) * G.ye_ld + i0);
     }
 #pragma unroll
     for (int u = 0; u < kU; ++u) {
       if (ii[u] < 0) continue;
-      const float wj = INV ? bf2f(G.ew[(long)row * G.ew_ld + j0 + u]) : s_w[r * K + j0 + u];
+      const float wj = INV ? bf2f(G.ew[(long long)row * G.ew_ld + j0 + u]) : s_w[r * K + j0 + u];
       const unsigned short* ve = reinterpret_cast<const unsigned short*>(&v[u]);
 #pragma unroll
       for (int e = 0; e < 8; ++e) acc[e] += wj * bf2f(ve[e]);
@@ -83,12 +83,12 @@ __device__ __forceinline__ int4 halo_ar_gather_word(const HaloArGather& G,
   } else {
     float gate;
     if (INV) {
-      const float v0 = bf2f(G.sg[(long)row * G.sg_ld]);
+      const float v0 = bf2f(G.sg[(long long)row * G.sg_ld]);
       gate = G.sig ? (1.0f / (1.0f + __expf(-v0))) : v0;
     } else {
       gate = s_g[r];
     }
-    const unsigned short* shp = G.sh + (long)row * G.sh_ld + i0;
+    const unsigned short* shp = G.sh + (long long)row * G.sh_ld + i0;
 #pragma unroll
     for (int e = 0; e < 8; ++e) {
       const unsigned short g = arg_bf16_rne(acc[e]);
@@ -104,14 +104,14 @@ __device__ __forceinline__ int4 halo_ar_gather_word(const HaloArGather& G,
 // hc_write reads back from memory.
 __device__ __forceinline__ void halo_ar_hc_write_word(const unsigned short* __restrict__ inj,
                                                      unsigned short* __restrict__ h, int row,
-                                                     int i0, int n, int hc, long irow, long hrow,
+                                                     int i0, int n, int hc, long long irow, long long hrow,
                                                      const unsigned short* yv) {
   float v[8];
 #pragma unroll
   for (int j = 0; j < 8; ++j) v[j] = bf2f(yv[j]);
   for (int c = 0; c < hc; ++c) {
-    const float g = bf2f(inj[(long)row * irow + c]);
-    int4* hp = reinterpret_cast<int4*>(h + (long)row * hrow + (long)c * n + i0);
+    const float g = bf2f(inj[(long long)row * irow + c]);
+    int4* hp = reinterpret_cast<int4*>(h + (long long)row * hrow + (long long)c * n + i0);
     int4 hv = *hp;
     unsigned short* he = reinterpret_cast<unsigned short*>(&hv);
 #pragma unroll

@@ -417,7 +417,7 @@ int Reader::read_memory(const Item& sec, FleetConfig* out) {
             if (int s = children(it.node, it.path, &cards); s < 0) return s;
             for (const Item& c : cards) {
                 char* end = nullptr;
-                const long card = std::strtol(c.key.c_str(), &end, 10);
+                const long long card = std::strtoll(c.key.c_str(), &end, 10);
                 if (c.key.empty() || *end || card < 0 || card > 255)
                     return fail(c.node, c.path + ": a card is named by its ordinal, 0 or above");
                 int64_t mib = 0;
@@ -724,7 +724,7 @@ int Reader::build_model(const std::string& name, Node at, const std::vector<Item
         const bool takes = flags_.at(f.substr(2))->arg != nullptr;
         const size_t n = takes ? 2 : 1;
         if (own_card && (f == "--gpu-memory-mib" || f == "--gpu-headroom-mib")) given.erase(f);
-        else args.insert(args.end(), memory_args_.begin() + (long)i, memory_args_.begin() + (long)(i + n));
+        else args.insert(args.end(), memory_args_.begin() + (long long)i, memory_args_.begin() + (long long)(i + n));
         i += n;
     }
     args.push_back("--served-model-name");

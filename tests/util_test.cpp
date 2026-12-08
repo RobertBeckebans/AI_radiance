@@ -462,12 +462,12 @@ TEST(a_syscall_line_names_the_call_and_a_kfd_ioctl_by_its_name) {
      * _IOWR('K', 0x16, 40 bytes) is ALLOC_MEMORY_OF_GPU. */
     const int fd = open("/dev/null", O_RDONLY);
     CHECK(fd >= 0);
-    const unsigned long req = (3ul << 30) | (40ul << 16) | ((unsigned long)'K' << 8) | 0x16;
-    const std::string k = stall_decode_syscall(fmt("16 0x%x 0x%lx 0x0 0x0 0x0 0x0 0x0 0x0", fd, req));
+    const unsigned long long req = (3ull << 30) | (40ull << 16) | ((unsigned long long)'K' << 8) | 0x16;
+    const std::string k = stall_decode_syscall(fmt("16 0x%x 0x%llx 0x0 0x0 0x0 0x0 0x0 0x0", fd, req));
     CHECK(k.find("ioctl(/dev/null, AMDKFD_IOC_ALLOC_MEMORY_OF_GPU)") != std::string::npos);
     /* Another driver's request is spelt out rather than guessed at. */
-    const unsigned long drm = (3ul << 30) | (32ul << 16) | ((unsigned long)'d' << 8) | 0x40;
-    const std::string d = stall_decode_syscall(fmt("16 0x%x 0x%lx 0x0 0x0 0x0 0x0 0x0 0x0", fd, drm));
+    const unsigned long long drm = (3ull << 30) | (32ull << 16) | ((unsigned long long)'d' << 8) | 0x40;
+    const std::string d = stall_decode_syscall(fmt("16 0x%x 0x%llx 0x0 0x0 0x0 0x0 0x0 0x0", fd, drm));
     CHECK(d.find("type 'd' number 0x40") != std::string::npos);
     close(fd);
 }
@@ -478,7 +478,7 @@ TEST(an_address_is_named_by_its_module_and_its_offset_from_the_load_base) {
     const uintptr_t a = (uintptr_t)&stderr_of;
     Dl_info di{};
     CHECK(dladdr((void*)a, &di) != 0);
-    CHECK_EQ(stall_module_offset(a), fmt("util_test+0x%lx", (unsigned long)(a - (uintptr_t)di.dli_fbase)));
+    CHECK_EQ(stall_module_offset(a), fmt("util_test+0x%llx", (unsigned long long)(a - (uintptr_t)di.dli_fbase)));
 }
 
 /* A thread that waits on a lock with nothing logged is reported once the quiet has passed: what

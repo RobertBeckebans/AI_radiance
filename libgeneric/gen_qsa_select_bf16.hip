@@ -458,7 +458,7 @@ __global__ __launch_bounds__(kThreads) void qsa_select_wide_kernel(
         uint32_t* const samp = wide;
         for (int i = t; i < kSamp; i += kThreads) {
             const int  r = i / kSampRun, j = i % kSampRun;
-            const long b = (long)r * (n - kSampRun) / (kSampRuns - 1) + j;
+            const long long b = (long long)r * (n - kSampRun) / (kSampRuns - 1) + j;
             samp[i] = keyof<Signed>(sc[b], tb[b]);
         }
         __syncthreads();
@@ -1169,8 +1169,8 @@ static inline int64_t par_scratch_bytes(long long topk) {
 //   nsel  [M]            i32
 // Signed selects the key order (keyof), from the op's `signed` parameter.
 template <bool Signed>
-static int gen_qsa_select_bf16_emit(long score, long bt, long nc, long pos, long cu, long sel,
-                                   long nsel, long seqused, int M, int nb, int topk, int ratio,
+static int gen_qsa_select_bf16_emit(long long score, long long bt, long long nc, long long pos, long long cu, long long sel,
+                                   long long nsel, long long seqused, int M, int nb, int topk, int ratio,
                                    int nseq, int s_ld, int t_ld, int o_ld,
                                    void* scratch, long long scratch_bytes, RadStream stream,
                                    bool chain) {
@@ -1207,7 +1207,7 @@ static int gen_qsa_select_bf16_emit(long score, long bt, long nc, long pos, long
                  (const int32_t*)bt, (const int32_t*)nc, (const int32_t*)pos,                   \
                  (const int32_t*)cu, (int32_t*)sel, (int32_t*)nsel, (int32_t*)seqused,          \
                  nb, topk, ratio, nseq, t_ld, o_ld, nchunk)
-        const bool wide = (long)M * nchunk <= kLocalWideGrid;
+        const bool wide = (long long)M * nchunk <= kLocalWideGrid;
         const int  rc = wide ? (chain ? GEN_QLOC(kLocalWideThreads, r4dchain)
                                       : GEN_QLOC(kLocalWideThreads, GenUnchained))
                              : (chain ? GEN_QLOC(kLocalThreads, r4dchain)

@@ -103,7 +103,7 @@ static inline const void* r3dh_p(const RadTensor* t) { return t ? t->data : null
 /* The same for an operand a kernel writes, so an output cast reads as one rather than as a
  * pointer laundered through `long`. */
 static inline void* r3dh_wp(const RadTensor* t) { return t ? t->data : nullptr; }
-static inline long r3dh_addr(const RadTensor* t) { return t ? (long)(uintptr_t)t->data : 0L; }
+static inline long long r3dh_addr(const RadTensor* t) { return t ? (long long)(uintptr_t)t->data : 0LL; }
 
 static inline long long r3dh_dim(const RadTensor* t, int i) {
     if (!t || i < 0 || (uint32_t)i >= t->rank) return 0;
@@ -372,7 +372,7 @@ void r3dh_cfg_ar     (const RadArgs*, struct HaloArCfg*);
 int  r3dh_cfg_ar_tail(const RadArgs*);
 /* The four-rank exact one-shot's size, in elements, from which it takes the exact two-shot instead
  * (0: never); the all-reduce rows' `ts_min` axis. */
-long r3dh_cfg_ar_ts_min(const RadArgs*);
+long long r3dh_cfg_ar_ts_min(const RadArgs*);
 /* The prefetch's workgroup count (the row's `nb` axis). */
 int  r3dh_cfg_prefetch_nb(const RadArgs*);
 void r3dh_cfg_topk   (const RadArgs*, struct HaloTopkCfg*);

@@ -255,8 +255,8 @@ static bool wpa8i8_arm_ok(int arm) {
 }
 
 template <int BITS>
-static void wpa8i8_launch(long at, long ascale, long wq, long whi, long wsz, long c, int M, int K, int N,
-                          int as_rs, long stream, int ldc, int arm) {
+static void wpa8i8_launch(long long at, long long ascale, long long wq, long long whi, long long wsz, long long c, int M, int K, int N,
+                          int as_rs, long long stream, int ldc, int arm) {
   if (M < 1) throw std::runtime_error("r4d gemm_wpa8i8_tiled: M must be >= 1");
   if (N < 16 || N % 16) throw std::runtime_error("r4d gemm_wpa8i8_tiled: N must be a multiple of 16");
   if (K % R4D_WPT_LBK) throw std::runtime_error("r4d gemm_wpa8i8_tiled: K must be a multiple of 128");
@@ -300,18 +300,18 @@ static int wpa8i8_dispatch(const RadArgs* a, RadStream s) {
     const long long slab = r4d_mxfp4a8_tile_a_bytes((int)g.M, (int)g.K);
     if (!a->scratch || a->scratch_bytes < slab) return R4D_NO(RAD_E_INVAL);
     const long long kb = g.K / 128;
-    const long at = (long)(uintptr_t)a->scratch;
+    const long long at = (long long)(uintptr_t)a->scratch;
     for (int p = 0; p < mp.n; ++p) {
         const long long n0 = mp.n0[p], np = mp.n1[p] - mp.n0[p];
         R4D_TRY("gemm_wpa8i8_tiled",
-            r4d_mxfp4a8_tile_a(r4d_addr(g.a) + p * g.K, at, (int)g.M, (int)g.K, (long)(uintptr_t)s,
+            r4d_mxfp4a8_tile_a(r4d_addr(g.a) + p * g.K, at, (int)g.M, (int)g.K, (long long)(uintptr_t)s,
                                (int)(mp.lda ? mp.lda : g.K));
             wpa8i8_launch<BITS>(at, r4d_addr(g.ascale) + p * kb * 4,
                                 r4d_addr(g.b) + n0 * g.K / 2,
-                                BITS == 5 ? r4d_addr(g.b) + g.N * g.K / 2 + n0 * g.K / 8 : 0L,
+                                BITS == 5 ? r4d_addr(g.b) + g.N * g.K / 2 + n0 * g.K / 8 : 0LL,
                                 r4d_addr(g.bscale) + (n0 / 16) * kb * 16 * 4,
                                 r4d_addr(g.y) + n0 * 2, (int)g.M, (int)g.K, (int)np, as_rs,
-                                (long)(uintptr_t)s, (int)g.N, cfg.arm));
+                                (long long)(uintptr_t)s, (int)g.N, cfg.arm));
     }
     return RAD_OK;
 }

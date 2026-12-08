@@ -50,7 +50,7 @@ const char* kfd_ioctl_name(unsigned nr) {
 }
 
 /* The system calls a waiting thread is found in, by their x86-64 numbers. */
-const char* syscall_name(long nr) {
+const char* syscall_name(long long nr) {
 #if defined(__x86_64__)
     switch (nr) {
         case 0: return "read";         case 1: return "write";       case 2: return "open";
@@ -71,10 +71,22 @@ const char* syscall_name(long nr) {
 #endif
 }
 
-bool is_ioctl(long nr) { return nr == SYS_ioctl; }
+#if defined(SYS_ioctl)
+bool is_ioctl(long long nr) { return nr == SYS_ioctl; }
+pid_t self_tid() { return (pid_t)syscall(SYS_gettid); }
+#else
+bool is_ioctl(long long) { return false; }
+pid_t self_tid() { return gettid(); }
+#endif
 
 /* ---- the stack of a thread that waits in user space, taken by a signal it handles itself ---- */
 
+#if defined(_WIN32)
+/* Windows has no signal a thread takes on its own stack and no /proc/self/task: a silent phase is
+ * still reported, without the waiting thread's stack. */
+void install_stack_handler() {}
+std::string stack_of(pid_t) { return "not available on Windows"; }
+#else
 constexpr int kMaxFrames = 48;
 std::atomic<pid_t> g_want_tid{0};
 std::atomic<int>   g_have{0};
@@ -82,7 +94,7 @@ void*              g_frames[kMaxFrames];
 int                g_n_frames = 0;
 
 void on_stack_signal(int) {
-    if ((pid_t)syscall(SYS_gettid) != g_want_tid.load(std::memory_order_acquire)) return;
+    if (self_tid() != g_want_tid.load(std::memory_order_acquire)) return;
     g_n_frames = backtrace(g_frames, kMaxFrames);
     g_have.store(1, std::memory_order_release);
 }
@@ -123,6 +135,7 @@ std::string stack_of(pid_t tid) {
         s += (s.empty() ? "" : " ") + stall_module_offset((uintptr_t)g_frames[i]);
     return s;
 }
+#endif
 
 }  /* namespace */
 
@@ -130,7 +143,7 @@ std::string stall_module_offset(uintptr_t addr) {
     /* Relative to the module's load base (lowest mapping start minus its file offset), which is
      * what addr2line takes for PIC code. The file offset differs where the linker places a
      * segment at an address unlike its file position, as lld does. */
-    struct Map { unsigned long lo, hi, off; std::string path; };
+    struct Map { unsigned long long lo, hi, off; std::string path; };
     std::vector<Map> maps;
     {
         std::ifstream f("/proc/self/maps");
@@ -138,7 +151,7 @@ std::string stall_module_offset(uintptr_t addr) {
         while (std::getline(f, line)) {
             Map m{};
             char path[512] = "";
-            if (std::sscanf(line.c_str(), "%lx-%lx %*s %lx %*s %*s %511s", &m.lo, &m.hi, &m.off,
+            if (std::sscanf(line.c_str(), "%llx-%llx %*s %llx %*s %*s %511s", &m.lo, &m.hi, &m.off,
                             path) < 3)
                 continue;
             m.path = path;
@@ -147,44 +160,44 @@ std::string stall_module_offset(uintptr_t addr) {
     }
     for (const Map& m : maps) {
         if (addr < m.lo || addr >= m.hi) continue;
-        if (m.path.empty() || m.path[0] != '/') return fmt("0x%lx", (unsigned long)addr);
-        unsigned long base = m.lo - m.off;
+        if (m.path.empty() || m.path[0] != '/') return fmt("0x%llx", (unsigned long long)addr);
+        unsigned long long base = m.lo - m.off;
         for (const Map& o : maps)
             if (o.path == m.path && o.lo - o.off < base) base = o.lo - o.off;
         const size_t slash = m.path.rfind('/');
-        return fmt("%s+0x%lx", m.path.c_str() + slash + 1, (unsigned long)(addr - base));
+        return fmt("%s+0x%llx", m.path.c_str() + slash + 1, (unsigned long long)(addr - base));
     }
-    return fmt("0x%lx", (unsigned long)addr);
+    return fmt("0x%llx", (unsigned long long)addr);
 }
 
 std::string stall_decode_syscall(const std::string& line) {
     if (line.empty()) return "unknown";
     if (line == "running") return "running";
     std::istringstream in(line);
-    long nr = 0;
+    long long nr = 0;
     if (!(in >> nr)) return "unknown";
     if (nr < 0) return "not in a system call";
-    std::vector<unsigned long> a;
+    std::vector<unsigned long long> a;
     std::string w;
-    while (in >> w) a.push_back(std::strtoul(w.c_str(), nullptr, 16));
+    while (in >> w) a.push_back(std::strtoull(w.c_str(), nullptr, 16));
     /* Six arguments, then the stack pointer and the program counter. */
-    const unsigned long pc = a.size() >= 8 ? a[7] : 0;
+    const unsigned long long pc = a.size() >= 8 ? a[7] : 0;
     std::string s;
     if (is_ioctl(nr) && a.size() >= 2) {
-        const long fd = (long)a[0];
-        const unsigned long req = a[1];
+        const long long fd = (long long)a[0];
+        const unsigned long long req = a[1];
         char target[256] = "";
-        const ssize_t n = readlink(fmt("/proc/self/fd/%ld", fd).c_str(), target, sizeof target - 1);
-        if (n > 0) target[n] = 0; else std::snprintf(target, sizeof target, "fd %ld", fd);
+        const ssize_t n = readlink(fmt("/proc/self/fd/%lld", fd).c_str(), target, sizeof target - 1);
+        if (n > 0) target[n] = 0; else std::snprintf(target, sizeof target, "fd %lld", fd);
         const unsigned type = (unsigned)((req >> 8) & 0xff), num = (unsigned)(req & 0xff);
         const char* kfd = type == 'K' ? kfd_ioctl_name(num) : nullptr;
         s = kfd ? fmt("ioctl(%s, AMDKFD_IOC_%s)", target, kfd)
-                : fmt("ioctl(%s, request 0x%lx: type '%c' number 0x%x)", target, req,
+                : fmt("ioctl(%s, request 0x%llx: type '%c' number 0x%x)", target, req,
                       type >= 0x20 && type < 0x7f ? (char)type : '?', num);
     } else if (const char* name = syscall_name(nr)) {
         s = name;
     } else {
-        s = fmt("system call %ld", nr);
+        s = fmt("system call %lld", nr);
     }
     if (pc) s += ", called from " + stall_module_offset(pc);
     return s;
@@ -203,8 +216,8 @@ std::string stall_describe_thread(pid_t tid, bool stack) {
                         state);
     if (!wchan.empty() && wchan != "0") s += ", waiting in the kernel at " + wchan;
     s += ", " + stall_decode_syscall(sc);
-    long nr = -1;
-    std::sscanf(sc.c_str(), "%ld", &nr);
+    long long nr = -1;
+    std::sscanf(sc.c_str(), "%lld", &nr);
     /* A thread in a driver call is not signalled: the call already says where it waits, and the
      * signal could end the wait early instead of restarting it. */
     if (stack && !is_ioctl(nr) && state != 'D') s += "\n    stack: " + stack_of(tid);
@@ -222,16 +235,16 @@ struct StallWatch::Impl {
     std::thread             th;
 
     void report(uint64_t silent_ns) {
-        const pid_t me = (pid_t)syscall(SYS_gettid);
+        const pid_t me = self_tid();
         std::string others;
         int n_others = 0;
         if (DIR* d = opendir("/proc/self/task")) {
             while (dirent* e = readdir(d)) {
                 const pid_t t = (pid_t)std::atoi(e->d_name);
                 if (t <= 0 || t == holder || t == me) continue;
-                long nr = -1;
+                long long nr = -1;
                 std::sscanf(read_first_line(fmt("/proc/self/task/%d/syscall", (int)t)).c_str(),
-                            "%ld", &nr);
+                            "%lld", &nr);
                 if (!is_ioctl(nr)) continue;
                 if (n_others++ < 8) others += "\n  also in a driver call: " +
                                               stall_describe_thread(t, false);
@@ -271,7 +284,7 @@ StallWatch::StallWatch(const char* phase, uint64_t quiet_ms) : p_(std::make_uniq
     /* A quarter of the quiet interval, so a report is at most that late, and at most a second. */
     p_->poll_ns = std::max<uint64_t>(1000000ull, std::min<uint64_t>(1000000000ull,
                                                                     p_->quiet_ns / 4));
-    p_->holder = (pid_t)syscall(SYS_gettid);
+    p_->holder = self_tid();
     install_stack_handler();
     p_->th = std::thread([this] { p_->run(beat_); });
 }

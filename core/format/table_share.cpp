@@ -138,8 +138,8 @@ int table_share_open(const std::string& dir, const std::string& id, int64_t n, T
         }
         if (st.st_nlink > 0) {
             struct statfs fs{};
-            if (::fstatfs(out->fd, &fs) == 0 && (long)fs.f_type != 0x01021994L &&
-                (long)fs.f_type != 0x858458f6L)
+            if (::fstatfs(out->fd, &fs) == 0 && (long long)fs.f_type != 0x01021994LL &&
+                (long long)fs.f_type != 0x858458f6LL)
                 RAD_WARN("n-gram table share: %s is not on a tmpfs or ramfs, so the table is "
                          "written to its disk and held in the page cache", dir.c_str());
             break;

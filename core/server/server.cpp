@@ -904,7 +904,7 @@ static size_t lp_before_cut(const std::vector<LogprobEntry>& lp, size_t from, si
 }
 
 static std::vector<LogprobEntry> kept_logprobs(const std::vector<LogprobEntry>& lp, size_t cut) {
-    return std::vector<LogprobEntry>(lp.begin(), lp.begin() + (long)lp_before_cut(lp, 0, cut));
+    return std::vector<LogprobEntry>(lp.begin(), lp.begin() + (long long)lp_before_cut(lp, 0, cut));
 }
 
 /* How many trailing bytes of a running choice's text are held back for its stop strings: the
@@ -1345,7 +1345,7 @@ static json native_settings(const OaiRequest& r) {
     p["dry_sequence_breakers"] = sp.dry_seq_breakers;
     p["mirostat"]           = 0;
     p["stop"]               = std::vector<std::string>(r.stop.begin(),
-                                                       r.stop.begin() + (long)std::min(r.n_client_stops, r.stop.size()));
+                                                       r.stop.begin() + (long long)std::min(r.n_client_stops, r.stop.size()));
     p["max_tokens"]         = r.max_tokens;
     p["n_predict"]          = r.max_tokens;
     p["ignore_eos"]         = r.ignore_eos;
@@ -1601,7 +1601,7 @@ HttpResponse Server::streaming_completion(const HttpRequest& req, OaiRequest& r)
             std::vector<int32_t> ids;
             if (st->r.return_tokens && st->r.shape != ApiShape::LlamaNative &&
                 g.tokens.size() > g.tokens_sent) {
-                ids.assign(g.tokens.begin() + (long)g.tokens_sent, g.tokens.end());
+                ids.assign(g.tokens.begin() + (long long)g.tokens_sent, g.tokens.end());
             }
             if (st->r.endpoint == Endpoint::Chat) {
                 /* Only the new text: the reader keeps its place, so a reply costs linear time. */
@@ -1618,7 +1618,7 @@ HttpResponse Server::streaming_completion(const HttpRequest& req, OaiRequest& r)
                     json o;
                     o["index"] = g.index;
                     o["content"] = g.text.substr(g.emitted, safe - g.emitted);
-                    o["tokens"] = std::vector<int32_t>(g.tokens.begin() + (long)g.tokens_sent,
+                    o["tokens"] = std::vector<int32_t>(g.tokens.begin() + (long long)g.tokens_sent,
                                                        g.tokens.end());
                     o["stop"] = false;
                     o["id_slot"] = -1;
@@ -1645,7 +1645,7 @@ HttpResponse Server::streaming_completion(const HttpRequest& req, OaiRequest& r)
             /* Of the sent entries only the last is read again (for where the next one starts);
              * keeping all would hold ~1.7 KB per token at 20 alternatives for a long stream. */
             if (g.lp_sent > 1) {
-                g.logprobs.erase(g.logprobs.begin(), g.logprobs.begin() + (long)(g.lp_sent - 1));
+                g.logprobs.erase(g.logprobs.begin(), g.logprobs.begin() + (long long)(g.lp_sent - 1));
                 g.lp_sent = 1;
             }
         }
@@ -1682,7 +1682,7 @@ HttpResponse Server::streaming_completion(const HttpRequest& req, OaiRequest& r)
                     /* The ids no earlier chunk carried (return_tokens). */
                     std::vector<int32_t> rest;
                     if (st->r.return_tokens && g.tokens.size() > g.tokens_sent)
-                        rest.assign(g.tokens.begin() + (long)g.tokens_sent, g.tokens.end());
+                        rest.assign(g.tokens.begin() + (long long)g.tokens_sent, g.tokens.end());
                     out += text_chunk(st->r, g.index, "", finish_reason_oai(g.finish), &gt,
                                       std::string(), st->r.return_tokens ? &rest : nullptr);
                     if (g.finish == Finish::Error) out += sse_error(e);

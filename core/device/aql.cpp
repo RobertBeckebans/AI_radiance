@@ -1131,7 +1131,7 @@ constexpr uint64_t kReserveMargin = (uint64_t)kTapeOverlapRun + 2;
  * packets the card has yet to run, at least ~3 us each (the dispatch floor), so the card is many
  * milliseconds from idle and a nap of this length costs it nothing; a spinning wait held a core
  * for the whole of a long prefill, which outruns the card by the queue's depth. */
-constexpr long kFullNapNs = 100000;
+constexpr long long kFullNapNs = 100000;
 
 inline void full_nap() {
     const timespec ts{0, kFullNapNs};
@@ -1907,7 +1907,7 @@ void stream_close(Stream* s) {
     {
         std::lock_guard<std::mutex> lk(G().streams_mu);
         auto& v = G().streams;
-        for (size_t i = 0; i < v.size(); ++i) if (v[i] == s) { v.erase(v.begin() + (long)i); break; }
+        for (size_t i = 0; i < v.size(); ++i) if (v[i] == s) { v.erase(v.begin() + (long long)i); break; }
     }
     g_queue_by_id[s->id % kMaxQueues].store(nullptr, std::memory_order_release);
     hsa_queue_destroy(s->q);
@@ -3109,7 +3109,7 @@ struct KfdCreateQueue {
 };
 static_assert(sizeof(KfdCreateQueue) == 96, "the KFD 1.22 create-queue layout");
 constexpr uint32_t kKfdQueueSdmaByEngine = 0x4;
-constexpr unsigned long kKfdCreateQueue = _IOWR(AMDKFD_IOCTL_BASE, 0x02, KfdCreateQueue);
+constexpr unsigned long long kKfdCreateQueue = _IOWR(AMDKFD_IOCTL_BASE, 0x02, KfdCreateQueue);
 
 struct DmaBo {
     char*    va = nullptr;
@@ -3986,14 +3986,14 @@ int64_t card_available(int ord) {
  * agree. */
 std::string card_holders(int ord) {
     const uint32_t id = G().dev[(size_t)ord].kfd_id;
-    std::vector<std::pair<int64_t, long>> held;
+    std::vector<std::pair<int64_t, long long>> held;
     if (DIR* d = opendir("/sys/class/kfd/kfd/proc")) {
         while (dirent* e = readdir(d)) {
             char* end = nullptr;
-            const long pid = std::strtol(e->d_name, &end, 10);
+            const long long pid = std::strtoll(e->d_name, &end, 10);
             if (end == e->d_name || *end) continue;
             char path[128];
-            std::snprintf(path, sizeof path, "/sys/class/kfd/kfd/proc/%ld/vram_%u", pid, id);
+            std::snprintf(path, sizeof path, "/sys/class/kfd/kfd/proc/%lld/vram_%u", pid, id);
             FILE* f = std::fopen(path, "r");
             if (!f) continue;
             long long v = 0;
@@ -4007,9 +4007,9 @@ std::string card_holders(int ord) {
     std::string s = fmt(" %zu process(es) hold memory on it, by host process id:", held.size());
     bool self = false;
     for (size_t i = 0; i < held.size() && i < 8; ++i) {
-        const bool me = held[i].second == (long)getpid();
+        const bool me = held[i].second == (long long)getpid();
         self = self || me;
-        s += fmt("%s %ld %s%s", i ? "," : "", held[i].second, humanb(held[i].first).c_str(),
+        s += fmt("%s %lld %s%s", i ? "," : "", held[i].second, humanb(held[i].first).c_str(),
                  me ? " (this process)" : "");
     }
     if (held.size() > 8) s += fmt(", and %zu more", held.size() - 8);
@@ -4264,7 +4264,7 @@ void a_vmem_release(void* base, int64_t bytes) {
     {
         std::lock_guard<std::mutex> lk(g_vres_mu);
         for (size_t i = 0; i < g_vres.size(); ++i)
-            if (g_vres[i].base == (uintptr_t)base) { g_vres.erase(g_vres.begin() + (long)i); break; }
+            if (g_vres[i].base == (uintptr_t)base) { g_vres.erase(g_vres.begin() + (long long)i); break; }
     }
     (void)hsa_amd_vmem_address_free(base, (size_t)bytes);
 }
@@ -4613,7 +4613,7 @@ int pinned_host_numa_node() {
         if (!e || !*e) return -1;
         char* end = nullptr;
         errno = 0;
-        const long n = std::strtol(e, &end, 10);
+        const long long n = std::strtoll(e, &end, 10);
         if (errno != 0 || *end != '\0' || n < 0 || n >= 1024) {
             RAD_WARN("device: RADIANCE_PINNED_NUMA_NODE='%s' names no NUMA node; pinned host "
                      "memory prefers the node nearest the card", e);
@@ -4636,13 +4636,13 @@ int pinned_host_numa_node() {
  * only: warn once and continue. */
 void prefer_numa_node(void* p, int64_t len, int node) {
     constexpr int kMaxNodes = 1024;
-    constexpr int kBits = 8 * (int)sizeof(unsigned long);
+    constexpr int kBits = 8 * (int)sizeof(unsigned long long);
     if (node < 0 || node >= kMaxNodes) return;
-    unsigned long mask[kMaxNodes / kBits] = {};
-    mask[node / kBits] |= 1ul << (node % kBits);
+    unsigned long long mask[kMaxNodes / kBits] = {};
+    mask[node / kBits] |= 1ull << (node % kBits);
     constexpr int kMpolPreferred = 1, kMpolStaticNodes = 1 << 15;
-    if (::syscall(SYS_mbind, p, (unsigned long)len, kMpolPreferred | kMpolStaticNodes, mask,
-                  (unsigned long)kMaxNodes + 1, 0u) == 0)
+    if (::syscall(SYS_mbind, p, (unsigned long long)len, kMpolPreferred | kMpolStaticNodes, mask,
+                  (unsigned long long)kMaxNodes + 1, 0u) == 0)
         return;
     static std::atomic<bool> said{false};
     if (!said.exchange(true))

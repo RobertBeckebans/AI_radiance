@@ -549,9 +549,9 @@ static int fp8_launch(const uint8_t* A, const float* As, const uint8_t* W, const
 #undef FBW
 }
 
-static int fp8_gemm(long a, long ascale, long wq, long ws, long bias, long c, int M, int K, int N,
+static int fp8_gemm(long long a, long long ascale, long long wq, long long ws, long long bias, long long c, int M, int K, int N,
                     int a_ld, int sa_ld, int w_ld, int sw_ld, int c_ld, int sk_want,
-                    hipStream_t stream, long adq = 0) {
+                    hipStream_t stream, long long adq = 0) {
     if (M < 1 || K < 128 || (K % 128) || N < 16 || (N % 16)) return -1;
     auto A = (const uint8_t*)a; auto As = (const float*)ascale;
     auto W = (const uint8_t*)wq; auto Ws = (const uint16_t*)ws;
@@ -586,8 +586,8 @@ static int fp8_gemm(long a, long ascale, long wq, long ws, long bias, long c, in
 /* The LDS-tiled kernel over [M, N) with an optional activation plane `adq` (decoded here), the
  * output at pitch c_ld. Byte-identical to the narrow kernel at SK 1 (the tiled kernel's contract),
  * so a caller may take it wherever the narrow kernel would run unsplit. */
-static int fp8_tiled_body(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                          int a_ld, int sa_ld, int sw_ld, int c_ld, hipStream_t stream, long adq) {
+static int fp8_tiled_body(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                          int a_ld, int sa_ld, int sw_ld, int c_ld, hipStream_t stream, long long adq) {
     if (K < 128 || (K % 128) || (N % 128)) return -1;
     if (a_ld <= 0) a_ld = K;
     if (sa_ld <= 0) sa_ld = K / 128;
@@ -620,13 +620,13 @@ static bool fp8_takes_tiled(int M, int K, int N, int w_ld, int sk_want) {
 
 /* The narrow row's launch with the split it must take (law_sk: a `split_n` slice folds as the
  * whole GEMM does); halo_gemm_fp8a8_nt_m16 below is libr4d's raw signature over it. */
-static int fp8_nt_m16(long a, long ascale, long wq, long ws, long c,
+static int fp8_nt_m16(long long a, long long ascale, long long wq, long long ws, long long c,
                       int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                      long scratch, long scratch_bytes, long stream, int sk_want) {
+                      long long scratch, long long scratch_bytes, long long stream, int sk_want) {
     if (M > HALO_GEMM_FP8_MAX_M) return -2;
     /* The scratch carries the activation plane when the caller sized it (the row's
      * scratch hook asks for exactly that); split-K itself is in-block. */
-    const long adq = (scratch && scratch_bytes >= (long)M * K * 2) ? scratch : 0;
+    const long long adq = (scratch && scratch_bytes >= (long long)M * K * 2) ? scratch : 0;
     if (fp8_takes_tiled(M, K, N, w_ld, sk_want))
         return fp8_tiled_body(a, ascale, wq, ws, c, M, K, N, a_ld, sa_ld, sw_ld, N,
                               (hipStream_t)stream, adq);
@@ -634,9 +634,9 @@ static int fp8_nt_m16(long a, long ascale, long wq, long ws, long c,
                     (hipStream_t)stream, adq);
 }
 
-int halo_gemm_fp8a8_nt_m16(long a, long ascale, long wq, long ws, long c,
+int halo_gemm_fp8a8_nt_m16(long long a, long long ascale, long long wq, long long ws, long long c,
                            int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                           long scratch, long scratch_bytes, long stream) {
+                           long long scratch, long long scratch_bytes, long long stream) {
     return fp8_nt_m16(a, ascale, wq, ws, c, M, K, N, a_ld, sa_ld, w_ld, sw_ld, scratch,
                       scratch_bytes, stream, 0);
 }
@@ -649,7 +649,7 @@ static int law_sk(const RadArgs* a, long long M, long long K, long long N) {
     return fp8_sk((int)M, (int)K, (int)law_n);
 }
 
-long halo_gemm_fp8a8_nt_m16_scratch(int M, int K, int N) {
+long long halo_gemm_fp8a8_nt_m16_scratch(int M, int K, int N) {
     (void)M; (void)K; (void)N;
     return 0;
 }
@@ -668,9 +668,9 @@ extern "C" void halo_gemm_fp8a8_pin_nt(int nt) {
     g_fp8_pin_nt = (nt == 1 || nt == 2 || nt == 3 || nt == 4) ? nt : 0;
 }
 
-int halo_gemm_fp8a8_bias_nt_m16(long a, long ascale, long wq, long ws, long bias, long c,
+int halo_gemm_fp8a8_bias_nt_m16(long long a, long long ascale, long long wq, long long ws, long long bias, long long c,
                                 int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                                int c_ld, long stream) {
+                                int c_ld, long long stream) {
     if (M > HALO_GEMM_FP8_MAX_M) return -2;
     return fp8_gemm(a, ascale, wq, ws, bias, c, M, K, N, a_ld, sa_ld, w_ld, sw_ld, c_ld, 1,
                     (hipStream_t)stream);
@@ -678,13 +678,13 @@ int halo_gemm_fp8a8_bias_nt_m16(long a, long ascale, long wq, long ws, long bias
 
 /* The tiled row's launch with the op's scratch (the activation plane when it fits);
  * halo_gemm_fp8a8_tiled below is libr4d's raw signature over it, with none. */
-static int fp8_tiled(long a, long ascale, long wq, long ws, long c,
+static int fp8_tiled(long long a, long long ascale, long long wq, long long ws, long long c,
                      int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                     long stream, long scratch, long scratch_bytes) {
+                     long long stream, long long scratch, long long scratch_bytes) {
     /* The prefill band: the same wave-per-column kernel with four row tiles a wave and the
      * M-tile grid covering any M. Its tile differs from libr4d's (a 128x128 LDS tile); what the
      * row promises -- the math and the store -- is the narrow kernel's. */
-    const long adq = (scratch && scratch_bytes >= (long)M * K * 2) ? scratch : 0;
+    const long long adq = (scratch && scratch_bytes >= (long long)M * K * 2) ? scratch : 0;
     if ((M <= HALO_GEMM_FP8_MAX_M && !fp8_takes_tiled(M, K, N, w_ld, 1)) || (N % 128))
         return fp8_gemm(a, ascale, wq, ws, 0, c, M, K, N, a_ld, sa_ld, w_ld, sw_ld, N, 1,
                         (hipStream_t)stream, adq);
@@ -694,9 +694,9 @@ static int fp8_tiled(long a, long ascale, long wq, long ws, long c,
                           (hipStream_t)stream, adq);
 }
 
-int halo_gemm_fp8a8_tiled(long a, long ascale, long wq, long ws, long c,
+int halo_gemm_fp8a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c,
                           int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                          long stream) {
+                          long long stream) {
     return fp8_tiled(a, ascale, wq, ws, c, M, K, N, a_ld, sa_ld, w_ld, sw_ld, stream, 0, 0);
 }
 
@@ -1125,7 +1125,7 @@ static int i8v_sk(int K, int N, int sb) {
     for (int s = 1; s <= 16 && 2 * s <= nu; ++s) {
         if (nu % s) continue;
         best = s;
-        if ((long)tiles * s >= want) break;
+        if ((long long)tiles * s >= want) break;
     }
     return best;
 }
@@ -1154,7 +1154,7 @@ static int i8_launch(const uint8_t* A, const float* As, const uint8_t* W, const 
     return hipGetLastError() == hipSuccess ? 0 : -5;
 }
 
-static int i8_gemm(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
+static int i8_gemm(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
                    int a_ld, int sa_ld, int c_ld, int sk_want, hipStream_t stream, int sb = 128,
                    bool chain = false) {
     if (sb != 128 && sb != 256) return -1;
@@ -1213,17 +1213,17 @@ static int i8_gemm(long a, long ascale, long wq, long ws, long c, int M, int K, 
 /* The narrow int8 launch with the split it must take; halo_gemm_i8a8_nt_m16 below is libr4d's
  * raw signature over it (its weight pitches and scratch are not read: the plane's geometry is K,
  * the split in-block). */
-static int i8_nt_m16(long a, long ascale, long wq, long ws, long c,
-                     int M, int K, int N, int a_ld, int sa_ld, long stream, int sk_want,
+static int i8_nt_m16(long long a, long long ascale, long long wq, long long ws, long long c,
+                     int M, int K, int N, int a_ld, int sa_ld, long long stream, int sk_want,
                      int sb = 128, bool chain = false) {
     if (M > HALO_GEMM_FP8_MAX_M) return -2;
     return i8_gemm(a, ascale, wq, ws, c, M, K, N, a_ld, sa_ld, N, sk_want, (hipStream_t)stream,
                    sb, chain);
 }
 
-int halo_gemm_i8a8_nt_m16(long a, long ascale, long wq, long ws, long c,
+int halo_gemm_i8a8_nt_m16(long long a, long long ascale, long long wq, long long ws, long long c,
                           int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                          long scratch, long scratch_bytes, long stream) {
+                          long long scratch, long long scratch_bytes, long long stream) {
     (void)w_ld; (void)sw_ld; (void)scratch; (void)scratch_bytes;
     return i8_nt_m16(a, ascale, wq, ws, c, M, K, N, a_ld, sa_ld, stream, 0);
 }
@@ -1409,8 +1409,8 @@ __global__ __launch_bounds__(256) void halo_gemm_i8a8_tiled_kernel(
 }
 
 /* `sb`: the scale group along K, 128 or IQ8R's 256 (gemm_iq8r_tiled). */
-static int i8_tiled(long a, long ascale, long wq, long ws, long c, int M, int K, int N, int a_ld,
-                    int sa_ld, long stream, int sb) {
+static int i8_tiled(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N, int a_ld,
+                    int sa_ld, long long stream, int sb) {
     if (sb != 128 && sb != 256) return -1;
     if (M <= HALO_GEMM_FP8_MAX_M || (N % 128) || K < sb || (K % sb))
         return i8_gemm(a, ascale, wq, ws, c, M, K, N, a_ld, sa_ld, N, 1, (hipStream_t)stream, sb);
@@ -1439,9 +1439,9 @@ static int i8_tiled(long a, long ascale, long wq, long ws, long c, int M, int K,
     return hipGetLastError() == hipSuccess ? 0 : -5;
 }
 
-int halo_gemm_i8a8_tiled(long a, long ascale, long wq, long ws, long c,
+int halo_gemm_i8a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c,
                          int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                         long stream) {
+                         long long stream) {
     (void)w_ld; (void)sw_ld;
     return i8_tiled(a, ascale, wq, ws, c, M, K, N, a_ld, sa_ld, stream, 128);
 }
@@ -1584,8 +1584,8 @@ extern "C" int halo_rad_gemm_fp8a8_m16(const RadArgs* a, RadStream s) {
     if ((g.K % 128) || (g.N % 16)) return HALO_NO(RAD_E_SHAPE);
     rc = fp8_nt_m16(halo_addr(g.a), halo_addr(g.ascale), halo_addr(g.b), halo_addr(g.bscale),
                     halo_addr(g.y), (int)g.M, (int)g.K, (int)g.N, (int)g.a_ld, (int)g.sa_ld,
-                    (int)g.w_ld, (int)g.sw_ld, (long)(uintptr_t)a->scratch, a->scratch_bytes,
-                    (long)(uintptr_t)s, law_sk(a, g.M, g.K, g.N));
+                    (int)g.w_ld, (int)g.sw_ld, (long long)(uintptr_t)a->scratch, a->scratch_bytes,
+                    (long long)(uintptr_t)s, law_sk(a, g.M, g.K, g.N));
     return rc ? HALO_NO(RAD_E_DEVICE) : RAD_OK;
 }
 
@@ -1617,7 +1617,7 @@ extern "C" int halo_rad_gemm_fp8a8_tiled(const RadArgs* a, RadStream s) {
     if ((g.K % 128) || (g.N % 16)) return HALO_NO(RAD_E_SHAPE);
     rc = fp8_tiled(halo_addr(g.a), halo_addr(g.ascale), halo_addr(g.b), halo_addr(g.bscale),
                    halo_addr(g.y), (int)g.M, (int)g.K, (int)g.N, (int)g.a_ld, (int)g.sa_ld,
-                   (int)g.w_ld, (int)g.sw_ld, (long)(uintptr_t)s, (long)(uintptr_t)a->scratch,
+                   (int)g.w_ld, (int)g.sw_ld, (long long)(uintptr_t)s, (long long)(uintptr_t)a->scratch,
                    a->scratch_bytes);
     return rc ? HALO_NO(RAD_E_DEVICE) : RAD_OK;
 }
@@ -1639,7 +1639,7 @@ extern "C" int halo_rad_gemm_fp8a8_bias_m16(const RadArgs* a, RadStream s) {
     const int rc = halo_gemm_fp8a8_bias_nt_m16(
         halo_addr(ta), halo_addr(ts), halo_addr(tw), halo_addr(tws), halo_addr(tb), halo_addr(ty),
         (int)M, (int)K, (int)N, (int)halo_row_pitch(ta), (int)halo_row_pitch(ts),
-        (int)halo_row_pitch(tw), (int)halo_row_pitch(tws), (int)yp, (long)(uintptr_t)s);
+        (int)halo_row_pitch(tw), (int)halo_row_pitch(tws), (int)yp, (long long)(uintptr_t)s);
     return rc ? HALO_NO(RAD_E_DEVICE) : RAD_OK;
 }
 
@@ -1652,7 +1652,7 @@ extern "C" int halo_rad_gemm_i8a8_m16(const RadArgs* a, RadStream s) {
     if (g.a->dtype != RAD_I8) return HALO_NO(RAD_E_DTYPE);
     rc = i8_nt_m16(halo_addr(g.a), halo_addr(g.ascale), halo_addr(g.b), halo_addr(g.bscale),
                    halo_addr(g.y), (int)g.M, (int)g.K, (int)g.N, (int)g.a_ld, (int)g.sa_ld,
-                   (long)(uintptr_t)s, law_sk(a, g.M, g.K, g.N), (int)g.group,
+                   (long long)(uintptr_t)s, law_sk(a, g.M, g.K, g.N), (int)g.group,
                    halo_geti_or(a, "chain", 0) != 0 && g.M <= 64);   /* decode heights */
     return rc ? HALO_NO(RAD_E_DEVICE) : RAD_OK;
 }
@@ -1671,7 +1671,7 @@ extern "C" int halo_rad_gemm_i8a8_tiled(const RadArgs* a, RadStream s) {
     if (g.a->dtype != RAD_I8) return HALO_NO(RAD_E_DTYPE);
     rc = i8_tiled(halo_addr(g.a), halo_addr(g.ascale), halo_addr(g.b), halo_addr(g.bscale),
                   halo_addr(g.y), (int)g.M, (int)g.K, (int)g.N, (int)g.a_ld, (int)g.sa_ld,
-                  (long)(uintptr_t)s, (int)g.group);
+                  (long long)(uintptr_t)s, (int)g.group);
     return rc ? HALO_NO(RAD_E_DEVICE) : RAD_OK;
 }
 
@@ -1729,15 +1729,15 @@ extern "C" int halo_rad_gemm_fp8a8_gated_m16(const RadArgs* a, RadStream s) {
     const long long gu_bytes = M * N * 2;
     if (M > fp8_tiled_min_m() && a->scratch && a->scratch_bytes >= gu_bytes && g_fp8_pin_nt == 0) {
         char* gu = (char*)a->scratch;
-        const long adq = a->scratch_bytes >= gu_bytes + M * K * 2 ? (long)(uintptr_t)(gu + gu_bytes) : 0;
+        const long long adq = a->scratch_bytes >= gu_bytes + M * K * 2 ? (long long)(uintptr_t)(gu + gu_bytes) : 0;
         if (fp8_tiled_body(halo_addr(ta), halo_addr(ts), halo_addr(tw), halo_addr(tws),
-                           (long)(uintptr_t)gu, (int)M, (int)K, (int)N, (int)halo_row_pitch(ta),
+                           (long long)(uintptr_t)gu, (int)M, (int)K, (int)N, (int)halo_row_pitch(ta),
                            (int)halo_row_pitch(ts), (int)halo_row_pitch(tws), (int)N,
                            (hipStream_t)s, adq))
             return HALO_NO(RAD_E_DEVICE);
-        const int e = halo_gated_quant_fp8((long)(uintptr_t)gu, ty ? halo_addr(ty) : 0,
+        const int e = halo_gated_quant_fp8((long long)(uintptr_t)gu, ty ? halo_addr(ty) : 0,
                                            halo_addr(tq), halo_addr(tqs), (int)M, nout, 0, (int)N,
-                                           nout, nout, nout / 128, (long)(uintptr_t)s);
+                                           nout, nout, nout / 128, (long long)(uintptr_t)s);
         return e ? HALO_NO(RAD_E_DEVICE) : RAD_OK;
     }
 
@@ -1780,11 +1780,11 @@ extern "C" int64_t halo_rad_gemm_fp8a8_gated_m16_scratch(const RadArgs* a) {
  * widen, -6 the launch failed. */
 extern "C" int halo_gemm_fp8a8_gated_nt_m16_max_m(void) { return 64; }
 
-extern "C" int halo_gemm_fp8a8_gated_nt_m16(long a, long ascale, long wq, long ws,
-                                            long q, long s, long y, int act,
+extern "C" int halo_gemm_fp8a8_gated_nt_m16(long long a, long long ascale, long long wq, long long ws,
+                                            long long q, long long s, long long y, int act,
                                             int M, int K, int nout,
                                             int a_ld, int sa_ld, int w_ld, int sw_ld,
-                                            int q_ld, int s_ld, int y_ld, long stream) {
+                                            int q_ld, int s_ld, int y_ld, long long stream) {
     (void)w_ld;
     if (!a || !ascale || !wq || !ws || !q || !s) return -1;
     if (M <= 0 || K <= 0 || nout <= 0) return -2;

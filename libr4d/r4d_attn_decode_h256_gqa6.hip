@@ -1323,10 +1323,10 @@ static inline int r4d_decode_splits_win(const R4DArgs* a, int tile) {
 
 // Bytes of split-KV partials one decode launch needs, the same for both cache dtypes: f16 O/l plus
 // m and l under O_PF16, else f32 O plus m and l.
-static inline long r4d_decode_scratch(const R4DArgs* a, int splits, int opt) {
-    const long rows = (long)r4d_q_total(*a) * a->q_heads;
-    return (opt & O_PF16) ? rows * splits * (long)(a->head_dim * 2 + 8)
-                          : rows * splits * (long)(a->head_dim + 2) * 4L;
+static inline long long r4d_decode_scratch(const R4DArgs* a, int splits, int opt) {
+    const long long rows = (long long)r4d_q_total(*a) * a->q_heads;
+    return (opt & O_PF16) ? rows * splits * (long long)(a->head_dim * 2 + 8)
+                          : rows * splits * (long long)(a->head_dim + 2) * 4LL;
 }
 
 // The windowed legs' decode (WIN = 1): the attention kernel at the gqa-aligned height, then the

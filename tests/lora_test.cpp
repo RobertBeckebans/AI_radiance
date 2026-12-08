@@ -1473,7 +1473,7 @@ TEST(a_slot_is_never_reloaded_under_a_live_hold) {
     t.publish(slot, "a", "/a");
     std::atomic<int> live[2] = { 0, 0 };
     std::atomic<bool> stop{ false };
-    std::atomic<long> holds{ 0 };
+    std::atomic<long long> holds{ 0 };
     std::vector<std::thread> users;
     for (int i = 0; i < 4; ++i)
         users.emplace_back([&] {
@@ -1490,7 +1490,7 @@ TEST(a_slot_is_never_reloaded_under_a_live_hold) {
             }
         });
     while (holds.load() == 0) std::this_thread::yield();
-    const long before = holds.load();
+    const long long before = holds.load();
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
     int bad = 0, loads = 0;
     for (int round = 0; round < 3000 || (holds.load() - before < 3000 &&

@@ -209,7 +209,7 @@ inline VocabBuild train_bytelevel(const std::string& corpus, const char* pattern
         for (unsigned char b : w) ids.push_back(b);
         words.push_back({ ids, c });
     }
-    std::unordered_map<uint64_t, long> pairs;
+    std::unordered_map<uint64_t, long long> pairs;
     for (int m = 0; m < n_merges; ++m) {
         pairs.clear();
         for (const auto& [ids, c] : words)
@@ -217,7 +217,7 @@ inline VocabBuild train_bytelevel(const std::string& corpus, const char* pattern
                 pairs[((uint64_t)(uint32_t)ids[i] << 32) | (uint32_t)ids[i + 1]] += c;
         if (pairs.empty()) break;
         uint64_t best = 0;
-        long best_n = -1;
+        long long best_n = -1;
         for (const auto& [k, n] : pairs)
             if (n > best_n || (n == best_n && k < best)) { best = k; best_n = n; }
         const int32_t l = (int32_t)(best >> 32), r = (int32_t)(best & 0xFFFFFFFF);

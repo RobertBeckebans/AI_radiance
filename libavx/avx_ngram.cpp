@@ -30,6 +30,7 @@
  * and offset, once per table. A table not backed by a file (a test's heap buffer) is read as
  * memory. A file on a filesystem without direct I/O is refused; direct_granule finds the read
  * alignment, also where the filesystem reports none. */
+#include "rad_port.h"
 #include "avx_rows.h"
 #include "avx_common.h"
 
@@ -104,15 +105,15 @@ struct Gather {
     uint8_t* bounce_for(size_t bytes, size_t align) {
         if (align < 4096) align = 4096;
         if (bytes > bounce_bytes || align > bounce_align) {
-            std::free(bounce);
+            rad_aligned_free(bounce);
             bounce = static_cast<uint8_t*>(
-                std::aligned_alloc(align, (bytes + align - 1) & ~(align - 1)));
+                rad_aligned_alloc(align, (bytes + align - 1) & ~(align - 1)));
             bounce_bytes = bounce ? bytes : 0;
             bounce_align = bounce ? align : 0;
         }
         return bounce;
     }
-    ~Gather() { std::free(bounce); }
+    ~Gather() { rad_aligned_free(bounce); }
 };
 
 inline Gather& gather_state() {
@@ -179,7 +180,7 @@ long long direct_granule(const TableFile& t, const uint8_t* p, long long n, unsi
         *why = "the table is smaller than one direct read";
         return 0;
     }
-    uint8_t* buf = static_cast<uint8_t*>(std::aligned_alloc((size_t)(2 * a), (size_t)(2 * a)));
+    uint8_t* buf = static_cast<uint8_t*>(rad_aligned_alloc((size_t)(2 * a), (size_t)(2 * a)));
     if (!buf) {
         *why = "no memory for a read";
         return 0;
@@ -187,7 +188,7 @@ long long direct_granule(const TableFile& t, const uint8_t* p, long long n, unsi
     const ssize_t got = ::pread(t.fd, buf + a, (size_t)a, (off_t)o);
     const int e = errno;
     const bool same = got == a && std::memcmp(buf + a, t.lo + (o - t.off), (size_t)a) == 0;
-    std::free(buf);
+    rad_aligned_free(buf);
     if (!same) {
         *why = got < 0  ? std::strerror(e)
              : got != a ? "a read of one granule came back short"
@@ -497,7 +498,7 @@ struct ReadRing {
         io_uring_params p;
         std::memset(&p, 0, sizeof p);
         p.flags = IORING_SETUP_SINGLE_ISSUER | IORING_SETUP_DEFER_TASKRUN;
-        const long r = syscall(__NR_io_uring_setup, kEntries, &p);
+        const long long r = syscall(__NR_io_uring_setup, kEntries, &p);
         /* Sync-read mode keeps one span at a time. */
         if (r < 0) { err = errno; entries = 1; return false; }
         fd      = (int)r;
@@ -578,7 +579,7 @@ struct ReadRing {
         int status = RAD_OK;
         unsigned to_submit = count, got = 0;
         while (got < count) {
-            const long rc = syscall(__NR_io_uring_enter, fd, to_submit, count - got,
+            const long long rc = syscall(__NR_io_uring_enter, fd, to_submit, count - got,
                                     IORING_ENTER_GETEVENTS, nullptr, (size_t)0);
             if (rc < 0 && errno != EINTR && errno != EAGAIN && errno != EBUSY) return RAD_E_IO;
             if (rc > 0) to_submit -= (unsigned)rc < to_submit ? (unsigned)rc : to_submit;
@@ -1065,7 +1066,7 @@ int stream_publish(const TableFile& tf, RowCache& rc, ReadRing& rr, Gather& g,
         if (add) __atomic_store_n(rr.sq_tail, tail, __ATOMIC_RELEASE);
         pending += add;
         if (!inflight) continue;
-        const long rc_ = syscall(__NR_io_uring_enter, rr.fd, pending, 1u, IORING_ENTER_GETEVENTS,
+        const long long rc_ = syscall(__NR_io_uring_enter, rr.fd, pending, 1u, IORING_ENTER_GETEVENTS,
                                  nullptr, (size_t)0);
         if (rc_ < 0 && errno != EINTR && errno != EAGAIN && errno != EBUSY) {
             status = RAD_E_IO;
@@ -1101,7 +1102,7 @@ int stream_publish(const TableFile& tf, RowCache& rc, ReadRing& rr, Gather& g,
     }
     /* After an error, drain what is still in flight so the ring is clean for the next job. */
     while (inflight) {
-        const long rc_ = syscall(__NR_io_uring_enter, rr.fd, pending, 1u, IORING_ENTER_GETEVENTS,
+        const long long rc_ = syscall(__NR_io_uring_enter, rr.fd, pending, 1u, IORING_ENTER_GETEVENTS,
                                  nullptr, (size_t)0);
         if (rc_ < 0 && errno != EINTR && errno != EAGAIN && errno != EBUSY) break;
         if (rc_ > 0) pending -= (unsigned)rc_ < pending ? (unsigned)rc_ : pending;

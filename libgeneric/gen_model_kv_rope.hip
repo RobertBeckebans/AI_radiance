@@ -356,9 +356,9 @@ __global__ __launch_bounds__(1024) void kv_store_streamed_i8_kernel(
 
 }  // namespace
 
-static int rope_launch(long qkv, long pos, int M, int head_dim, int n_rope_heads, int rot, int den,
+static int rope_launch(long long qkv, long long pos, int M, int head_dim, int n_rope_heads, int rot, int den,
                        int gptj, float theta, float rscale, int row_pitch, int mode,
-                       const int* sec, int n_sec, int plane, RadYarn yarn, long stream,
+                       const int* sec, int n_sec, int plane, RadYarn yarn, long long stream,
                        int nfreq = -1, RadLlama3 l3 = RadLlama3{}, bool rows_form = false,
                        bool chain = false, int rot_off = 0, int inverse = 0) {
     if (!qkv || !pos) return -1;
@@ -397,8 +397,8 @@ static int rope_launch(long qkv, long pos, int M, int head_dim, int n_rope_heads
     return hipGetLastError() == hipSuccess ? 0 : -4;
 }
 
-static int kv_store_emit(long k, long v, long slot, long kv, int M, int head_dim, int kv_heads,
-                         int block_size, int n_blocks, int k_ld, int v_ld, long stream,
+static int kv_store_emit(long long k, long long v, long long slot, long long kv, int M, int head_dim, int kv_heads,
+                         int block_size, int n_blocks, int k_ld, int v_ld, long long stream,
                          bool chain) {
     if (!k || !v || !slot || !kv) return -1;
     if (M <= 0 || head_dim <= 0 || kv_heads <= 0 || block_size <= 0 || n_blocks <= 0) return -2;
@@ -500,7 +500,7 @@ static int rope_emit(const RadArgs* a, RadStream s, bool rows_form) {
     int sec[3] = { 0, 0, 0 }, n_sec = 0;
     for (const char* v = gen_gets(a, "sections"); v && *v;) {
         char* e = nullptr;
-        const long x = std::strtol(v, &e, 10);
+        const long long x = std::strtoll(v, &e, 10);
         if (e == v) break;
         if (x <= 0 || n_sec >= 3) return GEN_NO(RAD_E_SHAPE);
         sec[n_sec++] = (int)x;
@@ -547,7 +547,7 @@ static int rope_emit(const RadArgs* a, RadStream s, bool rows_form) {
     if (den == head_dim && rot < head_dim && !multi && !gptj && mc == 0) rot_l = head_dim;
     return rope_launch(gen_addr(qkv), gen_addr(pos), (int)Mp, (int)head_dim,
                        (int)(n_head + n_head_kv), (int)rot_l, (int)den, gptj, theta, rscale,
-                       (int)pitch, mc, sec, n_sec, plane, yarn, (long)(uintptr_t)s,
+                       (int)pitch, mc, sec, n_sec, plane, yarn, (long long)(uintptr_t)s,
                        (int)nfreq, l3, rows_form, gen_geti_or(a, "chain", 0) != 0 && Mp <= 64,
                        (int)rot_off, (int)inverse) == 0
         ? RAD_OK
@@ -686,7 +686,7 @@ extern "C" int gen_rad_kv_store(const RadArgs* a, RadStream s) {
 
     return kv_store_emit(gen_addr(g.k), gen_addr(g.v), gen_addr(g.sm), gen_addr(g.kv),
                          (int)g.T, (int)g.head_dim, (int)g.kv_heads, (int)g.block_size,
-                         (int)g.n_blocks, (int)g.k_ld, (int)g.v_ld, (long)(uintptr_t)s,
+                         (int)g.n_blocks, (int)g.k_ld, (int)g.v_ld, (long long)(uintptr_t)s,
                          gen_geti_or(a, "chain", 0) != 0 && g.T <= 64) == 0 ? RAD_OK
                                                                            : RAD_E_DEVICE;
 }

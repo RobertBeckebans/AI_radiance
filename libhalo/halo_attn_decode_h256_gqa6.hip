@@ -1250,10 +1250,10 @@ static inline int halo_decode_splits(const HaloArgs* a, int tile) {
 
 // Bytes of split-KV partials one decode launch needs, the same for both cache dtypes: f16 O/l plus
 // m and l under O_PF16, else f32 O plus m and l.
-static inline long halo_decode_scratch(const HaloArgs* a, int splits, int opt) {
-    const long rows = (long)halo_q_total(*a) * a->q_heads;
-    return (opt & O_PF16) ? rows * splits * (long)(a->head_dim * 2 + 8)
-                          : rows * splits * (long)(a->head_dim + 2) * 4L;
+static inline long long halo_decode_scratch(const HaloArgs* a, int splits, int opt) {
+    const long long rows = (long long)halo_q_total(*a) * a->q_heads;
+    return (opt & O_PF16) ? rows * splits * (long long)(a->head_dim * 2 + 8)
+                          : rows * splits * (long long)(a->head_dim + 2) * 4LL;
 }
 
 // ---- the launch ---------------------------------------------------------------------------------
@@ -1286,7 +1286,7 @@ static inline long halo_decode_scratch(const HaloArgs* a, int splits, int opt) {
  * walks, not from max_ctx), the full-attention one otherwise. The cache's row bytes and the
  * merge's PF16 enter through the option set, head_dim through the args. */
 template <int OPT, int WIN = 0>
-static inline long decode_scratch_bytes(const HaloArgs* a) {
+static inline long long decode_scratch_bytes(const HaloArgs* a) {
     return halo_decode_scratch(a, WIN ? halo_decode_splits_win(a, HALO_D_TILE)
                                       : halo_decode_splits(a, HALO_D_TILE), OPT);
 }
@@ -1366,7 +1366,7 @@ static int decode_common(const RadArgs* a, HaloArgs* r, long long row = 0, int r
     int rc = fill_paged_row(a, r, HEAD_DIM, row > 0 ? row : 2LL * HEAD_DIM, q_pitched);
     if (rc != RAD_OK) return rc;
     /* A QLD instance reads q_ld whatever q is: dense is the pitch q_heads * head_dim. */
-    if (q_pitched && r->q_ld == 0) r->q_ld = (long)r->q_heads * HEAD_DIM;
+    if (q_pitched && r->q_ld == 0) r->q_ld = (long long)r->q_heads * HEAD_DIM;
     /* Each cache head serves `rep` query groups: the kernel's grid and its gqa test count groups. */
     r->kv_heads *= rep;
     r->kv_rep = rep;

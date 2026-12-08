@@ -179,7 +179,7 @@ void router_scatter_cases(std::mt19937& rng, int& cases, int& fails) {
         if (sh.protect)
             for (const char* p = sh.protect; *p;) {
                 char* end = nullptr;
-                prot.push_back((int)std::strtol(p, &end, 10));
+                prot.push_back((int)std::strtoll(p, &end, 10));
                 p = *end == ',' ? end + 1 : end;
             }
 

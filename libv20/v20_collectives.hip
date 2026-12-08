@@ -39,7 +39,7 @@ constexpr int                kArMaxBlocks  = 512;
 constexpr unsigned long long kArSpinMax    = 4000000000ULL;
 constexpr unsigned long long kArchkSpinMax = 50000000ULL;
 constexpr unsigned int       kArchkSalt    = 0x6C8E9CF5u;
-constexpr long               kWakeBytes    = 64;
+constexpr long long               kWakeBytes    = 64;
 
 /* ================================================================== device coherence & protocol */
 
@@ -1692,9 +1692,9 @@ struct ArInst {
     mutable uintptr_t my_local = 0;
     uintptr_t peer_scratch = 0;
     uintptr_t peer_flags   = 0;
-    long      slot_bytes   = 0;
-    long      slot16       = 0;
-    long      max_numel    = 0;
+    long long      slot_bytes   = 0;
+    long long      slot16       = 0;
+    long long      max_numel    = 0;
     int       esize        = 2;
     int       dtype_code   = 0; /* 0 bf16, 1 f16, 2 f32/u32/i32 */
     int       max_blocks   = kArMaxBlocks;
@@ -1724,8 +1724,8 @@ int ar_dtype_code(const char* s, int* esize_out) {
     return -1;
 }
 
-long align16(long v) { return (v + 15L) & ~15L; }
-long seq_words(long nbw) { return 2L * nbw + 32L; }
+long long align16(long long v) { return (v + 15LL) & ~15LL; }
+long long seq_words(long long nbw) { return 2LL * nbw + 32LL; }
 
 uintptr_t dev_alloc_zero(size_t bytes, bool uncached) {
     void* p = nullptr;
@@ -1811,9 +1811,9 @@ int build(ArInst* in, long long group, int rank, int world, long long max_numel,
     in->world      = world;
     in->dtype_code = dtype_code;
     in->esize      = esize;
-    in->max_numel  = (long)max_numel;
-    in->slot_bytes = align16((long)max_numel * (long)esize);
-    in->slot16     = in->slot_bytes / 16L;
+    in->max_numel  = (long long)max_numel;
+    in->slot_bytes = align16((long long)max_numel * (long long)esize);
+    in->slot16     = in->slot_bytes / 16LL;
     in->max_blocks = kArMaxBlocks;
     if (const char* e = std::getenv("RAD_V20_AR_MAX_BLOCKS")) {
         const int cap = std::atoi(e);
@@ -1873,7 +1873,7 @@ int build(ArInst* in, long long group, int rank, int world, long long max_numel,
     in->host = use_host;
 
     const size_t scratch_sz = (size_t)2 * (size_t)in->slot_bytes;
-    const size_t flags_sz   = (size_t)(3L * (long)kArMaxBlocks) * 4u + (size_t)kWakeBytes;
+    const size_t flags_sz   = (size_t)(3LL * (long long)kArMaxBlocks) * 4u + (size_t)kWakeBytes;
     const size_t seq_sz     = (size_t)seq_words(kArMaxBlocks) * 4u;
 
     uintptr_t sc = 0, fl = 0, sq = 0, stg = 0;
@@ -1977,7 +1977,7 @@ void release(ArInst* in) {
         for (size_t i = 0; i < g_cache.size(); ++i) {
             if (g_cache[i].in != in) continue;
             if (--g_cache[i].refs > 0) return;
-            g_cache.erase(g_cache.begin() + (long)i);
+            g_cache.erase(g_cache.begin() + (long long)i);
             break;
         }
     }
@@ -2036,13 +2036,13 @@ int ar_ln_init_common(const RadParam* p, int n_p, int rank, int world_size, int 
     return RAD_OK;
 }
 
-int choose_nb(long work_items, int max_nb, int max_blocks, int tuned_nb) {
-    long nb = tuned_nb > 0 ? (long)tuned_nb : (work_items / 1400L);
-    if (tuned_nb <= 0 && nb < 4L) nb = 4L;
-    if (nb < 1L) nb = 1L;
-    if (nb > (long)max_nb) nb = (long)max_nb;
-    if (nb > (long)max_blocks) nb = (long)max_blocks;
-    if (nb > work_items) nb = work_items > 0 ? work_items : 1L;
+int choose_nb(long long work_items, int max_nb, int max_blocks, int tuned_nb) {
+    long long nb = tuned_nb > 0 ? (long long)tuned_nb : (work_items / 1400LL);
+    if (tuned_nb <= 0 && nb < 4LL) nb = 4LL;
+    if (nb < 1LL) nb = 1LL;
+    if (nb > (long long)max_nb) nb = (long long)max_nb;
+    if (nb > (long long)max_blocks) nb = (long long)max_blocks;
+    if (nb > work_items) nb = work_items > 0 ? work_items : 1LL;
     return (int)nb;
 }
 
@@ -2111,7 +2111,7 @@ extern "C" int v20_rad_all_reduce_bf16(const RadArgs* a, RadStream stream) {
     const long long n64 = v20_numel(x);
     if (n64 <= 0 || n64 > (long long)in->max_numel || n64 > 0x7fffffffLL)
         return V20_NO(RAD_E_SHAPE);
-    const long n = (long)n64;
+    const long long n = (long long)n64;
     const void* inp = v20_p(x);
     void* outp = y ? v20_wp(y) : v20_wp(x);
 
@@ -2121,11 +2121,11 @@ extern "C" int v20_rad_all_reduce_bf16(const RadArgs* a, RadStream stream) {
 
     const int exact = (int)v20_geti_or(a, "exact", 1);
     const long long min_bytes = v20_geti_or(a, "min_bytes", 131072);
-    const bool vec16 = ((n * 2L) % 16L == 0L) && v20_aligned(inp, 16) && v20_aligned(outp, 16);
-    if (exact == 0 && vec16 && (n * 2LL) >= min_bytes && (n % 1024L) == 0L) {
-        const int n_chunks = (int)(n / 1024L);
-        if ((size_t)(n * 2L) > (size_t)in->slot_bytes) return V20_NO(RAD_E_SHAPE);
-        const int nb = choose_nb(n_chunks * 4L, in->nb_cap, in->max_blocks, tuned_nb);
+    const bool vec16 = ((n * 2LL) % 16LL == 0LL) && v20_aligned(inp, 16) && v20_aligned(outp, 16);
+    if (exact == 0 && vec16 && (n * 2LL) >= min_bytes && (n % 1024LL) == 0LL) {
+        const int n_chunks = (int)(n / 1024LL);
+        if ((size_t)(n * 2LL) > (size_t)in->slot_bytes) return V20_NO(RAD_E_SHAPE);
+        const int nb = choose_nb(n_chunks * 4LL, in->nb_cap, in->max_blocks, tuned_nb);
         uint8_t* local_b = ensure_wht_local(in);
         hipLaunchKernelGGL(
             v20_ar_oneshot_2rank_bf16_wht6_kernel, dim3((unsigned)nb), dim3(256u), 0, st,
@@ -2141,7 +2141,7 @@ extern "C" int v20_rad_all_reduce_bf16(const RadArgs* a, RadStream stream) {
         return hipGetLastError() == hipSuccess ? RAD_OK : V20_NO(RAD_E_DEVICE);
     }
     if (vec16) {
-        const int n16 = (int)((n * 2L) / 16L);
+        const int n16 = (int)((n * 2LL) / 16LL);
         if (n16 > (int)in->slot16) return V20_NO(RAD_E_SHAPE);
         const int nb = choose_nb(n16, in->nb_cap, in->max_blocks, tuned_nb);
         hipLaunchKernelGGL(
@@ -2156,9 +2156,9 @@ extern "C" int v20_rad_all_reduce_bf16(const RadArgs* a, RadStream stream) {
             n16, (int)in->slot16, in->rank, (unsigned int)kArMaxBlocks, in->my_stage);
     } else {
         if (!v20_aligned(inp, 2) || !v20_aligned(outp, 2)) return V20_NO(RAD_E_ALIGN);
-        const int slot_stride2 = (int)(in->slot_bytes / 2L);
+        const int slot_stride2 = (int)(in->slot_bytes / 2LL);
         if ((int)n > slot_stride2) return V20_NO(RAD_E_SHAPE);
-        const int nb = choose_nb((n + 7L) / 8L, in->nb_cap, in->max_blocks, tuned_nb);
+        const int nb = choose_nb((n + 7LL) / 8LL, in->nb_cap, in->max_blocks, tuned_nb);
         hipLaunchKernelGGL(
             v20_ar_oneshot_2rank_bf16_u16_kernel, dim3((unsigned)nb), dim3((unsigned)nt), 0, st,
             static_cast<const uint16_t*>(inp),
@@ -2213,7 +2213,7 @@ extern "C" int v20_rad_all_gather_f32(const RadArgs* a, RadStream stream) {
         spitch = p;
     }
 
-    const long n = (long)n64;
+    const long long n = (long long)n64;
     const void* inp = v20_p(x);
     void* outp = v20_wp(y);
 
@@ -2221,17 +2221,17 @@ extern "C" int v20_rad_all_gather_f32(const RadArgs* a, RadStream stream) {
     const int nt = choose_nt((int)v20_geti_or(a, "nthreads", 256));
     hipStream_t st = reinterpret_cast<hipStream_t>(stream);
 
-    const bool vec16 = ((n * 4L) % 16L == 0L) &&
-                       ((row * 4L) % 16L == 0L) &&
-                       ((dpitch * 4L) % 16L == 0L) &&
-                       ((spitch * 4L) % 16L == 0L) &&
+    const bool vec16 = ((n * 4LL) % 16LL == 0LL) &&
+                       ((row * 4LL) % 16LL == 0LL) &&
+                       ((dpitch * 4LL) % 16LL == 0LL) &&
+                       ((spitch * 4LL) % 16LL == 0LL) &&
                        v20_aligned(inp, 16) && v20_aligned(outp, 16);
     if (vec16) {
-        const int n16 = (int)((n * 4L) / 16L);
+        const int n16 = (int)((n * 4LL) / 16LL);
         if (n16 > (int)in->slot16) return V20_NO(RAD_E_SHAPE);
-        const int row16 = row > 0 ? (int)((row * 4L) / 16L) : 0;
-        const int dp16  = dpitch > 0 ? (int)((dpitch * 4L) / 16L) : 2 * row16;
-        const int sp16  = spitch > 0 ? (int)((spitch * 4L) / 16L) : row16;
+        const int row16 = row > 0 ? (int)((row * 4LL) / 16LL) : 0;
+        const int dp16  = dpitch > 0 ? (int)((dpitch * 4LL) / 16LL) : 2 * row16;
+        const int sp16  = spitch > 0 ? (int)((spitch * 4LL) / 16LL) : row16;
         const int nb = choose_nb(n16, in->nb_cap, in->max_blocks, tuned_nb);
         hipLaunchKernelGGL(
             v20_ar_gather_2rank_u4_kernel, dim3((unsigned)nb), dim3((unsigned)nt), 0, st,
@@ -2246,12 +2246,12 @@ extern "C" int v20_rad_all_gather_f32(const RadArgs* a, RadStream stream) {
             (unsigned int)kArMaxBlocks, in->my_stage);
     } else {
         if (!v20_aligned(inp, 4) || !v20_aligned(outp, 4)) return V20_NO(RAD_E_ALIGN);
-        const int slot_stride4 = (int)(in->slot_bytes / 4L);
+        const int slot_stride4 = (int)(in->slot_bytes / 4LL);
         if ((int)n > slot_stride4) return V20_NO(RAD_E_SHAPE);
         const int row4 = (int)row;
         const int dp4  = dpitch > 0 ? (int)dpitch : 2 * row4;
         const int sp4  = spitch > 0 ? (int)spitch : row4;
-        const int nb = choose_nb((n + 3L) / 4L, in->nb_cap, in->max_blocks, tuned_nb);
+        const int nb = choose_nb((n + 3LL) / 4LL, in->nb_cap, in->max_blocks, tuned_nb);
         hipLaunchKernelGGL(
             v20_ar_gather_2rank_u32_kernel, dim3((unsigned)nb), dim3((unsigned)nt), 0, st,
             static_cast<const uint32_t*>(inp),

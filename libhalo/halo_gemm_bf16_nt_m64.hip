@@ -191,15 +191,15 @@ __global__ __launch_bounds__(1024) void halo_r4dchain_gemm_bf16_nt_m64(
 
 // grid = ceil(ceil(N/16)/WV) x ceil(ceil(M/16)/MB) blocks; block = WV*SK waves. MT = MB is
 // compile-time so the accumulators are sized exactly.
-static void gemm_bf16_m64_launch(long a, long w, long c, int M, int K, int N, int WV, int SK,
-                                 int MB, long stream, bool chain);
-void halo_gemm_bf16_nt_m64(long a, long w, long c, int M, int K, int N, int WV, int SK, int MB,
-                          long stream) {
+static void gemm_bf16_m64_launch(long long a, long long w, long long c, int M, int K, int N, int WV, int SK,
+                                 int MB, long long stream, bool chain);
+void halo_gemm_bf16_nt_m64(long long a, long long w, long long c, int M, int K, int N, int WV, int SK, int MB,
+                          long long stream) {
   gemm_bf16_m64_launch(a, w, c, M, K, N, WV, SK, MB, stream, false);
 }
 /* `chain`: the chained form (halo_rad_gemm_bf16_m64 passes the row's parameter; M <= 64 always). */
-static void gemm_bf16_m64_launch(long a, long w, long c, int M, int K, int N, int WV, int SK,
-                                 int MB, long stream, bool chain) {
+static void gemm_bf16_m64_launch(long long a, long long w, long long c, int M, int K, int N, int WV, int SK,
+                                 int MB, long long stream, bool chain) {
   if (M < 1 || M > HALO_GEMM64_MAX_M) throw std::runtime_error("r4d gemm_bf16_nt_m64: M out of range");
   if (K % (SK * 16)) throw std::runtime_error("r4d gemm_bf16_nt_m64: K must be divisible by SK*16");
   if (WV * SK * WAVE32 > 1024) throw std::runtime_error("r4d gemm_bf16_nt_m64: threads/block > 1024");
@@ -246,7 +246,7 @@ extern "C" int halo_rad_gemm_bf16_m64(const RadArgs* a, RadStream s) {
     HALO_TRY("gemm_bf16_nt_m64",
         gemm_bf16_m64_launch(halo_addr(g.a), halo_addr(g.b), halo_addr(g.y),
                              (int)g.M, (int)g.K, (int)g.N, c.wv, c.sk, c.mb,
-                             (long)(uintptr_t)s, halo_geti_or(a, "chain", 0) != 0));
+                             (long long)(uintptr_t)s, halo_geti_or(a, "chain", 0) != 0));
     return RAD_OK;
 }
 

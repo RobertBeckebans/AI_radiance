@@ -454,7 +454,7 @@ TEST(the_device_traversal_verify_agrees_with_the_host_row_on_mixed_requests) {
         { 21, { -1, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4 } },
         { 7,  { -1, 0, 1, 2, 0, 1, 2 } },
     };
-    long written = 0, paths3 = 0, finals = 0, rheo_nodes = 0;
+    long long written = 0, paths3 = 0, finals = 0, rheo_nodes = 0;
     for (const int NC : { 24, 1024, 2048, 1100, 4100 }) {
         const int REPS = NC > 2048 ? 6 : 24;
         int M = 0;
@@ -548,7 +548,7 @@ TEST(the_device_traversal_verify_agrees_with_the_host_row_on_mixed_requests) {
             row0 += sh.nr;
         }
     }
-    fprintf(stderr, "  mixed requests: %ld tokens written, %ld requests decided, %ld with a path of 2+ drafts, %ld rheo nodes\n",
+    fprintf(stderr, "  mixed requests: %lld tokens written, %lld requests decided, %lld with a path of 2+ drafts, %lld rheo nodes\n",
             written, finals, paths3, rheo_nodes);
     CHECK(written >= 100);
     CHECK(paths3 >= 10);

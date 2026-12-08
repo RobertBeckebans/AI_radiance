@@ -65,7 +65,7 @@ char tier_glyph(uint8_t t) {
 std::string bar(double frac, int width, bool colour) {
     if (frac < 0) frac = 0;
     if (frac > 1) frac = 1;
-    int fill = (int)std::lround(frac * width);
+    int fill = (int)std::llround(frac * width);
     std::string s;
     if (colour) s += frac > 0.9 ? "\033[31m" : (frac > 0.7 ? "\033[33m" : "\033[32m");
     s.append((size_t)fill, '=');

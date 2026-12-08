@@ -27,7 +27,7 @@ using std::max;
 // spill); not separately tuned for this geometry.
 #define B_OPT  3429947
 
-extern "C" long r4d_attn_decode_h256_gqa2_scratch_bytes(const R4DArgs* a) {
+extern "C" long long r4d_attn_decode_h256_gqa2_scratch_bytes(const R4DArgs* a) {
     return r4d_decode_scratch(a, r4d_decode_splits_win(a, B_TILE), B_OPT);
 }
 

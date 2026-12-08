@@ -206,7 +206,7 @@ void note_paths(const Fix& f, int m, Form form, bool split) {
     if (n >= Path::kSampMinN && topk <= Path::kMergeAbove) {
         std::vector<uint32_t> smp;
         for (int i = 0; i < Path::kSamp; ++i) {
-            const long b = (long)(i / Path::kSampRun) * (n - Path::kSampRun) / (Path::kSampRuns - 1) + i % Path::kSampRun;
+            const long long b = (long long)(i / Path::kSampRun) * (n - Path::kSampRun) / (Path::kSampRuns - 1) + i % Path::kSampRun;
             if (k[(size_t)b]) smp.push_back(k[(size_t)b]);
         }
         std::sort(smp.begin(), smp.end(), std::greater<uint32_t>());

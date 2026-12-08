@@ -181,8 +181,8 @@ int r3dh_gemm_bf16_nt_tiled_arm(int M, int N) {
 }
 
 // `tile`: 1 = 128 x 128, 2 = 64 x 64 (M x N).
-int r3dh_gemm_bf16_nt_tiled(long a, long w, long c, int M, int K, int N, int SK, int tile,
-                           long stream) {
+int r3dh_gemm_bf16_nt_tiled(long long a, long long w, long long c, int M, int K, int N, int SK, int tile,
+                           long long stream) {
   if (M < 1 || N < 1 || K < BT_BK || K % BT_BK) return -1;
   if (SK < 1 || K % (SK * 16)) return -1;
   if (tile != 1 && tile != 2) return -1;
@@ -215,6 +215,6 @@ extern "C" int r3dh_rad_gemm_bf16_tiled(const RadArgs* a, RadStream s) {
   int tile = (int)r3dh_geti_or(a, "tile", 0);
   if (tile == 0) tile = r3dh_gemm_bf16_nt_tiled_arm((int)g.M, (int)g.N);
   const int e = r3dh_gemm_bf16_nt_tiled(r3dh_addr(g.a), r3dh_addr(g.b), r3dh_addr(g.y), (int)g.M,
-                                       (int)g.K, (int)g.N, c.sk, tile, (long)(uintptr_t)s);
+                                       (int)g.K, (int)g.N, c.sk, tile, (long long)(uintptr_t)s);
   return e == 0 ? RAD_OK : R3DH_NO(e < 0 ? RAD_E_SHAPE : RAD_E_DEVICE);
 }

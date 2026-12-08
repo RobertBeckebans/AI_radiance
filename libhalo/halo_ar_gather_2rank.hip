@@ -135,32 +135,32 @@ __global__ void halo_ar_gather_2rank_kernel(
   }
 }
 
-void halo_ar_gather_2rank(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                         long seq_ctrs, long slot_stride16, long inp, long out, long n_elem,
-                         long dtype, long rank, long row_elems, long stream_i, long nblocks,
-                         long nthreads, long drain, long acq, long dpitch, long spitch) {
+void halo_ar_gather_2rank(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                         long long seq_ctrs, long long slot_stride16, long long inp, long long out, long long n_elem,
+                         long long dtype, long long rank, long long row_elems, long long stream_i, long long nblocks,
+                         long long nthreads, long long drain, long long acq, long long dpitch, long long spitch) {
   hipStream_t st = (hipStream_t)stream_i;
   const int esize = (dtype == 2) ? 4 : 2;
-  const long nbytes = (long)n_elem * esize;
+  const long long nbytes = (long long)n_elem * esize;
   if (nbytes % 16 != 0) throw std::runtime_error("all_gather: n_elem*esize not 16B-aligned");
   if (rank != 0 && rank != 1) throw std::runtime_error("all_gather: rank must be 0 or 1");
   if (nbytes / 16 > slot_stride16) throw std::runtime_error("all_gather: message larger than a slot");
   const int n16 = (int)(nbytes / 16);
   // One row of this rank's contribution, in 16-byte words. Zero means one row (plain
   // concatenation); otherwise rows must be whole 16-byte words and divide the message.
-  long rowb = (long)row_elems * esize;
+  long long rowb = (long long)row_elems * esize;
   if (row_elems > 0 && (rowb % 16 != 0 || nbytes % rowb != 0))
     throw std::runtime_error("all_gather: row is not a whole number of 16B words");
   const int row16 = row_elems > 0 ? (int)(rowb / 16) : 0;
   // The output's row pitch in elements, 0 for a tight [rows][2][row]: whole words, at least the
   // two ranks' row.
-  const long dpb = (long)dpitch * esize;
+  const long long dpb = (long long)dpitch * esize;
   if (dpitch > 0 && (row16 <= 0 || dpb % 16 != 0 || dpitch < 2 * row_elems))
     throw std::runtime_error("all_gather: the output pitch is not a whole number of 16B words "
                              "at least two rows wide");
   const int dp16 = dpitch > 0 ? (int)(dpb / 16) : 2 * row16;
   // The input's row pitch in elements, 0 for tight rows: whole words, at least a row.
-  const long spb = (long)spitch * esize;
+  const long long spb = (long long)spitch * esize;
   if (spitch > 0 && (row16 <= 0 || spb % 16 != 0 || spitch < row_elems))
     throw std::runtime_error("all_gather: the input pitch is not a whole number of 16B words "
                              "at least a row wide");

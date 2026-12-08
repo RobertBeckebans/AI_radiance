@@ -197,7 +197,7 @@ static int run_chain_case(int qh) {
         a.head_dim = HD;
         a.block_size = 16;
         a.max_blocks = s.nblk;
-        a.kv_block_stride = (long)qh * 16 * slot; /* the cache is [blk][head] */
+        a.kv_block_stride = (long long)qh * 16 * slot; /* the cache is [blk][head] */
         a.kv_head_stride = 16 * slot;
         a.scale = (float)scale;
         a.splits = 1;
@@ -225,7 +225,7 @@ static int run_chain_case(int qh) {
         return 1;
     }
     double max_err = 0, max_ref = 0, se = 0, sr = 0;
-    long bad = 0, nan_out = 0;
+    long long bad = 0, nan_out = 0;
     for (int i = 0; i < ROWS; ++i)
         for (int h = 0; h < qh; ++h) {
             struct Item { double s; const float* v; };
@@ -263,7 +263,7 @@ static int run_chain_case(int qh) {
         }
     const double rel = std::sqrt(se / std::max(sr, 1e-30));
     const bool ok = bad == 0 && nan_out == 0 && rel < 5e-3;
-    std::printf("%-44s rows %4d x qh%2d rel_l2 %.2e  max_abs %.2e  bad %ld  nan %ld  %s\n",
+    std::printf("%-44s rows %4d x qh%2d rel_l2 %.2e  max_abs %.2e  bad %lld  nan %lld  %s\n",
                 "three-segment chain (f64 softmax)", ROWS, qh, rel, max_err, bad, nan_out,
                 ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
@@ -332,7 +332,7 @@ static int run_chain_ragged(int qh) {
         a.head_dim = HD;
         a.block_size = BS;
         a.max_blocks = nblk_max;
-        a.kv_block_stride = (long)qh * BS * slot; /* the cache is [blk][head] */
+        a.kv_block_stride = (long long)qh * BS * slot; /* the cache is [blk][head] */
         a.kv_head_stride = BS * slot;
         a.scale = (float)scale;
         a.splits = 1;
@@ -363,7 +363,7 @@ static int run_chain_ragged(int qh) {
         return 1;
     }
     double max_err = 0, max_ref = 0, se = 0, sr = 0;
-    long bad = 0, nan_out = 0;
+    long long bad = 0, nan_out = 0;
     for (int g = 0; g < RQ; ++g)
         for (int h = 0; h < qh; ++h) {
             const int s = g < R0 ? 0 : 1, i = g - cu[s];
@@ -403,7 +403,7 @@ static int run_chain_ragged(int qh) {
         }
     const double rel = std::sqrt(se / std::max(sr, 1e-30));
     const bool ok = bad == 0 && nan_out == 0 && rel < 5e-3;
-    std::printf("%-44s rows %4d x qh%2d rel_l2 %.2e  max_abs %.2e  bad %ld  nan %ld  %s\n",
+    std::printf("%-44s rows %4d x qh%2d rel_l2 %.2e  max_abs %.2e  bad %lld  nan %lld  %s\n",
                 "ragged two-sequence chain (f64 softmax)", RQ, qh, rel, max_err, bad, nan_out,
                 ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
@@ -514,7 +514,7 @@ static int run_rad_chain_case(int qh) {
     }
 
     double max_err = 0, se = 0, sr = 0;
-    long bad = 0, nan_out = 0;
+    long long bad = 0, nan_out = 0;
     for (int g = 0; g < RQ; ++g)
         for (int h = 0; h < qh; ++h) {
             const int s = g < R0 ? 0 : 1, i = g - cu[s];
@@ -553,7 +553,7 @@ static int run_rad_chain_case(int qh) {
         }
     const double rel = std::sqrt(se / std::max(sr, 1e-30));
     const bool ok = bad == 0 && nan_out == 0 && rel < 5e-3;
-    std::printf("%-44s rows %4d x qh%2d rel_l2 %.2e  max_abs %.2e  bad %ld  nan %ld  %s\n",
+    std::printf("%-44s rows %4d x qh%2d rel_l2 %.2e  max_abs %.2e  bad %lld  nan %lld  %s\n",
                 "rad_args two-seq chain (scale 1/sqrt(192))", RQ, qh, rel, max_err, bad, nan_out,
                 ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;

@@ -857,7 +857,7 @@ void etree_joint(const ETree& T, const SLaw* kid, int V, double w, double joint[
 
 /* The exact joint law of the first two emitted tokens for a root that drafts `a` children, each
  * drafting `b`; returns the largest deviation from P~(x1) P~(x2 | x1). */
-double trav_enum_case(const SLaw& root, const SLaw* kid, int V, int scheme, int a, int b, int ctl, long* trees) {
+double trav_enum_case(const SLaw& root, const SLaw* kid, int V, int scheme, int a, int b, int ctl, long long* trees) {
     double joint[SV][SV] = {}, leak = 0, wsum = 0;
     const std::vector<EDraft> roots = edrafts(root, scheme, a, 1);
     CHECK(!roots.empty());
@@ -967,7 +967,7 @@ TEST(the_walks_fixed_point_exponential_tracks_exp) {
  * to three children, children with none to two, supports that nest, differ or are disjoint. */
 TEST(traversal_two_deep_joint_law_is_exact_by_enumeration) {
     double worst = 0;
-    long trees = 0;
+    long long trees = 0;
     int cases = 0;
     const struct { int scheme, a, b; } shapes[] = {
         { 0, 1, 0 }, { 0, 1, 1 }, { 0, 2, 0 }, { 0, 2, 1 }, { 0, 2, 2 }, { 0, 3, 1 }, { 0, 1, 2 },
@@ -992,12 +992,12 @@ TEST(traversal_two_deep_joint_law_is_exact_by_enumeration) {
                 ++cases;
             }
         }
-    std::printf("  traversal enumeration: %d cases, %ld draft trees, worst |joint - P P| = %.2e\n", cases, trees, worst);
+    std::printf("  traversal enumeration: %d cases, %lld draft trees, worst |joint - P P| = %.2e\n", cases, trees, worst);
     /* the same statistic sees the mistakes */
     const SLaw root = small_law(61333, 5, 5, 5, 1.0);
     SLaw kid[SV];
     for (int x = 0; x < 5; ++x) kid[x] = small_law((uint64_t)(67333 + x), 5, 4, 5);
-    long t2 = 0;
+    long long t2 = 0;
     const double good = trav_enum_case(root, kid, 5, 0, 2, 2, 0, &t2);
     const double c1 = trav_enum_case(root, kid, 5, 0, 2, 2, 1, &t2);
     const double c2 = trav_enum_case(root, kid, 5, 0, 2, 2, 2, &t2);
@@ -1298,7 +1298,7 @@ TEST(adaptive_chain_depth_keeps_the_target_law) {
  * all that are still short; with one left the stop rule decides, as in the engine. */
 namespace {
 
-struct LoadRun { double z3[4], z1[4], mean_acc, mean_depth, rounds, share[8]; long mismatch; };
+struct LoadRun { double z3[4], z1[4], mean_acc, mean_depth, rounds, share[8]; long long mismatch; };
 
 /* The late choice with a deliberate mistake, for the control: draft j chosen by conf(min(j + peek,
  * seen)); peek 0 is draft_depth_select's own arithmetic (checked against it), peek 1 reads the law
@@ -1342,7 +1342,7 @@ LoadRun run_depth_load(const DraftDepthCfg& cfg0, int n_seq, bool trav, int tria
     DraftDepthCfg cfg = cfg0;
     DraftDepthOnline on;
     if (online) draft_depth_online_begin(cfg, &on);
-    long fed = 0;
+    long long fed = 0;
     std::vector<std::vector<double>> cnt3((size_t)n_seq, std::vector<double>((size_t)V * V * V, 0)),
                                      cnt1((size_t)n_seq, std::vector<double>((size_t)V, 0));
     LoadRun R{};
@@ -1612,7 +1612,7 @@ TEST(late_choice_keeps_the_target_law_and_reading_a_round_too_far_does_not) {
                         c.name, trav ? "trav   " : "rowwise", z3, z1, r.mean_acc, r.mean_depth, r.rounds,
                         r.share[1], r.share[2], r.share[3], r.share[4]);
             CHECK(z3 < 4.5); CHECK(z1 < 4.5);
-            CHECK_EQ(r.mismatch, 0L);
+            CHECK_EQ(r.mismatch, 0LL);
             int used = 0;
             for (int d = 1; d <= 4; ++d) used += r.share[d] > 0.05;
             CHECK(used >= 2);
@@ -1702,7 +1702,7 @@ TEST(online_calibration_counts_each_verified_draft_at_the_confidence_its_decisio
     CHECK(c.cal_p[2][3][6] <= c.cal_p[2][3][7]);                        /* the knots below were pooled down to it */
     CHECK(c.cal_p[2][2][7] > 0.99);                                     /* every draft 2 was */
     CHECK_NEAR(c.cal_p[2][4][7], before, 1e-12);                        /* a draft nobody made keeps the table */
-    CHECK_EQ(o.chains, 4000L);
+    CHECK_EQ(o.chains, 4000LL);
     /* counts fade: a refresh keeps cal_keep of them */
     const double n0 = o.cn[2][3][7];
     draft_depth_online_refresh(&c, &o);
@@ -1728,7 +1728,7 @@ TEST(online_calibration_prices_rows_and_tiles_from_step_times) {
         tok += tk; ms_sum += ms;
     }
     draft_depth_online_step(c, &o, 8, 30, 3, 300.0, 18);                  /* a stall: left out */
-    CHECK_EQ(o.outliers, 1L);
+    CHECK_EQ(o.outliers, 1LL);
     draft_depth_online_refresh(&c, &o);
     std::printf("  fitted at 8 sequences: row %.3f (0.5), round %.3f (0.9; prior %.3f), tiles %.2f %.2f %.2f %.2f "
                 "(-, 2.0, 0.7, -), %.4f tok/ms\n", c.load_row_ms[8], c.load_round_ms[8], o.theta0[8][2],

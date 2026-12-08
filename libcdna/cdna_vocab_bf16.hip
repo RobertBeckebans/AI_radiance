@@ -389,8 +389,8 @@ logits_skinny_kernel(const uint16_t* __restrict__ x, const uint16_t* __restrict_
 }
 
 template <bool YF32>
-int gemm_launch(long xv, long wv, long yv, int M, int N, int K, int x_ld, int y_ld, int sk, int kb,
-                int nt, long stream, const HeadQ* hq = nullptr, int alu = 1)
+int gemm_launch(long long xv, long long wv, long long yv, int M, int N, int K, int x_ld, int y_ld, int sk, int kb,
+                int nt, long long stream, const HeadQ* hq = nullptr, int alu = 1)
 {
     if (!xv || !wv || !yv) return -1;
     if (M < 1 || N < 1 || K < 1) return -2;
@@ -536,9 +536,9 @@ int rad_gemm_run(const RadArgs* a, RadStream s, int y_is_f32, const char* nkey, 
     const HeadQ* hp = joined ? &h : nullptr;
     const int e = y_is_f32
         ? gemm_launch<true>(cdna_addr(x), cdna_addr(w), cdna_addr(y), (int)M, (int)N, (int)K,
-                            (int)x_pitch, (int)y_pitch, sk, kb, nt, (long)(uintptr_t)s, hp, alu)
+                            (int)x_pitch, (int)y_pitch, sk, kb, nt, (long long)(uintptr_t)s, hp, alu)
         : gemm_launch<false>(cdna_addr(x), cdna_addr(w), cdna_addr(y), (int)M, (int)N, (int)K,
-                             (int)x_pitch, (int)y_pitch, sk, kb, nt, (long)(uintptr_t)s, hp, alu);
+                             (int)x_pitch, (int)y_pitch, sk, kb, nt, (long long)(uintptr_t)s, hp, alu);
     if (e == 0) return RAD_OK;
     return CDNA_NO(e == -1 ? RAD_E_INVAL : e == -2 ? RAD_E_SHAPE
                            : e == -3 ? RAD_E_STRIDE : e == -5 ? RAD_E_ALIGN : RAD_E_DEVICE);

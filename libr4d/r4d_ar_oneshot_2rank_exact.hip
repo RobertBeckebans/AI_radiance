@@ -68,7 +68,7 @@ template <typename T, int LANES, class CH>
 __global__ void r4d_ar_oneshot_2rank_exact_kernel(
     const int4* __restrict__ in4, int4* peer_base, const int4* my_base, int4* __restrict__ out4,
     unsigned int* peer_flags, unsigned int* my_flags, unsigned int* seq_ctrs,
-    int n16, int slot_stride16, int drain, int acq, unsigned int nbw, long stage) {
+    int n16, int slot_stride16, int drain, int acq, unsigned int nbw, long long stage) {
   if (CH::on) r4d_chain_wait();
   const int b = blockIdx.x, nb = gridDim.x, tid = threadIdx.x, nt = blockDim.x;
   __shared__ unsigned int s_seq, s_slot;
@@ -77,7 +77,7 @@ __global__ void r4d_ar_oneshot_2rank_exact_kernel(
   const int slot = (int)s_slot;
   int4* ps = peer_base + (size_t)slot * slot_stride16;
   const int4* ms = my_base + (size_t)slot * slot_stride16;
-  const long md = r4d_archk_md(stage, my_base);   // the host mailbox's VRAM mirror (r4d_ar_seq.h)
+  const long long md = r4d_archk_md(stage, my_base);   // the host mailbox's VRAM mirror (r4d_ar_seq.h)
 
   const int w = (n16 + nb - 1) / nb;      // 16B words per block
   const int start = b * w;
@@ -158,9 +158,9 @@ template <class CH>
 __global__ void r4d_ar_hc_write_kernel(
     int4* __restrict__ y4, int4* peer_base, const int4* my_base, unsigned int* peer_flags,
     unsigned int* my_flags, unsigned int* seq_ctrs, const unsigned short* __restrict__ inj,
-    unsigned short* __restrict__ h, int n16, int n, int hc, long irow, long hrow,
+    unsigned short* __restrict__ h, int n16, int n, int hc, long long irow, long long hrow,
     int slot_stride16, int drain, int acq, unsigned int nbw, long long* gate,
-    unsigned int* gate_ctr, long stage) {
+    unsigned int* gate_ctr, long long stage) {
   if (CH::on) r4d_chain_wait();
   const int b = blockIdx.x, nb = gridDim.x, tid = threadIdx.x, nt = blockDim.x;
   __shared__ unsigned int s_seq, s_slot;
@@ -170,7 +170,7 @@ __global__ void r4d_ar_hc_write_kernel(
   const int slot = (int)s_slot;
   int4* ps = peer_base + (size_t)slot * slot_stride16;
   const int4* ms = my_base + (size_t)slot * slot_stride16;
-  const long md = r4d_archk_md(stage, my_base);   // the host mailbox's VRAM mirror (r4d_ar_seq.h)
+  const long long md = r4d_archk_md(stage, my_base);   // the host mailbox's VRAM mirror (r4d_ar_seq.h)
 
   const int w = (n16 + nb - 1) / nb;      // 16B words per block
   const int start = b * w;
@@ -252,9 +252,9 @@ template <bool INV, class CH>
 __global__ void r4d_ar_gather_hc_write_kernel(
     int4* __restrict__ y4, int4* peer_base, const int4* my_base, unsigned int* peer_flags,
     unsigned int* my_flags, unsigned int* seq_ctrs, const unsigned short* __restrict__ inj,
-    unsigned short* __restrict__ h, int n16, int n, int hc, long irow, long hrow,
+    unsigned short* __restrict__ h, int n16, int n, int hc, long long irow, long long hrow,
     int slot_stride16, int drain, int acq, unsigned int nbw, R4dArGather G,
-    const int* __restrict__ inv, long long* gate, unsigned int* gate_ctr, long stage) {
+    const int* __restrict__ inv, long long* gate, unsigned int* gate_ctr, long long stage) {
   if (CH::on) r4d_chain_wait();
   const int b = blockIdx.x, nb = gridDim.x, tid = threadIdx.x, nt = blockDim.x;
   __shared__ unsigned int s_seq, s_slot;
@@ -267,7 +267,7 @@ __global__ void r4d_ar_gather_hc_write_kernel(
   const int slot = (int)s_slot;
   int4* ps = peer_base + (size_t)slot * slot_stride16;
   const int4* ms = my_base + (size_t)slot * slot_stride16;
-  const long md = r4d_archk_md(stage, my_base);   // the host mailbox's VRAM mirror (r4d_ar_seq.h)
+  const long long md = r4d_archk_md(stage, my_base);   // the host mailbox's VRAM mirror (r4d_ar_seq.h)
 
   const int w = (n16 + nb - 1) / nb;      // 16B words per block
   const int start = b * w;
@@ -291,10 +291,10 @@ __global__ void r4d_ar_gather_hc_write_kernel(
       }
     }
     for (int x = tid; x < nrow * K; x += nt)
-      s_w[x] = bf2f(G.ew[(long)(row_lo + x / K) * G.ew_ld + x % K]);
+      s_w[x] = bf2f(G.ew[(long long)(row_lo + x / K) * G.ew_ld + x % K]);
     if (G.sh)
       for (int r = tid; r < nrow; r += nt) {
-        const float v0 = bf2f(G.sg[(long)(row_lo + r) * G.sg_ld]);
+        const float v0 = bf2f(G.sg[(long long)(row_lo + r) * G.sg_ld]);
         s_g[r] = G.sig ? (1.0f / (1.0f + __expf(-v0))) : v0;
       }
     __syncthreads();
@@ -359,7 +359,7 @@ template <class CH>
 __global__ void r4d_ar_hc_write_reg_kernel(
     int4* __restrict__ y4, int4* peer_base, const int4* my_base, unsigned int* peer_flags,
     unsigned int* my_flags, unsigned int* seq_ctrs, const unsigned short* __restrict__ inj,
-    unsigned short* __restrict__ h, int n16, int n, int hc, long irow, long hrow,
+    unsigned short* __restrict__ h, int n16, int n, int hc, long long irow, long long hrow,
     int slot_stride16, int drain, unsigned int nbw, long long* gate, unsigned int* gate_ctr) {
   r4d_ar_link_wake(peer_flags, nbw);
   if (CH::on) r4d_chain_wait();
@@ -411,7 +411,7 @@ template <class CH>
 __global__ void r4d_ar_gather_hc_write_reg_kernel(
     int4* __restrict__ y4, int4* peer_base, const int4* my_base, unsigned int* peer_flags,
     unsigned int* my_flags, unsigned int* seq_ctrs, const unsigned short* __restrict__ inj,
-    unsigned short* __restrict__ h, int n16, int n, int hc, long irow, long hrow,
+    unsigned short* __restrict__ h, int n16, int n, int hc, long long irow, long long hrow,
     int slot_stride16, int drain, unsigned int nbw, R4dArGather G, long long* gate,
     unsigned int* gate_ctr) {
   r4d_ar_link_wake(peer_flags, nbw);
@@ -454,10 +454,10 @@ __global__ void r4d_ar_gather_hc_write_reg_kernel(
     }
   }
   for (int x = tid; x < nrow * K; x += nt)
-    s_w[x] = bf2f(G.ew[(long)(row_lo + x / K) * G.ew_ld + x % K]);
+    s_w[x] = bf2f(G.ew[(long long)(row_lo + x / K) * G.ew_ld + x % K]);
   if (G.sh)
     for (int r = tid; r < nrow; r += nt) {
-      const float v0 = bf2f(G.sg[(long)(row_lo + r) * G.sg_ld]);
+      const float v0 = bf2f(G.sg[(long long)(row_lo + r) * G.sg_ld]);
       s_g[r] = G.sig ? (1.0f / (1.0f + __expf(-v0))) : v0;
     }
   __syncthreads();
@@ -511,11 +511,11 @@ __global__ void r4d_ar_gather_hc_write_reg_kernel(
 // P2P instances only, like the register form: a host mailbox keeps the plain kernels and their
 // mirror.
 struct R4dArc2 { unsigned* packed; unsigned* bases; unsigned* spill; };
-__host__ __device__ constexpr size_t r4d_arc2_spill_off(long n16) {
+__host__ __device__ constexpr size_t r4d_arc2_spill_off(long long n16) {
   return ((size_t)12 * n16 + (size_t)n16 / 8 + 15) & ~(size_t)15;
 }
 // Bytes of a coded message of n16 chunks, n16 a multiple of 32.
-__host__ __device__ constexpr size_t r4d_arc2_bytes(long n16) {
+__host__ __device__ constexpr size_t r4d_arc2_bytes(long long n16) {
   return r4d_arc2_spill_off(n16) + (size_t)4 * n16;
 }
 __device__ __forceinline__ R4dArc2 r4d_arc2_at(const void* p, int n16) {
@@ -601,7 +601,7 @@ template <int MODE, class CH>
 __global__ void r4d_ar_hc_write_coded_kernel(
     int4* __restrict__ y4, int4* peer_base, const int4* my_base, unsigned int* peer_flags,
     unsigned int* my_flags, unsigned int* seq_ctrs, const unsigned short* __restrict__ inj,
-    unsigned short* __restrict__ h, int n16, int n, int hc, long irow, long hrow,
+    unsigned short* __restrict__ h, int n16, int n, int hc, long long irow, long long hrow,
     int slot_stride16, int drain, int acq, unsigned int nbw, R4dArGather G,
     const int* __restrict__ inv, long long* gate, unsigned int* gate_ctr) {
   if (CH::on) r4d_chain_wait();
@@ -639,10 +639,10 @@ __global__ void r4d_ar_hc_write_coded_kernel(
       }
     }
     for (int x = tid; x < nrow * K; x += nt)
-      s_w[x] = bf2f(G.ew[(long)(row_lo + x / K) * G.ew_ld + x % K]);
+      s_w[x] = bf2f(G.ew[(long long)(row_lo + x / K) * G.ew_ld + x % K]);
     if (G.sh)
       for (int r = tid; r < nrow; r += nt) {
-        const float v0 = bf2f(G.sg[(long)(row_lo + r) * G.sg_ld]);
+        const float v0 = bf2f(G.sg[(long long)(row_lo + r) * G.sg_ld]);
         s_g[r] = G.sig ? (1.0f / (1.0f + __expf(-v0))) : v0;
       }
     __syncthreads();
@@ -716,7 +716,7 @@ template <int MODE, class CH>
 __global__ void r4d_ar_hc_write_coded_staged_kernel(
     int4* __restrict__ y4, int4* peer_base, const int4* my_base, unsigned int* peer_flags,
     unsigned int* my_flags, unsigned int* seq_ctrs, const unsigned short* __restrict__ inj,
-    unsigned short* __restrict__ h, int n16, int n, int hc, long irow, long hrow,
+    unsigned short* __restrict__ h, int n16, int n, int hc, long long irow, long long hrow,
     int slot_stride16, int drain, int acq, unsigned int nbw, R4dArGather G,
     const int* __restrict__ inv, long long* gate, unsigned int* gate_ctr, int S) {
   if (CH::on) r4d_chain_wait();
@@ -760,10 +760,10 @@ __global__ void r4d_ar_hc_write_coded_staged_kernel(
       }
     }
     for (int x = tid; x < nrow * K; x += nt)
-      s_w[x] = bf2f(G.ew[(long)(row_lo + x / K) * G.ew_ld + x % K]);
+      s_w[x] = bf2f(G.ew[(long long)(row_lo + x / K) * G.ew_ld + x % K]);
     if (G.sh)
       for (int r = tid; r < nrow; r += nt) {
-        const float v0 = bf2f(G.sg[(long)(row_lo + r) * G.sg_ld]);
+        const float v0 = bf2f(G.sg[(long long)(row_lo + r) * G.sg_ld]);
         s_g[r] = G.sig ? (1.0f / (1.0f + __expf(-v0))) : v0;
       }
     __syncthreads();
@@ -853,7 +853,7 @@ static int g_ar_stages_pin = -1;
 extern "C" void r4d_ar_coded_stages_pin(int stages) { g_ar_stages_pin = stages; }
 static int ar_coded_stages(int n16, int nb, unsigned nbw, bool gather = false) {
   constexpr int  kStages = 8, kStagesG = 6;
-  constexpr long kMin16 = 4096L * 1024L / 16L, kMin16G = 6144L * 1024L / 16L;
+  constexpr long long kMin16 = 4096LL * 1024LL / 16LL, kMin16G = 6144LL * 1024LL / 16LL;
   static_assert(kStages <= R4D_ARC_STAGES_MAX && kStagesG <= R4D_ARC_STAGES_MAX,
                 "the staged form's parts fit its flag layout");
   int s;
@@ -862,18 +862,18 @@ static int ar_coded_stages(int n16, int nb, unsigned nbw, bool gather = false) {
   else if (gather) s = n16 >= kMin16G ? kStagesG : 0;
   else s = n16 >= kMin16 ? kStages : 0;
   int S = s;
-  while (S > 1 && (long)nb * S > (long)nbw) --S;
+  while (S > 1 && (long long)nb * S > (long long)nbw) --S;
   return S >= 2 ? S : 0;
 }
 
 /* Whether a message of n16 chunks fits the coded form in a slot of `slot_stride16` words on a P2P
  * instance (`stage` 0): whole waves' chunks, and the coded image within the slot. */
-int r4d_ar_coded2_ok(long n16, long slot_stride16, long stage) {
+int r4d_ar_coded2_ok(long long n16, long long slot_stride16, long long stage) {
   return n16 > 0 && n16 % 32 == 0 && !stage &&
          r4d_arc2_bytes(n16) <= (size_t)slot_stride16 * 16;
 }
 /* Bytes a slot needs to hold the coded form of any message of up to n16 chunks. */
-long r4d_ar_coded2_bytes(long n16) { return (long)r4d_arc2_bytes((n16 + 31) / 32 * 32); }
+long long r4d_ar_coded2_bytes(long long n16) { return (long long)r4d_arc2_bytes((n16 + 31) / 32 * 32); }
 
 /* r4d_ar_form_pin: the form of the fused writes at a message of one word a thread. -1 is the
  * launchers' rule (the register form on a P2P instance), 0 the plain kernels, 1 the rule again.
@@ -890,14 +890,14 @@ extern "C" void r4d_ar_late_push_pin(int on) { g_ar_late_push = on; }
 /* Whether a fused write takes the register form: one word a thread, the streams within the
  * registers' bound, and the slots in the peer's VRAM (`stage` 0: a host mailbox, read over the
  * link, keeps the plain kernels and their mirror). Both ranks decide from the same M, n and grid. */
-static bool ar_reg_form(int n16, int nb, int nt, long hc, long stage) {
+static bool ar_reg_form(int n16, int nb, int nt, long long hc, long long stage) {
   return g_ar_form != 0 && (n16 + nb - 1) / nb <= nt && hc <= R4D_ARHC_MAX && !stage;
 }
 
 // The IPC handle goes into a caller-owned buffer of R4D_AR_HANDLE_BYTES so this stays a C ABI.
 static_assert(sizeof(hipIpcMemHandle_t) <= R4D_AR_HANDLE_BYTES, "ipc handle larger than the ABI buffer");
 
-long r4d_ar_ipc_alloc(long size, int finegrained, char* out_handle, int* out_len) {
+long long r4d_ar_ipc_alloc(long long size, int finegrained, char* out_handle, int* out_len) {
   void* p = nullptr;
   if (finegrained) HIPOK(hipExtMallocWithFlags(&p, size, hipDeviceMallocFinegrained));
   else HIPOK(hipMalloc(&p, size));
@@ -917,7 +917,7 @@ long r4d_ar_ipc_alloc(long size, int finegrained, char* out_handle, int* out_len
     std::memset(out_handle, 0, R4D_AR_HANDLE_BYTES);
     *out_len = 0;
   }
-  return (long)p;
+  return (long long)p;
 }
 // r4d_p2p_copy2d as a kernel with a bounded workgroup count.
 //
@@ -934,22 +934,22 @@ long r4d_ar_ipc_alloc(long size, int finegrained, char* out_handle, int* out_len
 typedef unsigned r4d_u4v __attribute__((ext_vector_type(4)));
 
 __global__ __launch_bounds__(256) void r4d_p2p_copy2d_k(const r4d_u4v* __restrict__ src,
-                                                        r4d_u4v* __restrict__ dst, long spitch16,
-                                                        long dpitch16, long wpr, int height) {
-  const long cstride = (long)gridDim.x * blockDim.x;
+                                                        r4d_u4v* __restrict__ dst, long long spitch16,
+                                                        long long dpitch16, long long wpr, int height) {
+  const long long cstride = (long long)gridDim.x * blockDim.x;
   for (int r = blockIdx.y; r < height; r += gridDim.y) {
-    const r4d_u4v* s = src + (long)r * spitch16;
-    r4d_u4v* d = dst + (long)r * dpitch16;
-    for (long c = (long)blockIdx.x * blockDim.x + threadIdx.x; c < wpr; c += cstride) d[c] = s[c];
+    const r4d_u4v* s = src + (long long)r * spitch16;
+    r4d_u4v* d = dst + (long long)r * dpitch16;
+    for (long long c = (long long)blockIdx.x * blockDim.x + threadIdx.x; c < wpr; c += cstride) d[c] = s[c];
   }
 }
 
-int r4d_p2p_copy2d_kernel(long dst, long src, long dpitch, long spitch, long width, long height,
-                          int bx, int by, int threads, long stream) {
-  if ((dst | src | dpitch | spitch | width) & 15L) return -1;
+int r4d_p2p_copy2d_kernel(long long dst, long long src, long long dpitch, long long spitch, long long width, long long height,
+                          int bx, int by, int threads, long long stream) {
+  if ((dst | src | dpitch | spitch | width) & 15LL) return -1;
   if (height <= 0 || width <= 0) return 0;
   if (threads <= 0 || threads > 256 || (threads & 31)) return -2;
-  const long wpr = width / 16;
+  const long long wpr = width / 16;
   if (bx <= 0) bx = (int)((wpr + threads - 1) / threads);
   if (bx > 64) bx = 64;
   if (by <= 0) by = (int)height;
@@ -967,7 +967,7 @@ int r4d_p2p_copy2d_kernel(long dst, long src, long dpitch, long spitch, long wid
 // thread suffices, since the fence is a memory-system operation.
 __global__ void r4d_p2p_fence_kernel() { __threadfence_system(); }
 
-int r4d_p2p_fence(long stream) {
+int r4d_p2p_fence(long long stream) {
   hipLaunchKernelGGL(r4d_p2p_fence_kernel, dim3(1), dim3(1), 0, (hipStream_t)stream);
   hipError_t e = hipGetLastError();
   return e == hipSuccess ? 0 : -100 - (int)e;
@@ -977,19 +977,19 @@ int r4d_p2p_fence(long stream) {
 // The runtime's copy path is the fast one for peer traffic on this part (13.52 GB/s per direction
 // with both directions busy, against 9.30 for a b128-load kernel and 10.1 for RCCL).
 // `dpitch`, `spitch` and `width` are bytes; `height` is rows.
-int r4d_p2p_copy2d(long dst, long src, long dpitch, long spitch, long width, long height,
-                   long stream) {
+int r4d_p2p_copy2d(long long dst, long long src, long long dpitch, long long spitch, long long width, long long height,
+                   long long stream) {
   hipError_t e = hipMemcpy2DAsync((void*)dst, (size_t)dpitch, (const void*)src, (size_t)spitch,
                                   (size_t)width, (size_t)height, hipMemcpyDeviceToDevice,
                                   (hipStream_t)stream);
   return e == hipSuccess ? 0 : -100 - (int)e;
 }
 
-void r4d_ar_hc_write(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                     long seq_ctrs, long slot_stride16, long y, long inj, long h, long M, long n,
-                     long hc, long irow, long hrow, long stream_i, long nblocks, long nthreads,
-                     long drain, long acq, long gate, long gate_ctr, long stage, long chain,
-                     long coded) {
+void r4d_ar_hc_write(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                     long long seq_ctrs, long long slot_stride16, long long y, long long inj, long long h, long long M, long long n,
+                     long long hc, long long irow, long long hrow, long long stream_i, long long nblocks, long long nthreads,
+                     long long drain, long long acq, long long gate, long long gate_ctr, long long stage, long long chain,
+                     long long coded) {
   hipStream_t st = (hipStream_t)stream_i;
   if (n <= 0 || M <= 0 || n % 8) throw std::runtime_error("ar_hc_write: n must be a positive multiple of 8");
   if (hc < 1 || hrow % 8) throw std::runtime_error("ar_hc_write: the streams must be whole 16B words");
@@ -1054,13 +1054,13 @@ void r4d_ar_hc_write(long peer_scratch, long my_scratch, long peer_flags, long m
 #undef R4D_ARHW
 }
 
-int r4d_ar_gather_hc_write(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                           long seq_ctrs, long slot_stride16, long y, long inj, long h, long M,
-                           long n, long hc, long irow, long hrow, long ye, long ew, long sorted,
-                           long sh, long sg, long ye_ld, long ew_ld, long sh_ld, long sg_ld,
-                           long top_k, long sig, long stream_i, long nblocks, long nthreads,
-                           long drain, long acq, long inv, long gate, long gate_ctr, long stage,
-                           long chain, long coded) {
+int r4d_ar_gather_hc_write(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                           long long seq_ctrs, long long slot_stride16, long long y, long long inj, long long h, long long M,
+                           long long n, long long hc, long long irow, long long hrow, long long ye, long long ew, long long sorted,
+                           long long sh, long long sg, long long ye_ld, long long ew_ld, long long sh_ld, long long sg_ld,
+                           long long top_k, long long sig, long long stream_i, long long nblocks, long long nthreads,
+                           long long drain, long long acq, long long inv, long long gate, long long gate_ctr, long long stage,
+                           long long chain, long long coded) {
   hipStream_t st = (hipStream_t)stream_i;
   if (n <= 0 || M <= 0 || n % 8 || hc < 1 || hrow % 8) return -1;
   if (top_k < 1 || top_k > R4D_ARG_SLOTS) return -2;
@@ -1174,20 +1174,20 @@ int r4d_ar_gather_hc_write(long peer_scratch, long my_scratch, long peer_flags, 
 
 /* The inverse slot table alone, for the wide fused gather (r4d_ar_oneshot_Nrank_exact.hip); same
  * kernel and launch as above. */
-int r4d_ar_gather_inv(long inv, long sorted, long T, long stream_i) {
+int r4d_ar_gather_inv(long long inv, long long sorted, long long T, long long stream_i) {
   if (!inv || !sorted || T < 1) return -1;
   r4d_ar_gather_inv_kernel<<<1, 1024, 0, (hipStream_t)stream_i>>>((int*)inv, (const int*)sorted,
                                                                   (int)T);
   return (int)hipGetLastError();
 }
 
-void r4d_ar_ipc_free(long p) { if (p) (void)hipFree((void*)p); }
+void r4d_ar_ipc_free(long long p) { if (p) (void)hipFree((void*)p); }
 
 // Host mailbox. Coherent so a peer's stores are not held in a CPU cache line, mapped so cards can
 // address it, portable so every card can (not only the current one). Cards reach it over the same
 // fine-grained path as a peer's VRAM scratch, so the kernels' fences apply unchanged. The card
 // address must equal the CPU address, because one pointer is published to every rank.
-long r4d_ar_host_alloc(long size) {
+long long r4d_ar_host_alloc(long long size) {
   void* p = nullptr;
   HIPOK(hipHostMalloc(&p, size, hipHostMallocCoherent | hipHostMallocMapped |
                                     hipHostMallocPortable));
@@ -1200,27 +1200,27 @@ long r4d_ar_host_alloc(long size) {
         ? std::string("host mailbox: no card address: ") + hipGetErrorString(e)
         : std::string("host mailbox: the card address differs from the CPU address"));
   }
-  return (long)p;
+  return (long long)p;
 }
-void r4d_ar_host_free(long p) { if (p) (void)hipHostFree((void*)p); }
+void r4d_ar_host_free(long long p) { if (p) (void)hipHostFree((void*)p); }
 
 // Enable direct peer access. Ranks are threads of one process sharing an address space, so a peer
 // pointer is valid once this has run and no IPC handle exchange is needed (see r4d_ar_entry.hip).
-void r4d_ar_ipc_enable_peer(long peer) {
+void r4d_ar_ipc_enable_peer(long long peer) {
   hipError_t e = hipDeviceEnablePeerAccess((int)peer, 0);
   if (e == hipErrorPeerAccessAlreadyEnabled) { (void)hipGetLastError(); return; }
   if (e != hipSuccess)
     throw std::runtime_error(std::string("enable_peer: ") + hipGetErrorString(e));
 }
 
-void r4d_ar_oneshot_2rank_exact(long peer_scratch, long my_scratch, long peer_flags,
-                            long my_flags, long seq_ctrs, long slot_stride16,
-                            long inp, long out, long n_elem, long dtype,
-                            long stream_i, long nblocks, long nthreads,
-                            long drain, long acq, long stage, long chain) {
+void r4d_ar_oneshot_2rank_exact(long long peer_scratch, long long my_scratch, long long peer_flags,
+                            long long my_flags, long long seq_ctrs, long long slot_stride16,
+                            long long inp, long long out, long long n_elem, long long dtype,
+                            long long stream_i, long long nblocks, long long nthreads,
+                            long long drain, long long acq, long long stage, long long chain) {
   hipStream_t st = (hipStream_t)stream_i;
   const int esize = (dtype == 2) ? 4 : 2;
-  const long nbytes = (long)n_elem * esize;
+  const long long nbytes = (long long)n_elem * esize;
   if (nbytes % 16 != 0) throw std::runtime_error("all_reduce: n_elem*esize not 16B-aligned");
   if (nbytes / 16 > slot_stride16) throw std::runtime_error("all_reduce: message larger than a slot");
   const int n16 = (int)(nbytes / 16);

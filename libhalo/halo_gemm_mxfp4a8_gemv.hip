@@ -50,13 +50,13 @@ static int rad_mxfp4_gemv(const RadArgs* a, RadStream s, long long m_lo, long lo
         const long long n0 = mp.n0[p], np = mp.n1[p] - mp.n0[p];
         HALO_TRY("gemm_mxfp4a8_gemv",
             halo_gemm_mxfp4a8_nt_m64_plane(halo_addr(g.a) + p * g.K,
-                                     halo_addr(g.ascale) + (long)(p * kb * 4),
+                                     halo_addr(g.ascale) + (long long)(p * kb * 4),
                                      halo_addr(g.b) + n0 * g.K / 2, halo_addr(g.bscale) + n0,
                                      halo_addr(g.bref) + n0, halo_addr(g.y) + n0 * 2,
                                      (int)g.M, (int)g.K, (int)np, c.wv, c.sk, c.mb, c.npw,
-                                     as_group, as_rs, (long)(uintptr_t)s,
+                                     as_group, as_rs, (long long)(uintptr_t)s,
                                      (int)(mp.lda ? mp.lda : g.K), (int)g.N, (int)g.N,
-                                     (long)(uintptr_t)a->scratch, a->scratch_bytes));
+                                     (long long)(uintptr_t)a->scratch, a->scratch_bytes));
     }
     return RAD_OK;
 }

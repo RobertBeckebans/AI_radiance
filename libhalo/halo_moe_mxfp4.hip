@@ -54,16 +54,16 @@ namespace {
 /* The geometry libr4d's MxMeta carries, unchanged: two weight classes by expert parity, the
  * scale grids and the routing. */
 struct MxMeta {
-    long wstep[2], sstep[2];
+    long long wstep[2], sstep[2];
     int wrow[2], srow[2], n[2], k[2];
-    long ar, asr, yr;
+    long long ar, asr, yr;
     int T, Arows, N, K, experts, topk, sorted_a, parts;
 };
 
 /* An expert's weight or exponent plane: a table entry (stride[0] == 0, the shipped form) or its
  * slab of one stacked plane. */
-__device__ __forceinline__ const uint8_t* mx_entry(const void* base, long step, int e) {
-    return step ? (const uint8_t*)base + (long)e * step : ((const uint8_t* const*)base)[e];
+__device__ __forceinline__ const uint8_t* mx_entry(const void* base, long long step, int e) {
+    return step ? (const uint8_t*)base + (long long)e * step : ((const uint8_t* const*)base)[e];
 }
 
 /* One e2m1 code and its block's exponent shift as an exact bf16 bit pattern: value (2+m) * 2^(E-2)
@@ -201,7 +201,7 @@ __global__ __launch_bounds__(32 * MX_WAVES) void mx_moe_kernel(
                 if (t < m.Arows) ar = t;
             }
         }
-        const uint8_t* ap = ar >= 0 ? aq + (long)ar * m.ar : nullptr;
+        const uint8_t* ap = ar >= 0 ? aq + (long long)ar * m.ar : nullptr;
         /* The activation scale of each of the eight rows this lane accumulates, per 128 of K. */
         int asrow[8];
 #pragma unroll
@@ -218,9 +218,9 @@ __global__ __launch_bounds__(32 * MX_WAVES) void mx_moe_kernel(
             asrow[ee] = t;
         }
         const uint8_t* wrow = mx_entry(cls ? w1 : w0, m.wstep[cls], e >> 1) +
-                              (long)(cok[cls] ? wn[cls] : 0) * m.wrow[cls];
+                              (long long)(cok[cls] ? wn[cls] : 0) * m.wrow[cls];
         const uint8_t* srow = mx_entry(cls ? s1 : s0, m.sstep[cls], e >> 1) +
-                              (long)(cok[cls] ? wn[cls] : 0) * m.srow[cls];
+                              (long long)(cok[cls] ? wn[cls] : 0) * m.srow[cls];
         float total[8];
 #pragma unroll
         for (int ee = 0; ee < 8; ++ee) total[ee] = 0.f;
@@ -228,7 +228,7 @@ __global__ __launch_bounds__(32 * MX_WAVES) void mx_moe_kernel(
             float act[8];
 #pragma unroll
             for (int ee = 0; ee < 8; ++ee)
-                act[ee] = asrow[ee] >= 0 ? as[(long)asrow[ee] * m.asr + kb / 128] : 1.f;
+                act[ee] = asrow[ee] >= 0 ? as[(long long)asrow[ee] * m.asr + kb / 128] : 1.f;
             unsigned exps = 0x7f7f7f7fu;
             __builtin_memcpy(&exps, srow + kb / 32, 4);
             float amax = 0.f;
@@ -293,7 +293,7 @@ __global__ __launch_bounds__(32 * MX_WAVES) void mx_moe_kernel(
             /* A dropped slot inside a live run keeps the zero: its fold is 0 * scale, and a
              * column whose E8M0 byte is 255 makes that 0 * NaN. Column past the class's width
              * in this part likewise. */
-            y[(long)r * m.yr + n] = (cok[cls] && asrow[ee] >= 0) ? halo::f32_to_bf16(total[ee])
+            y[(long long)r * m.yr + n] = (cok[cls] && asrow[ee] >= 0) ? halo::f32_to_bf16(total[ee])
                                                                  : (uint16_t)0;
         }
     }
@@ -301,8 +301,8 @@ __global__ __launch_bounds__(32 * MX_WAVES) void mx_moe_kernel(
 
 /* The expert-parity table a weight or exponent plane is stored in: [e][n][k] with the parity's
  * own n and k, `bits` wide, and either a pointer table or one plane per (ne + 1 - q) / 2 experts. */
-int mx_table(const RadTensor* t, uint32_t dtype, int bits, long experts, long n, long k,
-             long* step, int* row) {
+int mx_table(const RadTensor* t, uint32_t dtype, int bits, long long experts, long long n, long long k,
+             long long* step, int* row) {
     if (!t || !t->data || t->rank != 3 || t->dtype != dtype || t->shape[0] < experts ||
         t->shape[1] != n || t->shape[2] != k || t->stride[2] != 1 || t->stride[1] < k ||
         (t->stride[1] * bits) % 8 || t->stride[1] * bits / 8 > INT_MAX)
@@ -323,10 +323,10 @@ int mx_body(const RadArgs* a, RadStream stream) {
     const RadTensor* y = rad_arg_in(a, 8);
     if (!aq || !as || !sorted || !off || !y) return HALO_NO(RAD_E_INVAL);
     MxMeta m{};
-    const long n0 = halo_geti_or(a, "N", 0), k0 = halo_geti_or(a, "K", 0);
-    const long nn[2] = { n0, halo_geti_or(a, "N_odd", n0) },
+    const long long n0 = halo_geti_or(a, "N", 0), k0 = halo_geti_or(a, "K", 0);
+    const long long nn[2] = { n0, halo_geti_or(a, "N_odd", n0) },
                kk[2] = { k0, halo_geti_or(a, "K_odd", k0) };
-    const long ne = halo_geti_or(a, "n_expert", 0), top = halo_geti_or(a, "top_k", 0),
+    const long long ne = halo_geti_or(a, "n_expert", 0), top = halo_geti_or(a, "top_k", 0),
                parts = halo_geti_or(a, "parts", 1);
     /* `group` is the activation scale's block along K (one f32 per 128 values), not the MX
      * format's 32-value exponent group, which is fixed and not a parameter. */
@@ -374,8 +374,8 @@ int mx_body(const RadArgs* a, RadStream stream) {
     m.ar = aq->stride[0];
     m.asr = as->stride[0];
     m.yr = y->stride[0];
-    const long gx = ((long)m.T + MX_RM - 1) / MX_RM, gy = ((long)m.N + MX_BN - 1) / MX_BN;
-    if (gx < 1 || gx > 2147483647L || gy < 1 || gy > 65535L) return HALO_NO(RAD_E_SHAPE);
+    const long long gx = ((long long)m.T + MX_RM - 1) / MX_RM, gy = ((long long)m.N + MX_BN - 1) / MX_BN;
+    if (gx < 1 || gx > 2147483647LL || gy < 1 || gy > 65535LL) return HALO_NO(RAD_E_SHAPE);
     hipStream_t st = (hipStream_t)stream;
     hipLaunchKernelGGL(mx_moe_kernel, dim3((unsigned)gx, (unsigned)gy), dim3(32 * MX_WAVES), 0,
                        st, (const uint8_t*)aq->data, (const float*)as->data, w[0]->data,

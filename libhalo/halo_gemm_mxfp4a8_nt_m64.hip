@@ -264,10 +264,10 @@ __global__ __launch_bounds__(256) void mxfp4_adq_kernel(const unsigned char* __r
     dst[1] = src[1];
 }
 
-static void gemm_mxfp4a8_m64_impl(long a, long ascale, long wq, long ws, long wref, long c,
+static void gemm_mxfp4a8_m64_impl(long long a, long long ascale, long long wq, long long ws, long long wref, long long c,
                                   int M, int K, int N, int WV, int SK, int MB, int NPW,
-                                  int as_group, int as_rs, long stream, int lda, int ldws,
-                                  int ldc, long adq = 0) {
+                                  int as_group, int as_rs, long long stream, int lda, int ldws,
+                                  int ldc, long long adq = 0) {
   if (M < 1 || M > HALO_GEMM_MXFP4_MAX_M)
     throw std::runtime_error("r4d gemm_mxfp4a8_nt_m64: M must be 1..64");
   if (N % 16) throw std::runtime_error("r4d gemm_mxfp4a8_nt_m64: N must be a multiple of 16");
@@ -329,17 +329,17 @@ static void gemm_mxfp4a8_m64_impl(long a, long ascale, long wq, long ws, long wr
 #undef MX_LAUNCH
 }
 
-void halo_gemm_mxfp4a8_nt_m64_plane(long a, long ascale, long wq, long ws, long wref, long c,
+void halo_gemm_mxfp4a8_nt_m64_plane(long long a, long long ascale, long long wq, long long ws, long long wref, long long c,
                                     int M, int K, int N, int WV, int SK, int MB, int NPW,
-                                    int as_group, int as_rs, long stream, int lda, int ldws,
-                                    int ldc, long scratch, long scratch_bytes) {
-  const long adq = (scratch && scratch_bytes >= (long)M * K * 2) ? scratch : 0;
+                                    int as_group, int as_rs, long long stream, int lda, int ldws,
+                                    int ldc, long long scratch, long long scratch_bytes) {
+  const long long adq = (scratch && scratch_bytes >= (long long)M * K * 2) ? scratch : 0;
   gemm_mxfp4a8_m64_impl(a, ascale, wq, ws, wref, c, M, K, N, WV, SK, MB, NPW, as_group, as_rs,
                         stream, lda, ldws, ldc, adq);
 }
-void halo_gemm_mxfp4a8_nt_m64(long a, long ascale, long wq, long ws, long wref, long c,
+void halo_gemm_mxfp4a8_nt_m64(long long a, long long ascale, long long wq, long long ws, long long wref, long long c,
                               int M, int K, int N, int WV, int SK, int MB, int NPW,
-                              int as_group, int as_rs, long stream, int lda, int ldws, int ldc) {
+                              int as_group, int as_rs, long long stream, int lda, int ldws, int ldc) {
   gemm_mxfp4a8_m64_impl(a, ascale, wq, ws, wref, c, M, K, N, WV, SK, MB, NPW, as_group, as_rs,
                         stream, lda, ldws, ldc, 0);
 }
@@ -371,13 +371,13 @@ extern "C" int halo_rad_gemm_mxfp4a8_m64(const RadArgs* a, RadStream s) {
         const long long n0 = mp.n0[p], np = mp.n1[p] - mp.n0[p];
         HALO_TRY("gemm_mxfp4a8_nt_m64",
             halo_gemm_mxfp4a8_nt_m64_plane(halo_addr(g.a) + p * g.K,
-                                     halo_addr(g.ascale) + (long)(p * kb * 4),
+                                     halo_addr(g.ascale) + (long long)(p * kb * 4),
                                      halo_addr(g.b) + n0 * g.K / 2, halo_addr(g.bscale) + n0,
                                      halo_addr(g.bref) + n0, halo_addr(g.y) + n0 * 2,
                                      (int)g.M, (int)g.K, (int)np, c.wv, c.sk, c.mb, c.npw,
-                                     as_group, as_rs, (long)(uintptr_t)s,
+                                     as_group, as_rs, (long long)(uintptr_t)s,
                                      (int)(mp.lda ? mp.lda : g.K), (int)g.N, (int)g.N,
-                                     (long)(uintptr_t)a->scratch, a->scratch_bytes));
+                                     (long long)(uintptr_t)a->scratch, a->scratch_bytes));
     }
     return RAD_OK;
 }

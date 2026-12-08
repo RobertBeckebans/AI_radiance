@@ -401,9 +401,9 @@ __global__ __launch_bounds__(HALO_W2A8_BOUNDS(MT, NPW)) void halo_gemm_w2a8_kern
   if (CH::on) halo_chain_done();
 }
 
-void halo_gemm_w4a8_impl(long a, long ascale, long wq, long ws, long asum, long c,
+void halo_gemm_w4a8_impl(long long a, long long ascale, long long wq, long long ws, long long asum, long long c,
                          int M, int K, int N, int WV, int SK, int MB, int NPW, int NT,
-                         bool asym, long stream, bool chain = false) {
+                         bool asym, long long stream, bool chain = false) {
   if (M < 1 || M > HALO_GEMM_W4A8_MAX_M)
     throw std::runtime_error("r4d gemm_w4a8_nt_m64: M out of range");
   if (N % 16) throw std::runtime_error("r4d gemm_w4a8_nt_m64: N must be a multiple of 16");
@@ -453,8 +453,8 @@ void halo_gemm_w4a8_impl(long a, long ascale, long wq, long ws, long asum, long 
 #undef LAUNCH
 }
 
-void gemm_w8a8_m64_impl(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                        int WV, int SK, int MB, int NPW, int NT, long stream, bool chain) {
+void gemm_w8a8_m64_impl(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                        int WV, int SK, int MB, int NPW, int NT, long long stream, bool chain) {
   if (M < 1 || M > HALO_GEMM_W8A8_MAX_M)
     throw std::runtime_error("r4d gemm_w8a8_nt_m64: M out of range");
   if (N % 16) throw std::runtime_error("r4d gemm_w8a8_nt_m64: N must be a multiple of 16");
@@ -506,8 +506,8 @@ void gemm_w8a8_m64_impl(long a, long ascale, long wq, long ws, long c, int M, in
 #undef LAUNCH8
 }
 
-void gemm_w2a8_impl(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                    int WV, int SK, int MB, int NPW, long stream) {
+void gemm_w2a8_impl(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                    int WV, int SK, int MB, int NPW, long long stream) {
   if (M < 1 || M > HALO_GEMM_W2A8_MAX_M)
     throw std::runtime_error("r4d gemm_w2a8_nt: M out of range");
   if (N % 16) throw std::runtime_error("r4d gemm_w2a8_nt: N must be a multiple of 16");
@@ -576,14 +576,14 @@ void multi_user_point(const RadArgs* a, long long M, long long N, long long K, C
 
 }  // namespace
 
-void halo_gemm_w4a8_nt_m64(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                           int WV, int SK, int MB, int NPW, int NT, long stream) {
+void halo_gemm_w4a8_nt_m64(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                           int WV, int SK, int MB, int NPW, int NT, long long stream) {
   halo_gemm_w4a8_impl(a, ascale, wq, ws, 0, c, M, K, N, WV, SK, MB, NPW, NT, false, stream);
 }
 
-void halo_gemm_w4a8_asym_nt_m64(long a, long ascale, long wq, long ws, long asum, long c,
+void halo_gemm_w4a8_asym_nt_m64(long long a, long long ascale, long long wq, long long ws, long long asum, long long c,
                                 int M, int K, int N, int WV, int SK, int MB, int NPW, int NT,
-                                long stream) {
+                                long long stream) {
   if (!asum) throw std::runtime_error("r4d gemm_w4a8_asym_nt_m64: asum is required");
   halo_gemm_w4a8_impl(a, ascale, wq, ws, asum, c, M, K, N, WV, SK, MB, NPW, NT, true, stream);
 }
@@ -591,8 +591,8 @@ void halo_gemm_w4a8_asym_nt_m64(long a, long ascale, long wq, long ws, long asum
 int halo_gemm_w4a8_nt_m64_max_m(void) { return HALO_GEMM_W4A8_MAX_M; }
 int halo_gemm_w4a8_nt_m64_group(void) { return HALO_GEMM_W4A8_GROUP; }
 
-void halo_gemm_w8a8_nt_m64(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                           int WV, int SK, int MB, int NPW, int NT, long stream) {
+void halo_gemm_w8a8_nt_m64(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                           int WV, int SK, int MB, int NPW, int NT, long long stream) {
   gemm_w8a8_m64_impl(a, ascale, wq, ws, c, M, K, N, WV, SK, MB, NPW, NT, stream, false);
 }
 
@@ -600,9 +600,9 @@ int halo_gemm_w8a8_nt_m64_max_m(void) { return HALO_GEMM_W8A8_MAX_M; }
 int halo_gemm_w8a8_nt_m64_group(void) { return HALO_GEMM_W8A8_GROUP; }
 int halo_gemm_w8a8_nt_m64_kpb(void)   { return HALO_GEMM_W8A8_KPB; }
 
-extern "C" void halo_gemm_w2a8_nt(long a, long ascale, long wq, long ws, long asum, long c,
+extern "C" void halo_gemm_w2a8_nt(long long a, long long ascale, long long wq, long long ws, long long asum, long long c,
                                   int M, int K, int N, int WV, int SK, int MB, int NPW, int NT,
-                                  long stream) {
+                                  long long stream) {
   (void)asum; (void)NT;
   gemm_w2a8_impl(a, ascale, wq, ws, c, M, K, N, WV, SK, MB, NPW, stream);
 }
@@ -631,14 +631,14 @@ extern "C" int halo_rad_gemm_w4a8_m64(const RadArgs* a, RadStream s) {
             halo_gemm_w4a8_impl(halo_addr(g.a), halo_addr(g.ascale), halo_addr(g.b),
                                 halo_addr(g.bscale), halo_addr(g.asum), halo_addr(g.y),
                                 (int)g.M, (int)g.K, (int)g.N, c.wv, c.sk, c.mb, c.npw,
-                                c.nt, true, (long)(uintptr_t)s, chain));
+                                c.nt, true, (long long)(uintptr_t)s, chain));
         return RAD_OK;
     }
     HALO_TRY("gemm_w4a8_nt_m64",
         halo_gemm_w4a8_impl(halo_addr(g.a), halo_addr(g.ascale), halo_addr(g.b),
                             halo_addr(g.bscale), 0, halo_addr(g.y),
                             (int)g.M, (int)g.K, (int)g.N, c.wv, c.sk, c.mb, c.npw, c.nt,
-                            false, (long)(uintptr_t)s, chain));
+                            false, (long long)(uintptr_t)s, chain));
     return RAD_OK;
 }
 
@@ -658,7 +658,7 @@ extern "C" int halo_rad_gemm_w8a8_m64(const RadArgs* a, RadStream s) {
         gemm_w8a8_m64_impl(halo_addr(g.a), halo_addr(g.ascale), halo_addr(g.b),
                            halo_addr(g.bscale), halo_addr(g.y),
                            (int)g.M, (int)g.K, (int)g.N, c.wv, c.sk, c.mb, c.npw, c.nt,
-                           (long)(uintptr_t)s, chain));
+                           (long long)(uintptr_t)s, chain));
     return RAD_OK;
 }
 
@@ -677,6 +677,6 @@ extern "C" int halo_rad_gemm_w2a8(const RadArgs* a, RadStream s) {
         gemm_w2a8_impl(halo_addr(g.a), halo_addr(g.ascale), halo_addr(g.b),
                        halo_addr(g.bscale), halo_addr(g.y),
                        (int)g.M, (int)g.K, (int)g.N, c.wv, c.sk, c.mb, c.npw,
-                       (long)(uintptr_t)s));
+                       (long long)(uintptr_t)s));
     return RAD_OK;
 }

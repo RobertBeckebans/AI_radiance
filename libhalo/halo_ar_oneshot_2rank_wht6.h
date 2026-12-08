@@ -144,7 +144,7 @@ __device__ __forceinline__ void wht6_push_chunk(const Ld& ld, int c, int n_group
   for (int t = 0; t < Ch::ITERS; ++t) {
     const int g = c * CG + t * GPW + gw;
     const bool live = (g < n_groups);                     // uniform across a group's lanes
-    const long off = (long)g * GROUP + (long)lig * EPL;
+    const long long off = (long long)g * GROUP + (long long)lig * EPL;
     float v[EPL];
     if (live) {
       ld(off, v);
@@ -181,7 +181,7 @@ __device__ __forceinline__ void wht6_push_chunk(const Ld& ld, int c, int n_group
 #pragma unroll
     for (int u = 0; u < Ch::NW / 4; ++u) {
       const uint4 q = make_uint4(acc[4 * u], acc[4 * u + 1], acc[4 * u + 2], acc[4 * u + 3]);
-      const long o = (long)c * (Ch::NW / 4 * WAVE) + (long)u * WAVE + lane;
+      const long long o = (long long)c * (Ch::NW / 4 * WAVE) + (long long)u * WAVE + lane;
       p_pay[o] = q;
       l_pay[o] = q;
       hck += halo_archk_u4(q, 4u * (unsigned)o);
@@ -191,7 +191,7 @@ __device__ __forceinline__ void wht6_push_chunk(const Ld& ld, int c, int n_group
     unsigned int* lp = reinterpret_cast<unsigned int*>(l_pay);
 #pragma unroll
     for (int u = 0; u < Ch::NW; ++u) {
-      const long o = (long)c * (Ch::NW * WAVE) + (long)u * WAVE + lane;
+      const long long o = (long long)c * (Ch::NW * WAVE) + (long long)u * WAVE + lane;
       pp[o] = acc[u];
       lp[o] = acc[u];
       hck += halo_archk_mix(acc[u], (unsigned)o);
@@ -228,14 +228,14 @@ __device__ __forceinline__ void wht6_rehash_chunk(unsigned int& h, int c, int n_
   if constexpr (Ch::U4) {
 #pragma unroll
     for (int u = 0; u < Ch::NW / 4; ++u) {
-      const long o = (long)c * (Ch::NW / 4 * WAVE) + (long)u * WAVE + lane;
+      const long long o = (long long)c * (Ch::NW / 4 * WAVE) + (long long)u * WAVE + lane;
       h += halo_archk_u4(m_pay[o], 4u * (unsigned)o);
     }
   } else {
     const unsigned int* mp = reinterpret_cast<const unsigned int*>(m_pay);
 #pragma unroll
     for (int u = 0; u < Ch::NW; ++u) {
-      const long o = (long)c * (Ch::NW * WAVE) + (long)u * WAVE + lane;
+      const long long o = (long long)c * (Ch::NW * WAVE) + (long long)u * WAVE + lane;
       h += halo_archk_mix(mp[o], (unsigned)o);
     }
   }
@@ -259,7 +259,7 @@ __device__ __forceinline__ void wht6_reduce_chunk(const St& st, int c, int n_gro
   if constexpr (Ch::U4) {
 #pragma unroll
     for (int u = 0; u < Ch::NW / 4; ++u) {
-      const long o = (long)c * (Ch::NW / 4 * WAVE) + (long)u * WAVE + lane;
+      const long long o = (long long)c * (Ch::NW / 4 * WAVE) + (long long)u * WAVE + lane;
       const uint4 pq = m_pay[o], lq = l_pay[o];
       pac[4 * u] = pq.x; pac[4 * u + 1] = pq.y; pac[4 * u + 2] = pq.z; pac[4 * u + 3] = pq.w;
       lac[4 * u] = lq.x; lac[4 * u + 1] = lq.y; lac[4 * u + 2] = lq.z; lac[4 * u + 3] = lq.w;
@@ -269,7 +269,7 @@ __device__ __forceinline__ void wht6_reduce_chunk(const St& st, int c, int n_gro
     const unsigned int* lp = reinterpret_cast<const unsigned int*>(l_pay);
 #pragma unroll
     for (int u = 0; u < Ch::NW; ++u) {
-      const long o = (long)c * (Ch::NW * WAVE) + (long)u * WAVE + lane;
+      const long long o = (long long)c * (Ch::NW * WAVE) + (long long)u * WAVE + lane;
       pac[u] = mp[o];
       lac[u] = lp[o];
     }
@@ -278,7 +278,7 @@ __device__ __forceinline__ void wht6_reduce_chunk(const St& st, int c, int n_gro
   for (int t = 0; t < Ch::ITERS; ++t) {
     const int g = c * CG + t * GPW + gw;
     if (g >= n_groups) continue;                          // whole group: no shuffle is split
-    const long off = (long)g * GROUP + (long)lig * EPL;
+    const long long off = (long long)g * GROUP + (long long)lig * EPL;
     const float psc = __uint_as_float((unsigned int)m_sc[g] << 16);
     const float lsc = l_sc[g];
     float v[EPL];
@@ -301,8 +301,8 @@ struct Wht6Slot {
   uint4* l_pay; float* l_sc;                        // this rank's own half, local only
 };
 __device__ __forceinline__ Wht6Slot wht6_slot(char* peer_scratch, const char* my_scratch,
-                                              char* loc_pack, int slot, long slot_stride_bytes,
-                                              long scale_off_bytes) {
+                                              char* loc_pack, int slot, long long slot_stride_bytes,
+                                              long long scale_off_bytes) {
   char* pbase = peer_scratch + (size_t)slot * slot_stride_bytes;
   const char* mbase = my_scratch + (size_t)slot * slot_stride_bytes;
   Wht6Slot w;
@@ -319,7 +319,7 @@ template <typename T>
 __global__ void halo_ar_oneshot_2rank_wht6_kernel(
     const T* __restrict__ in, char* peer_scratch, const char* my_scratch, char* loc_pack,
     T* __restrict__ out, unsigned int* peer_flags, unsigned int* my_flags, unsigned int* seq_ctrs,
-    int n_groups, int n_chunks, long slot_stride_bytes, long scale_off_bytes, int drain, int acq,
+    int n_groups, int n_chunks, long long slot_stride_bytes, long long scale_off_bytes, int drain, int acq,
     unsigned int nbw) {
   const int b = blockIdx.x, nb = gridDim.x, tid = threadIdx.x, nt = blockDim.x;
   const int lane = tid & (WAVE - 1), wid = tid / WAVE, nwarp = nt / WAVE;
@@ -333,7 +333,7 @@ __global__ void halo_ar_oneshot_2rank_wht6_kernel(
   const int cpb = (n_chunks + nb - 1) / nb;                 // block b owns chunks [c0,c1)
   const int c0 = b * cpb; int c1 = c0 + cpb; if (c1 > n_chunks) c1 = n_chunks;
 
-  const auto ld = [&](long off, float* v) {
+  const auto ld = [&](long long off, float* v) {
 #pragma unroll
     for (int i = 0; i < EPL; ++i) v[i] = rd_to_f(in[off + i]);
   };
@@ -348,7 +348,7 @@ __global__ void halo_ar_oneshot_2rank_wht6_kernel(
       wht6_rehash_chunk(h, c, n_groups, lane, lig, gw, w.m_pay, w.m_sc);
   });
 
-  const auto st = [&](long off, const float* v) {
+  const auto st = [&](long long off, const float* v) {
 #pragma unroll
     for (int i = 0; i < EPL; ++i) rd_from_f(v[i], out[off + i]);
   };
@@ -381,7 +381,7 @@ static void halo_ar_wht6_launch(int64_t peer_scratch, int64_t my_scratch, int64_
 #define LF(T) halo_ar_oneshot_2rank_wht6_kernel<T><<<nb, nt, 0, st>>>( \
     (const T*)inp, (char*)peer_scratch, (const char*)my_scratch, (char*)loc_pack, (T*)out, \
     (unsigned*)peer_flags, (unsigned*)my_flags, (unsigned*)seq_ctrs, n_groups, n_chunks, \
-    (long)slot_stride_bytes, (long)scale_off_bytes, (int)drain, (int)acq, \
+    (long long)slot_stride_bytes, (long long)scale_off_bytes, (int)drain, (int)acq, \
     (unsigned)HALO_AR_MAX_BLOCKS)
   if (dtype == 0) LF(__hip_bfloat16);
   else LF(__half);

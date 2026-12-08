@@ -257,6 +257,11 @@ endif()
 # Catalogue dump: prints every row and, on a card, calls each launch with a minimal valid input, to
 # catch transcription errors in the constraint table. It dlopens the plugin so an undefined symbol
 # in the .so is caught too.
+if(WIN32)
+  # The selftest drives the library through child processes (posix_spawn); rad-kbench verifies
+  # the same rows on Windows.
+  return()
+endif()
 add_executable(r4d_selftest ${CMAKE_CURRENT_SOURCE_DIR}/r4d_selftest.cpp)
 # Links the HIP runtime to allocate the device buffers it feeds the kernels.
 target_link_libraries(r4d_selftest PRIVATE radiance::abi ${CMAKE_DL_LIBS} ${RAD_HIP_RUNTIME})

@@ -36,6 +36,9 @@ function(rad_add_tool name src)
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     ENABLE_EXPORTS ON
     LINK_LIBRARY_OVERRIDE_rad_core WHOLE_ARCHIVE)
+  if(WIN32)
+    rad_export_host_abi(${name})
+  endif()
 endfunction()
 
 rad_add_tool(rad-info     rad_info.cpp)

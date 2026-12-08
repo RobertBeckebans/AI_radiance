@@ -209,8 +209,8 @@ void r3dh_gemm_w2a8_kernel(
     if (CH::on) r3dh_chain_done();
 }
 
-static void gemm_w2a8_impl(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                           int WV, int SK, int MB, int NPW, long stream) {
+static void gemm_w2a8_impl(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                           int WV, int SK, int MB, int NPW, long long stream) {
   if (M < 1 || M > R3DH_GEMM_W2A8_MAX_M)
     throw std::runtime_error("r4d gemm_w2a8_nt: M out of range");
   if (N % 16) throw std::runtime_error("r4d gemm_w2a8_nt: N must be a multiple of 16");
@@ -283,7 +283,7 @@ extern "C" int r3dh_rad_gemm_w2a8(const RadArgs* a, RadStream s) {
         gemm_w2a8_impl(r3dh_addr(g.a), r3dh_addr(g.ascale), r3dh_addr(g.b),
                        r3dh_addr(g.bscale), r3dh_addr(g.y),
                        (int)g.M, (int)g.K, (int)g.N, c.wv, c.sk, c.mb, c.npw,
-                       (long)(uintptr_t)s));
+                       (long long)(uintptr_t)s));
     return RAD_OK;
 }
 

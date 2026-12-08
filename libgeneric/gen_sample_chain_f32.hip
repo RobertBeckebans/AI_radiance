@@ -328,10 +328,10 @@ __global__ __launch_bounds__(kThr) void sample_kernel(
 // `n_vocab` is the full vocabulary: a vocab-parallel caller gathers the other bands first.
 //
 // Returns 0, -4 for a failed launch, or another negative code for arguments it refuses.
-extern "C" int gen_sample_chain_f32(long logits, long query, long u, long out,
+extern "C" int gen_sample_chain_f32(long long logits, long long query, long long u, long long out,
                                     int M, int n_vocab, int row_stride, int col_stride,
                                     float temperature, float top_p, int top_k, float min_p,
-                                    long stream) {
+                                    long long stream) {
     if (!logits || !out || !u) return -1;
     if (M <= 0 || n_vocab <= 0) return -2;
     if (top_k < 0) return -3;
@@ -380,6 +380,6 @@ extern "C" int gen_rad_sample_chain(const RadArgs* a, RadStream s) {
     const int e = gen_sample_chain_f32(gen_addr(lg), gen_addr(qy), gen_addr(u), gen_addr(dr),
                                        (int)M, (int)V, (int)rs, (int)cs,
                                        (float)temp, (float)topp, (int)topk, (float)minp,
-                                       (long)(uintptr_t)s);
+                                       (long long)(uintptr_t)s);
     return e == 0 ? RAD_OK : GEN_NO(e == -4 ? RAD_E_DEVICE : RAD_E_SHAPE);
 }

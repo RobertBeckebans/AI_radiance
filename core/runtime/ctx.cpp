@@ -735,7 +735,7 @@ int Ctx::route_report_impl(int layer, const RadRouting* r, bool copy) {
              * at max_tok rows but written rows * top_k deep (refused by the operand guard in
              * issue.cpp). */
             static const char* dbg = std::getenv("RADIANCE_DEBUG_ROUTING");
-            if (copy && dbg && layer == (int)std::strtol(dbg, nullptr, 10) && step < 3) {
+            if (copy && dbg && layer == (int)std::strtoll(dbg, nullptr, 10) && step < 3) {
                 RAD_TRY(route_flush());
                 rad_stream_sync(stream_);
                 /* Also read the device buffer directly: a mismatch with the staged copy means the

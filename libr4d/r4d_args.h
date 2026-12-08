@@ -96,7 +96,7 @@ static inline const void* r4d_p(const RadTensor* t) { return t ? t->data : nullp
 /* The same for an operand a kernel writes, so an output cast reads as one rather than as a
  * pointer laundered through `long`. */
 static inline void* r4d_wp(const RadTensor* t) { return t ? t->data : nullptr; }
-static inline long r4d_addr(const RadTensor* t) { return t ? (long)(uintptr_t)t->data : 0L; }
+static inline long long r4d_addr(const RadTensor* t) { return t ? (long long)(uintptr_t)t->data : 0LL; }
 
 static inline long long r4d_dim(const RadTensor* t, int i) {
     if (!t || i < 0 || (uint32_t)i >= t->rank) return 0;
@@ -437,7 +437,7 @@ void r4d_cfg_ar     (const RadArgs*, struct R4dArCfg*);
 int  r4d_cfg_ar_tail(const RadArgs*);
 /* The four-rank exact one-shot's size, in elements, from which it takes the exact two-shot instead
  * (0: never); the all-reduce rows' `ts_min` axis. */
-long r4d_cfg_ar_ts_min(const RadArgs*);
+long long r4d_cfg_ar_ts_min(const RadArgs*);
 /* The prefetch's workgroup count (the row's `nb` axis). */
 int  r4d_cfg_prefetch_nb(const RadArgs*);
 void r4d_cfg_topk   (const RadArgs*, struct R4dTopkCfg*);

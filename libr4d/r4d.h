@@ -39,8 +39,8 @@ struct R4DArgs {
     const float* q_descale;     // unused: the query is bf16
     void*        scratch;       // split-KV partials (decode only), or null
     int num_seqs, q_len, q_heads, kv_heads, head_dim, block_size, max_blocks;
-    long kv_block_stride;       // elements between consecutive blocks
-    long kv_head_stride;        // elements between kv heads inside a block
+    long long kv_block_stride;       // elements between consecutive blocks
+    long long kv_head_stride;        // elements between kv heads inside a block
     float scale;
     int  splits;                // decode only; 0 = let the split law choose
     int  max_ctx;               // host-visible context bound (seqused_k is device-side)
@@ -74,7 +74,7 @@ struct R4DArgs {
     // (q_heads / GQA) and the cache holds kv_heads / kv_rep heads. 0 or 1 is one head a group. It
     // runs a gqa of GQA * kv_rep on the kernel compiled for GQA, whose workgroup holds at most 64
     // rows of q_len * GQA: the 31B's DFlash drafter, gqa 8 at a block of 16, on the gqa-4 kernel.
-    long q_ld;
+    long long q_ld;
     int  kv_rep;
     // The engine's chained launch (RadKernelChainFn, r4d_chain.h): the decode path launches its
     // chained forms. fill_paged sets it from the resolved `chain` parameter.
@@ -110,13 +110,13 @@ int  r4d_attn_decode_h256_gqa6_bf16kv (const R4DArgs* a, hipStream_t stream);
 // only (q_len * gqa <= 64).
 int  r4d_attn_decode_h128_gqa4_i8kv   (const R4DArgs* a, hipStream_t stream);
 int  r4d_attn_decode_h128_gqa4_bf16kv (const R4DArgs* a, hipStream_t stream);
-long r4d_attn_decode_h128_gqa4_scratch_bytes(const R4DArgs* a);
+long long r4d_attn_decode_h128_gqa4_scratch_bytes(const R4DArgs* a);
 // ...with R4DArgs::kv_rep and q_ld read: a gqa of 4 * kv_rep over a cache of kv_heads / kv_rep.
 int  r4d_attn_decode_h128_gqa4_rep_i8kv   (const R4DArgs* a, hipStream_t stream);
 int  r4d_attn_decode_h128_gqa4_rep_bf16kv (const R4DArgs* a, hipStream_t stream);
 // Bytes of split-KV partial buffer one decode launch of this shape needs. Independent of the cache
 // dtype: the partials are f16 either way.
-long r4d_attn_decode_h256_gqa6_scratch_bytes(const R4DArgs* a);
+long long r4d_attn_decode_h256_gqa6_scratch_bytes(const R4DArgs* a);
 // The Gemma 4 dense sliding-window geometry: head_dim 256, 2 queries per KV head. Both bands:
 // decode (q_len*gqa <= 64, i.e. q_len <= 32) and windowed prefill, which is the h256/gqa6
 // r4d_attn_prefill_kernel with the window bit on.
@@ -124,20 +124,20 @@ int  r4d_attn_prefill_h256_gqa2_i8kv  (const R4DArgs* a, hipStream_t stream);
 int  r4d_attn_prefill_h256_gqa2_bf16kv(const R4DArgs* a, hipStream_t stream);
 int  r4d_attn_decode_h256_gqa2_i8kv   (const R4DArgs* a, hipStream_t stream);
 int  r4d_attn_decode_h256_gqa2_bf16kv (const R4DArgs* a, hipStream_t stream);
-long r4d_attn_decode_h256_gqa2_scratch_bytes(const R4DArgs* a);
+long long r4d_attn_decode_h256_gqa2_scratch_bytes(const R4DArgs* a);
 /* Gemma 3 sliding window (r4d_attn_paged_h128_gqa2w.hip): head_dim 128, gqa 2, window >= 1. */
 int  r4d_attn_prefill_h128_gqa2w_i8kv  (const R4DArgs* a, hipStream_t stream);
 int  r4d_attn_prefill_h128_gqa2w_bf16kv(const R4DArgs* a, hipStream_t stream);
 int  r4d_attn_decode_h128_gqa2w_i8kv   (const R4DArgs* a, hipStream_t stream);
 int  r4d_attn_decode_h128_gqa2w_bf16kv (const R4DArgs* a, hipStream_t stream);
-long r4d_attn_decode_h128_gqa2w_scratch_bytes(const R4DArgs* a);
+long long r4d_attn_decode_h128_gqa2w_scratch_bytes(const R4DArgs* a);
 /* A DFlash2 drafter's sliding window (r4d_attn_paged_h128_gqa8w.hip): head_dim 128, gqa 8,
  * window >= 1. */
 int  r4d_attn_prefill_h128_gqa8w_i8kv  (const R4DArgs* a, hipStream_t stream);
 int  r4d_attn_prefill_h128_gqa8w_bf16kv(const R4DArgs* a, hipStream_t stream);
 int  r4d_attn_decode_h128_gqa8w_i8kv   (const R4DArgs* a, hipStream_t stream);
 int  r4d_attn_decode_h128_gqa8w_bf16kv (const R4DArgs* a, hipStream_t stream);
-long r4d_attn_decode_h128_gqa8w_scratch_bytes(const R4DArgs* a);
+long long r4d_attn_decode_h128_gqa8w_scratch_bytes(const R4DArgs* a);
 // ...with q at R4DArgs::q_ld (attn_paged_qrow).
 int  r4d_attn_decode_h256_gqa2_qld_i8kv   (const R4DArgs* a, hipStream_t stream);
 int  r4d_attn_decode_h256_gqa2_qld_bf16kv (const R4DArgs* a, hipStream_t stream);
@@ -182,8 +182,8 @@ int r4d_gdn_chunk_scan_k128_v128_c64_bf16(
 int r4d_gdn_chunk_scan_k128_v128_c64_bf16_sidx(
         const void* q, const void* k, const void* v, const void* A,
         const void* g, const void* beta, const void* h0, void* o, void* ht,
-        const void* cu, const void* ssm_state_indices, long indices_stride,
-        long state_slot_stride, long state_head_stride,
+        const void* cu, const void* ssm_state_indices, long long indices_stride,
+        long long state_slot_stride, long long state_head_stride,
         int N, int H, int Hg, int K, int V, int bt,
         float scale, int state_fp16, void* stream);
 void r4d_gdn_dims(int* head_k, int* head_v, int* chunk);
@@ -206,8 +206,8 @@ int r4d_gdn_kkt_solve_k128_c64_bf16(const void* k, const void* beta, const void*
 // Replaces FLA's rmsnorm_fn. act: 0 = silu/swish, 1 = sigmoid. Prefill only; the decode kernel
 // folds the same arithmetic into its epilogue.
 int r4d_gdn_gated_rmsnorm_h128_bf16(const void* x, const void* z, const void* w, void* o,
-                                    long rows, long xrow, long zrow, long orow,
-                                    long zheads, long ztok, int width,
+                                    long long rows, long long xrow, long long zrow, long long orow,
+                                    long long zheads, long long ztok, int width,
                                     float eps, int act, void* stream);
 
 // The recurrent delta-rule update decode runs: gating, the qk l2 norm, the state update and the
@@ -216,11 +216,11 @@ int r4d_gdn_gated_rmsnorm_h128_bf16(const void* x, const void* z, const void* w,
 // fused_sigmoid_gating_delta_rule_update.
 int r4d_gdn_recurrent_update_k128_v128_bf16_fp32state(
         const void* q, const void* k, const void* v, const void* a, const void* b,
-        long ab_stride, int ab_is_bf16, const void* A_log, const void* dt_bias, void* state,
-        long state_slot_stride, long state_head_stride, void* o, void* oq, void* os,
-        long oq_pitch, long os_ld, const void* cu,
-        const void* ssm_state_indices, long indices_stride, const void* num_accepted,
-        const void* z_gate, long z_pitch, const void* norm_weight, float norm_eps, int norm_act,
+        long long ab_stride, int ab_is_bf16, const void* A_log, const void* dt_bias, void* state,
+        long long state_slot_stride, long long state_head_stride, void* o, void* oq, void* os,
+        long long oq_pitch, long long os_ld, const void* cu,
+        const void* ssm_state_indices, long long indices_stride, const void* num_accepted,
+        const void* z_gate, long long z_pitch, const void* norm_weight, float norm_eps, int norm_act,
         int N, int H, int Hg, int K, int V, float scale, float softplus_thr, int state_fp16,
         void* stream);
 
@@ -233,20 +233,20 @@ enum { R4D_AR_HANDLE_BYTES = 64 };
 // IPC scratch helpers, startup-only: alloc returns the device pointer and writes the IPC handle
 // (up to HANDLE_BYTES) into out_handle. A refused export (beside another engine on the same cards)
 // leaves it zeroed with *out_len 0: libr4d's ranks are threads of one process and share the pointer.
-long r4d_ar_ipc_alloc(long size, int finegrained, char* out_handle, int* out_len);
+long long r4d_ar_ipc_alloc(long long size, int finegrained, char* out_handle, int* out_len);
 // Strided peer (or local) device-to-device copy through the copy engines; pitches and width in
 // bytes, height in rows. Returns 0 or -100 - hipError_t.
-int r4d_p2p_copy2d_kernel(long dst, long src, long dpitch, long spitch, long width, long height,
-                          int bx, int by, int threads, long stream);
-int r4d_p2p_fence(long stream);
-int r4d_p2p_copy2d(long dst, long src, long dpitch, long spitch, long width, long height,
-                   long stream);
-void r4d_ar_ipc_free(long p);
-void r4d_ar_ipc_enable_peer(long peer);
+int r4d_p2p_copy2d_kernel(long long dst, long long src, long long dpitch, long long spitch, long long width, long long height,
+                          int bx, int by, int threads, long long stream);
+int r4d_p2p_fence(long long stream);
+int r4d_p2p_copy2d(long long dst, long long src, long long dpitch, long long spitch, long long width, long long height,
+                   long long stream);
+void r4d_ar_ipc_free(long long p);
+void r4d_ar_ipc_enable_peer(long long peer);
 // Exchange buffers in pinned, fine-grained host memory, for cards that cannot reach each other's
 // VRAM. Zeroed; the address is valid on every card and the CPU. Startup-only.
-long r4d_ar_host_alloc(long size);
-void r4d_ar_host_free(long p);
+long long r4d_ar_host_alloc(long long size);
+void r4d_ar_host_free(long long p);
 // `stage`, the last argument of every 2-rank kernel below: 0, or a host-mailbox instance's mirror
 // of its slots in this card's VRAM (same layout), which the reader's push check fills as it reads
 // the slot so the reduce reads VRAM instead of the link a second time (r4d_ar_seq.h).
@@ -255,18 +255,18 @@ void r4d_ar_host_free(long p);
 // coded push (r4d_arc2_*, bit-exact) where its image fits the slot; on a host mailbox it runs
 // single-phase, reading the link once, and writes through `stage` only when `out` overlaps `inp`.
 // The register form, at one chunk a thread, does not use `stage`.
-void r4d_ar_oneshot_2rank_exact(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                                long seq_ctrs, long slot_stride16, long inp, long out, long n_elem,
-                                long dtype, long stream, long nblocks, long nthreads, long drain,
-                                long acq, long stage = 0, long chain = 0);
+void r4d_ar_oneshot_2rank_exact(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                                long long seq_ctrs, long long slot_stride16, long long inp, long long out, long long n_elem,
+                                long long dtype, long long stream, long long nblocks, long long nthreads, long long drain,
+                                long long acq, long long stage = 0, long long chain = 0);
 // Same topology, with the wire payload Walsh-Hadamard rotated and quantised to 6 bits per element
 // in groups of 64 (plus a bf16 scale per group). Lossy; bf16 / fp16 payload only. loc_pack is this
 // rank's own packed copy, so the reduce folds exactly the bytes it sent.
-void r4d_ar_oneshot_2rank_wht6(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                               long seq_ctrs, long loc_pack, long slot_stride_bytes,
-                               long scale_off_bytes, long inp, long out, long n_elem, long dtype,
-                               long stream, long nblocks, long nthreads, long drain, long acq,
-                               long stage = 0);
+void r4d_ar_oneshot_2rank_wht6(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                               long long seq_ctrs, long long loc_pack, long long slot_stride_bytes,
+                               long long scale_off_bytes, long long inp, long long out, long long n_elem, long long dtype,
+                               long long stream, long long nblocks, long long nthreads, long long drain, long long acq,
+                               long long stage = 0);
 // The exact all-reduce of `y` [M][n] bf16 with hc_write as its epilogue: h[r][c*n + i] +=
 // inj[r][c] * y[r][i] over the reduced y, byte-identical to all_reduce then hc_write. `irow` and
 // `hrow` are the pitches of inj [M][hc] and h [M][hc*n] in elements; y is tight. A non-zero `gate`
@@ -282,27 +282,27 @@ void r4d_ar_oneshot_2rank_wht6(long peer_scratch, long my_scratch, long peer_fla
 // r4d_ar_coded2_ok says the message fits the form: whole 256-value waves, a P2P instance, and a
 // slot of r4d_ar_coded2_bytes. Both ranks must pass the same value. It then takes precedence over
 // the register form, which the caller keeps by coding large messages only.
-void r4d_ar_hc_write(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                     long seq_ctrs, long slot_stride16, long y, long inj, long h, long M, long n,
-                     long hc, long irow, long hrow, long stream, long nblocks, long nthreads,
-                     long drain, long acq, long gate, long gate_ctr, long stage = 0,
-                     long chain = 0, long coded = 0);
-int  r4d_ar_coded2_ok(long n16, long slot_stride16, long stage);
+void r4d_ar_hc_write(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                     long long seq_ctrs, long long slot_stride16, long long y, long long inj, long long h, long long M, long long n,
+                     long long hc, long long irow, long long hrow, long long stream, long long nblocks, long long nthreads,
+                     long long drain, long long acq, long long gate, long long gate_ctr, long long stage = 0,
+                     long long chain = 0, long long coded = 0);
+int  r4d_ar_coded2_ok(long long n16, long long slot_stride16, long long stage);
 // Bytes a slot must have for the coded form of any message of up to n16 16-byte words.
-long r4d_ar_coded2_bytes(long n16);
+long long r4d_ar_coded2_bytes(long long n16);
 // The same with the MoE gather as its prologue: y is produced, not read, from the routed experts'
 // rows `ye` [M*top_k][ye_ld] summed to token order by weights `ew` [M][ew_ld] and `sorted`
 // [M*top_k], with the shared arm `sh` [M][sh_ld] and its gate `sg` folded when both are non-zero.
 // Byte-identical to moe_gather, all_reduce, hc_write. A non-zero `inv` is M*top_k int32 device
 // scratch for the inverse slot table a prefill-sized call reads instead of a per-block LDS one.
 // Returns 0, or a negative code for a shape it does not serve.
-int  r4d_ar_gather_hc_write(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                            long seq_ctrs, long slot_stride16, long y, long inj, long h, long M,
-                            long n, long hc, long irow, long hrow, long ye, long ew, long sorted,
-                            long sh, long sg, long ye_ld, long ew_ld, long sh_ld, long sg_ld,
-                            long top_k, long sig, long stream, long nblocks, long nthreads,
-                            long drain, long acq, long inv, long gate, long gate_ctr,
-                            long stage = 0, long chain = 0, long coded = 0);
+int  r4d_ar_gather_hc_write(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                            long long seq_ctrs, long long slot_stride16, long long y, long long inj, long long h, long long M,
+                            long long n, long long hc, long long irow, long long hrow, long long ye, long long ew, long long sorted,
+                            long long sh, long long sg, long long ye_ld, long long ew_ld, long long sh_ld, long long sg_ld,
+                            long long top_k, long long sig, long long stream, long long nblocks, long long nthreads,
+                            long long drain, long long acq, long long inv, long long gate, long long gate_ctr,
+                            long long stage = 0, long long chain = 0, long long coded = 0);
 // Test hook: the parts of the staged coded form (r4d_ar_hc_write_coded_staged_kernel) every fused
 // write that takes the coded push uses, 0 for the single-phase kernel; -1 restores the rule.
 void r4d_ar_coded_stages_pin(int stages);
@@ -312,13 +312,13 @@ void r4d_ar_coded_stages_pin(int stages);
 // table is built in LDS, and the grid is widened until a block's table fits. M*n must be a
 // multiple of 64. `gate` / `gate_ctr` as r4d_ar_hc_write. Returns 0, or a negative code for a
 // shape it does not serve.
-int  r4d_ar_hc_write_wht6(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                          long seq_ctrs, long loc_pack, long slot_stride_bytes,
-                          long scale_off_bytes, long y, long inj, long h, long M, long n, long hc,
-                          long irow, long hrow, long ye, long ew, long sorted, long sh, long sg,
-                          long ye_ld, long ew_ld, long sh_ld, long sg_ld, long top_k, long sig,
-                          long stream, long nblocks, long nthreads, long drain, long acq,
-                          long gate, long gate_ctr, long stage = 0);
+int  r4d_ar_hc_write_wht6(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                          long long seq_ctrs, long long loc_pack, long long slot_stride_bytes,
+                          long long scale_off_bytes, long long y, long long inj, long long h, long long M, long long n, long long hc,
+                          long long irow, long long hrow, long long ye, long long ew, long long sorted, long long sh, long long sg,
+                          long long ye_ld, long long ew_ld, long long sh_ld, long long sg_ld, long long top_k, long long sig,
+                          long long stream, long long nblocks, long long nthreads, long long drain, long long acq,
+                          long long gate, long long gate_ctr, long long stage = 0);
 int  r4d_ar_max_blocks(void);                                   // the two 2-rank kernels
 void r4d_ar_wht6_dims(int* group, int* bits, int* chunk_elems); // rotated-6-bit payload only
 
@@ -327,11 +327,11 @@ void r4d_ar_wht6_dims(int* group, int* bits, int* chunk_elems); // rotated-6-bit
 // reduction: `out` is 2 * n_elem elements, this rank's input at rank * n_elem and the peer's at
 // (1 - rank) * n_elem. `dtype` only gives the element size; the payload is never summed, because
 // the vocab-parallel sampler gathers (u32 token id, f32 logit) pairs.
-void r4d_ar_gather_2rank(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                         long seq_ctrs, long slot_stride16, long inp, long out, long n_elem,
-                         long dtype, long rank, long row_elems, long stream, long nblocks,
-                         long nthreads, long drain, long acq, long dpitch,
-                         long spitch, long stage = 0);
+void r4d_ar_gather_2rank(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                         long long seq_ctrs, long long slot_stride16, long long inp, long long out, long long n_elem,
+                         long long dtype, long long rank, long long row_elems, long long stream, long long nblocks,
+                         long long nthreads, long long drain, long long acq, long long dpitch,
+                         long long spitch, long long stage = 0);
 
 // ---- all-reduce: one-shot, push, 4 or 8 ranks over P2P -------------------------------------
 // The same algorithm at width (r4d_ar_oneshot_Nrank_exact.hip). Peer arguments are in ascending
@@ -341,18 +341,18 @@ void r4d_ar_gather_2rank(long peer_scratch, long my_scratch, long peer_flags, lo
 // per block of capacity (r4d_ar_seq.h).
 // Three ranks is the same kernel at WS=3; the wide family does not need a power of two. The
 // two-shot serves 3 too, with shards one word uneven where the message does not divide.
-void r4d_ar_oneshot_3rank_exact(long peer_scratch0, long peer_scratch1,
-                                long peer_flags0, long peer_flags1,
-                                long my_scratch, long my_flags, long seq_ctrs, long slot_stride16,
-                                long inp, long out, long n_elem, long dtype, long rank,
-                                long stream, long nblocks, long nthreads, long drain, long acq,
-                                long pub, long chain = 0);
-void r4d_ar_oneshot_4rank_exact(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                long peer_flags0, long peer_flags1, long peer_flags2,
-                                long my_scratch, long my_flags, long seq_ctrs, long slot_stride16,
-                                long inp, long out, long n_elem, long dtype, long rank,
-                                long stream, long nblocks, long nthreads, long drain, long acq,
-                                long pub, long gate, long gate_ctr);
+void r4d_ar_oneshot_3rank_exact(long long peer_scratch0, long long peer_scratch1,
+                                long long peer_flags0, long long peer_flags1,
+                                long long my_scratch, long long my_flags, long long seq_ctrs, long long slot_stride16,
+                                long long inp, long long out, long long n_elem, long long dtype, long long rank,
+                                long long stream, long long nblocks, long long nthreads, long long drain, long long acq,
+                                long long pub, long long chain = 0);
+void r4d_ar_oneshot_4rank_exact(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                long long my_scratch, long long my_flags, long long seq_ctrs, long long slot_stride16,
+                                long long inp, long long out, long long n_elem, long long dtype, long long rank,
+                                long long stream, long long nblocks, long long nthreads, long long drain, long long acq,
+                                long long pub, long long gate, long long gate_ctr);
 // The two wide releases' extra pair at four ranks: `gate` is the engine's link word (0 when this
 // launch holds nothing -- the host mailbox, a recorded pass, or a width the row does not release),
 // `gate_ctr` the block counter beside the sequence counters (r4d_ar_seq.h). The 3- and 8-rank
@@ -361,47 +361,47 @@ void r4d_ar_oneshot_4rank_exact(long peer_scratch0, long peer_scratch1, long pee
 // The 2-rank gather's placement on the wide family's transport: `out` is world * n_elem elements,
 // rank r's slice at r * n_elem, or row-interleaved [rows][world][row] when row_elems > 0. Shares
 // the wide all-reduce's instance (scratch, [block][source] flags, seq counters).
-void r4d_ar_gather_3rank(long peer_scratch0, long peer_scratch1, long peer_flags0,
-                         long peer_flags1, long my_scratch, long my_flags, long seq_ctrs,
-                         long slot_stride16, long inp, long out, long n_elem, long dtype,
-                         long rank, long row_elems, long stream, long nblocks, long nthreads,
-                         long drain, long acq, long pub, long dpitch,
-                         long spitch);
-void r4d_ar_oneshot_8rank_exact(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                long peer_scratch3, long peer_scratch4, long peer_scratch5,
-                                long peer_scratch6, long peer_flags0, long peer_flags1,
-                                long peer_flags2, long peer_flags3, long peer_flags4,
-                                long peer_flags5, long peer_flags6, long my_scratch,
-                                long my_flags, long seq_ctrs, long slot_stride16, long inp,
-                                long out, long n_elem, long dtype, long rank, long stream,
-                                long nblocks, long nthreads, long drain, long acq, long pub);
+void r4d_ar_gather_3rank(long long peer_scratch0, long long peer_scratch1, long long peer_flags0,
+                         long long peer_flags1, long long my_scratch, long long my_flags, long long seq_ctrs,
+                         long long slot_stride16, long long inp, long long out, long long n_elem, long long dtype,
+                         long long rank, long long row_elems, long long stream, long long nblocks, long long nthreads,
+                         long long drain, long long acq, long long pub, long long dpitch,
+                         long long spitch);
+void r4d_ar_oneshot_8rank_exact(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                long long peer_scratch3, long long peer_scratch4, long long peer_scratch5,
+                                long long peer_scratch6, long long peer_flags0, long long peer_flags1,
+                                long long peer_flags2, long long peer_flags3, long long peer_flags4,
+                                long long peer_flags5, long long peer_flags6, long long my_scratch,
+                                long long my_flags, long long seq_ctrs, long long slot_stride16, long long inp,
+                                long long out, long long n_elem, long long dtype, long long rank, long long stream,
+                                long long nblocks, long long nthreads, long long drain, long long acq, long long pub);
 // r4d_ar_hc_write at four ranks: the 4-rank exact one-shot of `y` [M][n] bf16, in place, with
 // hc_write as its epilogue, byte-identical to that all-reduce then hc_write. Buffers, peer order,
 // flag values and slots match r4d_ar_oneshot_4rank_exact, so the two (and the two-shots) may share
 // one instance. `irow`/`hrow` as r4d_ar_hc_write; y is tight.
-void r4d_ar_hc_write_4rank(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                           long peer_flags0, long peer_flags1, long peer_flags2,
-                           long my_scratch, long my_flags, long seq_ctrs, long slot_stride16,
-                           long y, long inj, long h, long M, long n, long hc, long irow,
-                           long hrow, long rank, long stream, long nblocks, long nthreads,
-                           long drain, long acq, long pub, long gate, long gate_ctr);
+void r4d_ar_hc_write_4rank(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                           long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                           long long my_scratch, long long my_flags, long long seq_ctrs, long long slot_stride16,
+                           long long y, long long inj, long long h, long long M, long long n, long long hc, long long irow,
+                           long long hrow, long long rank, long long stream, long long nblocks, long long nthreads,
+                           long long drain, long long acq, long long pub, long long gate, long long gate_ctr);
 // r4d_ar_hc_write_4rank with the MoE gather as its prologue, byte-identical to moe_gather, the
 // 4-rank exact all-reduce, then hc_write. Gather operands, `inv` and the grid rule are
 // r4d_ar_gather_hc_write's; buffers, peer order, flag values and slots are
 // r4d_ar_oneshot_4rank_exact's. Exact wire only.
-void r4d_ar_gather_hc_write_4rank(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                  long peer_flags0, long peer_flags1, long peer_flags2,
-                                  long my_scratch, long my_flags, long seq_ctrs,
-                                  long slot_stride16, long y, long inj, long h, long M, long n,
-                                  long hc, long irow, long hrow, long ye, long ew, long sorted,
-                                  long sh, long sg, long ye_ld, long ew_ld, long sh_ld,
-                                  long sg_ld, long top_k, long sig, long rank, long stream,
-                                  long nblocks, long nthreads, long drain, long acq, long pub,
-                                  long inv, long gate, long gate_ctr);
+void r4d_ar_gather_hc_write_4rank(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                  long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                  long long my_scratch, long long my_flags, long long seq_ctrs,
+                                  long long slot_stride16, long long y, long long inj, long long h, long long M, long long n,
+                                  long long hc, long long irow, long long hrow, long long ye, long long ew, long long sorted,
+                                  long long sh, long long sg, long long ye_ld, long long ew_ld, long long sh_ld,
+                                  long long sg_ld, long long top_k, long long sig, long long rank, long long stream,
+                                  long long nblocks, long long nthreads, long long drain, long long acq, long long pub,
+                                  long long inv, long long gate, long long gate_ctr);
 // The inverse slot table both widths' gather forms read at a prefill-sized call: inv[f] = the
 // sorted row holding slot f, -1 where none does, over T = M*top_k int32. One block, on `stream`.
 // Returns 0 or a negative / HIP error code.
-int  r4d_ar_gather_inv(long inv, long sorted, long T, long stream);
+int  r4d_ar_gather_inv(long long inv, long long sorted, long long T, long long stream);
 void r4d_ar_wide_dims(int* max_blocks, int* nb_design, int* max_peers);
 
 // ---- all-reduce: two-shot, 3, 4 or 8 ranks over P2P ----------------------------------------
@@ -419,48 +419,48 @@ void r4d_ar_wide_dims(int* max_blocks, int* nb_design, int* max_peers);
 // word offsets (2^28 elements is 2^26 words at fp32). A lower bound would send large prefill
 // chunks (e.g. 8192 tokens at Gemma 4's 2816 width, 23M-46M elements) to the one-shot.
 enum { R4D_AR_TWOSHOT_WIDE_MAX_ELEMS = 268435456, R4D_AR_TS_MAX_PIECES = 16 };
-void r4d_ar_twoshot_3rank_exact(long peer_scratch0, long peer_scratch1, long peer_flags0,
-                                long peer_flags1, long my_scratch, long my_flags, long seq_ctrs,
-                                long slot_stride16, long inp, long out, long n_elem, long dtype,
-                                long rank, long stream, long nblocks, long nthreads, long drain,
-                                long acq, long pub);
-void r4d_ar_twoshot_4rank_exact(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                long peer_flags0, long peer_flags1, long peer_flags2,
-                                long my_scratch, long my_flags, long seq_ctrs,
-                                long slot_stride16, long inp, long out, long n_elem, long dtype,
-                                long rank, long stream, long nblocks, long nthreads, long drain,
-                                long acq, long pub, long gate, long gate_ctr, long chain);
+void r4d_ar_twoshot_3rank_exact(long long peer_scratch0, long long peer_scratch1, long long peer_flags0,
+                                long long peer_flags1, long long my_scratch, long long my_flags, long long seq_ctrs,
+                                long long slot_stride16, long long inp, long long out, long long n_elem, long long dtype,
+                                long long rank, long long stream, long long nblocks, long long nthreads, long long drain,
+                                long long acq, long long pub);
+void r4d_ar_twoshot_4rank_exact(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                long long my_scratch, long long my_flags, long long seq_ctrs,
+                                long long slot_stride16, long long inp, long long out, long long n_elem, long long dtype,
+                                long long rank, long long stream, long long nblocks, long long nthreads, long long drain,
+                                long long acq, long long pub, long long gate, long long gate_ctr, long long chain);
 // The same with a shard table from `shard_weights` (four weights, r4d_ar_shards.h; null: even). A
 // rank weighted 0 owns no shard: it receives each message once (the reduced shards) instead of 1.5
 // times, and the ranks that own the shards receive more. Same bits under every table.
-void r4d_ar_twoshot_4rank_exact_w(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                  long peer_flags0, long peer_flags1, long peer_flags2,
-                                  long my_scratch, long my_flags, long seq_ctrs,
-                                  long slot_stride16, long inp, long out, long n_elem, long dtype,
-                                  long rank, long stream, long nblocks, long nthreads, long drain,
-                                  long acq, long pub, long gate, long gate_ctr, long chain,
+void r4d_ar_twoshot_4rank_exact_w(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                  long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                  long long my_scratch, long long my_flags, long long seq_ctrs,
+                                  long long slot_stride16, long long inp, long long out, long long n_elem, long long dtype,
+                                  long long rank, long long stream, long long nblocks, long long nthreads, long long drain,
+                                  long long acq, long long pub, long long gate, long long gate_ctr, long long chain,
                                   const int* shard_weights);
 // The four-rank exact two-shot with both pushes coded losslessly at ~12.2 bits a bf16 value (the
 // same bytes out; r4d_ar_twoshot_Nrank_exact.hip). r4d_ar_twoshot_coded_ok says whether a message
 // and slot fit the coded form: bf16, shards of whole 256-value waves, two coded regions a slot.
-int r4d_ar_twoshot_coded_ok(long n_elem, long dtype, long world, long slot_stride16);
-void r4d_ar_twoshot_4rank_exact_coded(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                      long peer_flags0, long peer_flags1, long peer_flags2,
-                                      long my_scratch, long my_flags, long seq_ctrs,
-                                      long slot_stride16, long inp, long out, long n_elem,
-                                      long rank, long stream, long nblocks, long nthreads,
-                                      long drain, long acq, long pub, long gate, long gate_ctr,
-                                      long chain);
-void r4d_ar_twoshot_8rank_exact(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                long peer_scratch3, long peer_scratch4, long peer_scratch5,
-                                long peer_scratch6, long peer_flags0, long peer_flags1,
-                                long peer_flags2, long peer_flags3, long peer_flags4,
-                                long peer_flags5, long peer_flags6, long my_scratch,
-                                long my_flags, long seq_ctrs, long slot_stride16, long inp,
-                                long out, long n_elem, long dtype, long rank, long stream,
-                                long nblocks, long nthreads, long drain, long acq, long pub,
-                                const int* shard_weights, long pieces, long timeline,
-                                long form);
+int r4d_ar_twoshot_coded_ok(long long n_elem, long long dtype, long long world, long long slot_stride16);
+void r4d_ar_twoshot_4rank_exact_coded(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                      long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                      long long my_scratch, long long my_flags, long long seq_ctrs,
+                                      long long slot_stride16, long long inp, long long out, long long n_elem,
+                                      long long rank, long long stream, long long nblocks, long long nthreads,
+                                      long long drain, long long acq, long long pub, long long gate, long long gate_ctr,
+                                      long long chain);
+void r4d_ar_twoshot_8rank_exact(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                long long peer_scratch3, long long peer_scratch4, long long peer_scratch5,
+                                long long peer_scratch6, long long peer_flags0, long long peer_flags1,
+                                long long peer_flags2, long long peer_flags3, long long peer_flags4,
+                                long long peer_flags5, long long peer_flags6, long long my_scratch,
+                                long long my_flags, long long seq_ctrs, long long slot_stride16, long long inp,
+                                long long out, long long n_elem, long long dtype, long long rank, long long stream,
+                                long long nblocks, long long nthreads, long long drain, long long acq, long long pub,
+                                const int* shard_weights, long long pieces, long long timeline,
+                                long long form);
 // `form` is R4D_AR8_FORM_* (r4d_ar_shards.h), the same on every rank: lockstep, ring or split,
 // all with the same bits. `timeline`, a diagnostic, is 0 or a device buffer of
 // nblocks * R4D_AR_TL_WORDS int64 that every block fills with wall-clock stamps (r4d_ar_wide.h):
@@ -474,32 +474,32 @@ void r4d_ar_twoshot_8rank_exact(long peer_scratch0, long peer_scratch1, long pee
 // loc_pack). numel must be whole 32-element groups, split over the ranks as evenly as they divide
 // (the first ng % ws shards one group longer), with every slot laid out for the longest shard.
 // The 4-rank entry still requires numel % 128 == 0, the even split.
-void r4d_ar_twoshot_3rank_ti8(long peer_scratch0, long peer_scratch1, long peer_flags0,
-                              long peer_flags1, long my_scratch, long my_flags, long seq_ctrs,
-                              long slot_stride_bytes, long inp, long out, long n_elem,
-                              long dtype, long rank, long stream, long nblocks,
-                              long nthreads, long drain, long acq, long pub);
-void r4d_ar_twoshot_4rank_ti8(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                              long peer_flags0, long peer_flags1, long peer_flags2,
-                              long my_scratch, long my_flags, long seq_ctrs,
-                              long slot_stride_bytes, long inp, long out, long n_elem,
-                              long dtype, long rank, long stream, long nblocks,
-                              long nthreads, long drain, long acq, long pub, long gate,
-                              long gate_ctr);
+void r4d_ar_twoshot_3rank_ti8(long long peer_scratch0, long long peer_scratch1, long long peer_flags0,
+                              long long peer_flags1, long long my_scratch, long long my_flags, long long seq_ctrs,
+                              long long slot_stride_bytes, long long inp, long long out, long long n_elem,
+                              long long dtype, long long rank, long long stream, long long nblocks,
+                              long long nthreads, long long drain, long long acq, long long pub);
+void r4d_ar_twoshot_4rank_ti8(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                              long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                              long long my_scratch, long long my_flags, long long seq_ctrs,
+                              long long slot_stride_bytes, long long inp, long long out, long long n_elem,
+                              long long dtype, long long rank, long long stream, long long nblocks,
+                              long long nthreads, long long drain, long long acq, long long pub, long long gate,
+                              long long gate_ctr);
 void r4d_ar_ti8_dims(int* group, int* group_bytes);  // tiered-int8 wire only
 
 // ---- GEMM ----------------------------------------------------------------------------------
 // Skinny bf16 GEMM for M up to 64: C[M,N] = A[M,K] @ W[N,K]^T with 16x16x16 WMMA, so a 16-wide K
 // step costs ceil(M/16) activation fragments and one weight fragment.
-void r4d_gemm_bf16_nt_m64(long a, long w, long c, int M, int K, int N, int WV, int SK, int MB,
-                          long stream);
+void r4d_gemm_bf16_nt_m64(long long a, long long w, long long c, int M, int K, int N, int WV, int SK, int MB,
+                          long long stream);
 int  r4d_gemm_bf16_nt_m64_max_m(void);
 // The same GEMM at prefill row counts: LDS-staged tiles, eight waves a block, output bytes
 // identical to r4d_gemm_bf16_nt_m64 at the same split count SK. `tile` picks the block: 1 = 128 x
 // 128, 2 = 64 x 64; r4d_gemm_bf16_nt_tiled_arm is the automatic choice. K a multiple of 64.
 // Returns 0, negative on a shape it does not serve, or the launch's HIP error.
-int  r4d_gemm_bf16_nt_tiled(long a, long w, long c, int M, int K, int N, int SK, int tile,
-                            long stream);
+int  r4d_gemm_bf16_nt_tiled(long long a, long long w, long long c, int M, int K, int N, int SK, int tile,
+                            long long stream);
 int  r4d_gemm_bf16_nt_tiled_arm(int M, int N);
 
 // Skinny GEMM with a 4-bit weight: C[M,N] = A[M,K] @ dequant(Wq)[N,K]^T, f16 A, bf16 C. The weight
@@ -508,16 +508,16 @@ int  r4d_gemm_bf16_nt_tiled_arm(int M, int N);
 // path is one global_load_b128 per lane per four k steps. Wq is N*K/2 bytes; Wsz is one dword per
 // (row, group): the f16 scale low, the f16 of -(1024 + zero) high. N must be a multiple of 16 and
 // K divisible by SK * group().
-void r4d_gemm_w4a16_nt_m64(long a, long wq, long wsz, long c, int M, int K, int N,
-                           int WV, int SK, int MB, int NPW, int NT, long stream);
+void r4d_gemm_w4a16_nt_m64(long long a, long long wq, long long wsz, long long c, int M, int K, int N,
+                           int WV, int SK, int MB, int NPW, int NT, long long stream);
 int  r4d_gemm_w4a16_nt_m64_max_m(void);
 int  r4d_gemm_w4a16_nt_m64_group(void);
 
 // Skinny GEMM with an 8-bit weight: same fragment order, packed-block size and (scale, zero) dword
 // as r4d_gemm_w4a16_nt_m64, with one packed block covering 32 K instead of 64. q in 0..255. Wq is
 // N*K bytes.
-void r4d_gemm_w8a16_nt_m64(long a, long wq, long wsz, long c, int M, int K, int N,
-                           int WV, int SK, int MB, int NPW, int NT, long stream);
+void r4d_gemm_w8a16_nt_m64(long long a, long long wq, long long wsz, long long c, int M, int K, int N,
+                           int WV, int SK, int MB, int NPW, int NT, long long stream);
 int  r4d_gemm_w8a16_nt_m64_max_m(void);
 int  r4d_gemm_w8a16_nt_m64_group(void);
 
@@ -533,35 +533,35 @@ int  r4d_rowtopk_bf16_chunks(int N, int NCH);
 // [K/group][Mpad] group-major sums: the activation, quantiser and layout of
 // r4d_gemm_w4a8_asym_nt_m64. Wq is N*K/4 bytes; Ws is the shared (f16 scale, f16 of
 // -(1024+zero)) dword per (row, group).
-void r4d_gemm_w2a8_nt(long a, long ascale, long wq, long ws, long asum, long c,
-                      int M, int K, int N, int WV, int SK, int MB, int NPW, int NT, long stream);
+void r4d_gemm_w2a8_nt(long long a, long long ascale, long long wq, long long ws, long long asum, long long c,
+                      int M, int K, int N, int WV, int SK, int MB, int NPW, int NT, long long stream);
 int  r4d_gemm_w2a8_nt_group(void);
 
 // 4-bit weight, 8-bit activation. Signed 4-bit codes, per-row activation scale, int8 WMMA.
-void r4d_gemm_w4a8_nt_m64(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                          int WV, int SK, int MB, int NPW, int NT, long stream);
+void r4d_gemm_w4a8_nt_m64(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                          int WV, int SK, int MB, int NPW, int NT, long long stream);
 // Asymmetric variant: the WMMA reads the weight nibble unsigned and the stored zero point is
 // corrected with `asum` from r4d_quant_act_i8_asum. Same packed weight and scale dword; the zero
 // is the f16 of -(1024 + zero) in its high half, the f16 kernel's encoding.
-void r4d_gemm_w4a8_asym_nt_m64(long a, long ascale, long wq, long ws, long asum, long c,
+void r4d_gemm_w4a8_asym_nt_m64(long long a, long long ascale, long long wq, long long ws, long long asum, long long c,
                                int M, int K, int N, int WV, int SK, int MB, int NPW, int NT,
-                               long stream);
+                               long long stream);
 // The same GEMM tiled for prefill batches, where the skinny kernel's 64-row block re-reads the
 // weight M/64 times. Same packed weight and pre-shuffled activation; N must be a multiple of 256
 // and K of the scale group. `variant` is one of the kernel's compiled tile arms (r4d_rows.cpp,
 // kTileArms); 0 is the shipped default.
-void r4d_gemm_w4a8_tiled(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                         long stream, int variant = 0);
+void r4d_gemm_w4a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                         long long stream, int variant = 0);
 // Same kernel on the asymmetric grid: unsigned nibbles plus r4d_quant_act_i8_asum's [G][Mpad] row
 // sums.
-void r4d_gemm_w4a8_asym_tiled(long a, long ascale, long wq, long ws, long asum, long c, int M,
-                              int K, int N, long stream, int variant = 0);
+void r4d_gemm_w4a8_asym_tiled(long long a, long long ascale, long long wq, long long ws, long long asum, long long c, int M,
+                              int K, int N, long long stream, int variant = 0);
 // The same GEMM for prefill row counts where the matrix pipe, not the weight stream, is the limit.
 // Same packed weight and rotated int8 activation as the tiled kernel; N a multiple of BN (256 at
 // the default shape), K of the scale group. The activation is stored half-major in LDS so one
 // `ds_load_b128` fetches two k steps, and the group fold is plain `v_fmac_f32` so VOPD can pair it.
-void r4d_gemm_w4a8_prefill(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                           long stream, int variant = 0);
+void r4d_gemm_w4a8_prefill(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                           long long stream, int variant = 0);
 int  r4d_gemm_w4a8_nt_m64_max_m(void);
 int  r4d_gemm_w4a8_nt_m64_group(void);
 
@@ -570,8 +570,8 @@ int  r4d_gemm_w4a8_nt_m64_group(void);
 // the A side uses, with one f16 scale per (output row, group() of K) in an f16-only plane; the
 // per-row activation scale is applied at the store. `a` is the same permuted int8 buffer
 // r4d_gemm_w4a8_nt_m64 reads. Wq is N*K bytes; Ws is N*K/group() f16.
-void r4d_gemm_w8a8_nt_m64(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                          int WV, int SK, int MB, int NPW, int NT, long stream);
+void r4d_gemm_w8a8_nt_m64(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                          int WV, int SK, int MB, int NPW, int NT, long long stream);
 int  r4d_gemm_w8a8_nt_m64_max_m(void);
 int  r4d_gemm_w8a8_nt_m64_group(void);
 int  r4d_gemm_w8a8_nt_m64_kpb(void);
@@ -579,15 +579,15 @@ int  r4d_gemm_w8a8_nt_m64_kpb(void);
 // weight M/(MB*16) times. Same packed weight and permuted activation; N a multiple of the variant's
 // BN (256 at the default shape), K of the scale group. Built on r4d_gemm_w4a8_tiled's "unpack at
 // staging" path, whose LDS buffer already holds bytes.
-void r4d_gemm_w8a8_tiled(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                         long stream, int variant = 0);
+void r4d_gemm_w8a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                         long long stream, int variant = 0);
 
 // OCP-MXFP4 weight, fp8 activation. e2m1 elements with one E8M0 exponent per 32 K, folded
 // against a per-row reference exponent so the inner loop has no rescale; fp8 WMMA.
 // as_group 0 = one f32 activation scale per row, 128 = one per (row, 128 of K) at row stride as_rs.
-void r4d_gemm_mxfp4a8_nt_m64(long a, long ascale, long wq, long ws, long wref, long c,
+void r4d_gemm_mxfp4a8_nt_m64(long long a, long long ascale, long long wq, long long ws, long long wref, long long c,
                              int M, int K, int N, int WV, int SK, int MB, int NPW,
-                             int as_group, int as_rs, long stream,
+                             int as_group, int as_rs, long long stream,
                              int lda = 0, int ldws = 0, int ldc = 0);
 int  r4d_gemm_mxfp4a8_nt_m64_max_m(void);
 int  r4d_gemm_mxfp4a8_nt_m64_group(void);
@@ -595,12 +595,12 @@ int  r4d_gemm_mxfp4a8_nt_m64_group(void);
 // of the activation (`at`, written by r4d_mxfp4a8_tile_a, at least r4d_mxfp4a8_tile_a_bytes long)
 // and unpacks the weight once per K slab. TN (2 or 4, 0 = by M) is the per-wave column width in
 // 16-column fragments. as_group as r4d_gemm_mxfp4a8_nt_m64.
-void r4d_gemm_mxfp4a8_tiled(long at, long ascale, long wq, long ws, long wref, long c,
-                            int M, int K, int N, int TN, int as_group, int as_rs, long stream,
+void r4d_gemm_mxfp4a8_tiled(long long at, long long ascale, long long wq, long long ws, long long wref, long long c,
+                            int M, int K, int N, int TN, int as_group, int as_rs, long long stream,
                             int ldws = 0, int ldc = 0);
 // `lda` is the activation's row pitch in bytes (0 = K), for a window of a wider plane.
-void r4d_mxfp4a8_tile_a(long a, long at, int M, int K, long stream, int lda = 0);
-long r4d_mxfp4a8_tile_a_bytes(int M, int K);
+void r4d_mxfp4a8_tile_a(long long a, long long at, int M, int K, long long stream, int lda = 0);
+long long r4d_mxfp4a8_tile_a_bytes(int M, int K);
 // The decode band (M <= 128) is r4d_rad_gemm_mxfp4a8_decode only: its split-K partial is the op's
 // scratch, which only the plugin ABI provides.
 int  r4d_gemm_mxfp4a8_decode_max_m(void);
@@ -705,23 +705,23 @@ void r4d_ar8_test_settings(const struct R4DAr8Settings* s);
 // f32 scale per (row, 128 K), the weight i8 in fragment order with a bf16 scale per row per 128 K,
 // tile-major: ws is [N/16][ceil(K/128)][16] (written by r4d_fp8_layout.cpp's i8 hooks); sw_ld is
 // not read.
-int  r4d_gemm_i8a8_tiled(long a, long ascale, long wq, long ws, long c,
+int  r4d_gemm_i8a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c,
                          int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                         long stream);
+                         long long stream);
 // The same at a weight scale constant over 8 or 32 rows (a tcq_rb trellis).
-int  r4d_gemm_i8a8_rb8_tiled(long a, long ascale, long wq, long ws, long c,
+int  r4d_gemm_i8a8_rb8_tiled(long long a, long long ascale, long long wq, long long ws, long long c,
                              int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                             long stream);
-int  r4d_gemm_i8a8_rb32_tiled(long a, long ascale, long wq, long ws, long c,
+                             long long stream);
+int  r4d_gemm_i8a8_rb32_tiled(long long a, long long ascale, long long wq, long long ws, long long c,
                               int M, int K, int N, int a_ld, int sa_ld, int w_ld, int sw_ld,
-                              long stream);
+                              long long stream);
 int  r4d_gemm_i8a8_group(void);
 
 // Per-(row, 128-column) symmetric E4M3 quantisation of a bf16 activation. Plain row-major output,
 // unlike r4d_quant_act_i8's fragment order. The scale is amax/448, a dequant multiplier, so a
 // consumer multiplies by it and never divides.
-int  r4d_quant_act_fp8(long a, long q, long s, int M, int K,
-                       int x_ld, int q_ld, int s_ld, long stream);
+int  r4d_quant_act_fp8(long long a, long long q, long long s, int M, int K,
+                       int x_ld, int q_ld, int s_ld, long long stream);
 int  r4d_quant_act_fp8_group(void);
 
 // The same norm with the preceding tensor-parallel all-reduce folded in. Every row-parallel
@@ -732,35 +732,35 @@ int  r4d_quant_act_fp8_group(void);
 // int8 twin r4d_ar_ln_had_quant_i8 it has two wires: `wire` 0 is the exact bf16 payload, 6 the
 // rotated 6-bit one. Wire 6 needs `n` to be a multiple of 64 (a group never straddles a row); a
 // row that is not whole r4d_ar_rmsnorm_quant_fp8_chunk_elems() chunks pads its last one with zeros.
-int  r4d_ar_rmsnorm_quant_fp8(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                              long seq_ctrs, long slot_stride16,
-                              long x, long res, long w, long y, long q, long s,
+int  r4d_ar_rmsnorm_quant_fp8(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                              long long seq_ctrs, long long slot_stride16,
+                              long long x, long long res, long long w, long long y, long long q, long long s,
                               int M, int n, float eps, float wadd, int w_f32,
-                              int r_ld, int y_ld, int q_ld, int s_ld, long stream,
+                              int r_ld, int y_ld, int q_ld, int s_ld, long long stream,
                               int nblocks, int nthreads, int drain, int acq, int wire,
-                              long loc_pack, long loc_scale_off, long wp = 0, long stage = 0);
+                              long long loc_pack, long long loc_scale_off, long long wp = 0, long long stage = 0);
 int  r4d_ar_rmsnorm_quant_fp8_chunk_elems(void);
 // Its rotated int8 form: the reduction and the norm unchanged, the norm's pass quantised by
 // had_quant_act_i8g's rule (the width-128 Hadamard, then int8 codes at amax / 127 per (row, 128)).
 // No post-norm. `group` is the scale group, 128
 // or IQ8R's 256 (`s` [M][n/group]). `chain` launches the chained form (r4d_chain.h) where the
 // launch is 1024 threads wide, the decode heights.
-int  r4d_ar_rmsnorm_had_quant_i8g(long peer_scratch, long my_scratch, long peer_flags,
-                                  long my_flags, long seq_ctrs, long slot_stride16,
-                                  long x, long res, long w, long y, long q, long s,
+int  r4d_ar_rmsnorm_had_quant_i8g(long long peer_scratch, long long my_scratch, long long peer_flags,
+                                  long long my_flags, long long seq_ctrs, long long slot_stride16,
+                                  long long x, long long res, long long w, long long y, long long q, long long s,
                                   int M, int n, float eps, float wadd, int w_f32,
-                                  int r_ld, int y_ld, int q_ld, int s_ld, long stream,
+                                  int r_ld, int y_ld, int q_ld, int s_ld, long long stream,
                                   int nblocks, int nthreads, int drain, int acq, int wire,
-                                  long loc_pack, long loc_scale_off, long stage = 0,
+                                  long long loc_pack, long long loc_scale_off, long long stage = 0,
                                   int group = 128, int chain = 0);
 // And with no quantiser (ar_rmsnorm): the reduction, the residual add and the norm into `y`
 // (required), bf16 only, the exact wire only, no post-norm. `chain`: the chained form at the decode
 // width (1024 threads), as r4d_ar_rmsnorm_had_quant_i8g's.
-int  r4d_ar_rmsnorm_bf16(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                         long seq_ctrs, long slot_stride16,
-                         long x, long res, long w, long y, int M, int n, float eps, float wadd,
-                         int w_f32, int r_ld, int y_ld, long stream,
-                         int nblocks, int nthreads, int drain, int acq, long stage = 0,
+int  r4d_ar_rmsnorm_bf16(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                         long long seq_ctrs, long long slot_stride16,
+                         long long x, long long res, long long w, long long y, int M, int n, float eps, float wadd,
+                         int w_f32, int r_ld, int y_ld, long long stream,
+                         int nblocks, int nthreads, int drain, int acq, long long stage = 0,
                          int chain = 0);
 
 // The same IPC with the sandwich-norm junction after it (r4d_rmsnorm_quant_i8.hip): post-norm of
@@ -768,11 +768,11 @@ int  r4d_ar_rmsnorm_bf16(long peer_scratch, long my_scratch, long peer_flags, lo
 // GEMM's per-row int8 quantiser. Exact wire only; `x` is the message and takes no pitch. `grp`
 // takes quant_act_i8g's quantiser instead (ar_rmsnorm_quant_i8g): `s` [M][n / 128], n % 128 == 0.
 // `chain` launches the chained form (r4d_chain.h) where the launch is 1024 threads wide.
-int  r4d_ar_rmsnorm_quant_i8(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                             long seq_ctrs, long slot_stride16, long x, long res, long w, long wp,
-                             long sc, int sc_f32, long y, long q, long s, int M, int n, float eps,
-                             float wadd, int w_f32, int r_ld, int y_ld, long stream, int nblocks,
-                             int drain, int acq, int grp, long stage = 0, int chain = 0);
+int  r4d_ar_rmsnorm_quant_i8(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                             long long seq_ctrs, long long slot_stride16, long long x, long long res, long long w, long long wp,
+                             long long sc, int sc_f32, long long y, long long q, long long s, int M, int n, float eps,
+                             float wadd, int w_f32, int r_ld, int y_ld, long long stream, int nblocks,
+                             int drain, int acq, int grp, long long stage = 0, int chain = 0);
 // ...and at four ranks, on the wide family's transport: r4d_ar_oneshot_4rank_exact's IPC
 // arguments (peers in ascending rank, this rank's own, the counters, the slot stride), `pub`, the
 // engine's link gate with the instance's landed counter (0 for none; r4d_ar_seq.h), and, with
@@ -780,38 +780,38 @@ int  r4d_ar_rmsnorm_quant_i8(long peer_scratch, long my_scratch, long peer_flags
 // counting on the two words at `tail_ctr` (ar_rmsnorm_quant_i8_tail_kernel). With `sp` 1 or 2 the
 // all-reduce split around the junction instead (ar_rmsnorm_quant_i8_sp_kernel): q and S on every
 // row, the residual on this rank's rows (every row at 2), `x` left as it came.
-int  r4d_ar_rmsnorm_quant_i8_4rank(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                   long peer_flags0, long peer_flags1, long peer_flags2,
-                                   long my_scratch, long my_flags, long seq_ctrs,
-                                   long slot_stride16, long x, long res, long w, long wp, long sc,
-                                   int sc_f32, long y, long q, long s, int M, int n, float eps,
+int  r4d_ar_rmsnorm_quant_i8_4rank(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                   long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                   long long my_scratch, long long my_flags, long long seq_ctrs,
+                                   long long slot_stride16, long long x, long long res, long long w, long long wp, long long sc,
+                                   int sc_f32, long long y, long long q, long long s, int M, int n, float eps,
                                    float wadd, int w_f32, int r_ld, int y_ld, int rank,
-                                   long stream, int nblocks, int drain, int acq, int pub,
-                                   long gate, long gate_ctr, long tail_ctr, int tail_nbt,
+                                   long long stream, int nblocks, int drain, int acq, int pub,
+                                   long long gate, long long gate_ctr, long long tail_ctr, int tail_nbt,
                                    int chain, int sp);
 
 // Four-rank exact all-reduce fused with DeepSeek-V4.1's mhc_post_collapse_rmsnorm
 // (r4d_ar_mhc_pcn.hip): exact ascending-rank fold in place into `x`, then post -> collapse ->
 // rmsnorm into `out`, `xc`, `y`. Supports one-shot wide (`tail_nbt == 0`) and two-shot tail
 // (`tail_nbt > 0` for M <= 32).
-int  r4d_ar_mhc_pcn_4rank(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                          long peer_flags0, long peer_flags1, long peer_flags2, long my_scratch,
-                          long my_flags, long seq_ctrs, long slot_stride16, long x, long h,
-                          long hp, long post, long ptp, long comb, long cbp, long out, long op,
-                          long pre, long pp, long pst, long xc, long xc_ld, long w, int w_f32,
-                          long y, long y_ld, int M, int n, int hc, float eps, float wadd,
-                          float mult, int rank, long stream, int nblocks, int drain, int acq,
-                          int pub, long gate, long gate_ctr, long tail_ctr, int tail_nbt,
+int  r4d_ar_mhc_pcn_4rank(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                          long long peer_flags0, long long peer_flags1, long long peer_flags2, long long my_scratch,
+                          long long my_flags, long long seq_ctrs, long long slot_stride16, long long x, long long h,
+                          long long hp, long long post, long long ptp, long long comb, long long cbp, long long out, long long op,
+                          long long pre, long long pp, long long pst, long long xc, long long xc_ld, long long w, int w_f32,
+                          long long y, long long y_ld, int M, int n, int hc, float eps, float wadd,
+                          float mult, int rank, long long stream, int nblocks, int drain, int acq,
+                          int pub, long long gate, long long gate_ctr, long long tail_ctr, int tail_nbt,
                           int chain);
 // The same at three ranks (two peers): the fold is the three-rank one-shot's, ascending rank.
-int  r4d_ar_mhc_pcn_3rank(long peer_scratch0, long peer_scratch1, long peer_flags0,
-                          long peer_flags1, long my_scratch, long my_flags, long seq_ctrs,
-                          long slot_stride16, long x, long h, long hp, long post, long ptp,
-                          long comb, long cbp, long out, long op, long pre, long pp, long pst,
-                          long xc, long xc_ld, long w, int w_f32, long y, long y_ld, int M, int n,
-                          int hc, float eps, float wadd, float mult, int rank, long stream,
-                          int nblocks, int drain, int acq, int pub, long gate, long gate_ctr,
-                          long tail_ctr, int tail_nbt, int chain);
+int  r4d_ar_mhc_pcn_3rank(long long peer_scratch0, long long peer_scratch1, long long peer_flags0,
+                          long long peer_flags1, long long my_scratch, long long my_flags, long long seq_ctrs,
+                          long long slot_stride16, long long x, long long h, long long hp, long long post, long long ptp,
+                          long long comb, long long cbp, long long out, long long op, long long pre, long long pp, long long pst,
+                          long long xc, long long xc_ld, long long w, int w_f32, long long y, long long y_ld, int M, int n,
+                          int hc, float eps, float wadd, float mult, int rank, long long stream,
+                          int nblocks, int drain, int acq, int pub, long long gate, long long gate_ctr,
+                          long long tail_ctr, int tail_nbt, int chain);
 
 // ---- sampling ----------------------------------------------------------------------------------
 //
@@ -857,12 +857,12 @@ void r4d_ar_ln_wire_dims(int* stage_bits, int* chunk_elems, int* chunk_bytes,
 // means the norm's own width), or -1 when no block count does. A block count below it is one the
 // launcher refuses.
 int  r4d_ar_ln_blocks_min(int M, int K, int had, int nthreads, int wire);
-void r4d_ar_ln_had_quant_i8(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                            long seq_ctrs, long slot_stride16,
-                            long x, long residual, long wgain, long out_bf16, long q, long s,
+void r4d_ar_ln_had_quant_i8(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                            long long seq_ctrs, long long slot_stride16,
+                            long long x, long long residual, long long wgain, long long out_bf16, long long q, long long s,
                             int M, int K, int had, float eps, float wadd,
-                            long stream, int nblocks, int nthreads, int drain, int acq,
-                            int wire = 0, long stage = 0);
+                            long long stream, int nblocks, int nthreads, int drain, int acq,
+                            int wire = 0, long long stage = 0);
 // An elementwise gated product, then the same Hadamard and int8 quantiser. Mode 0 is silu(a)*b
 // (down_proj's input, vLLM's silu_and_mul); mode 1 is sigmoid(a)*b (o_proj's input, since
 // Qwen3_5Attention computes attn_output * sigmoid(gate)). Strides are in elements and may be 0 for
@@ -899,11 +899,11 @@ void r4d_ar_ln_had_quant_i8(long peer_scratch, long my_scratch, long peer_flags,
 // C[M,N] f32 = A[M,K] bf16 @ W[N,K]^T bf16, f32 accumulate. The output is f32 because the
 // engine's logits buffer is: a bf16 logit has eight mantissa bits, too coarse for a nucleus cut
 // that compares neighbouring probabilities. K must be a multiple of 8.
-int r4d_logits_gemm_bf16(long a, long w, long c, int M, int K, int N, int a_ld, int c_ld,
-                         long stream);
+int r4d_logits_gemm_bf16(long long a, long long w, long long c, int M, int K, int N, int a_ld, int c_ld,
+                         long long stream);
 // The same bytes from a wave per four vocabulary columns; K must be 4096 or 5120.
-int r4d_logits_gemm_bf16_cols(long a, long w, long c, int M, int K, int N, int a_ld, int c_ld,
-                              long stream);
+int r4d_logits_gemm_bf16_cols(long long a, long long w, long long c, int M, int K, int N, int a_ld, int c_ld,
+                              long long stream);
 
 // ---- the decomposed sampler chain (r4d_sample_stages_f32.hip) -----------------------------------
 //

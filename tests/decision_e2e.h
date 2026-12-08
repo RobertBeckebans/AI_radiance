@@ -211,7 +211,7 @@ struct Call {
             for (size_t at = 0;;) {
                 const size_t eol = rest.find("\r\n", at);
                 if (eol == std::string::npos) break;
-                const size_t n = std::strtoul(rest.c_str() + at, nullptr, 16);
+                const size_t n = std::strtoull(rest.c_str() + at, nullptr, 16);
                 if (n == 0) break;
                 out += rest.substr(eol + 2, n);
                 at = eol + 2 + n + 2;

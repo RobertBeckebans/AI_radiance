@@ -255,7 +255,7 @@ static inline void h_narrow(const float* src, uint32_t dt, int64_t n, void* dst)
         uint8_t* b = (uint8_t*)dst;
         std::memset(b, 0, dt_bytes(dt, n));
         for (int64_t i = 0; i < n; ++i) {
-            int c = (int)std::lrintf(src[i] * 3.0f);
+            int c = (int)std::llrintf(src[i] * 3.0f);
             c = c < -8 ? -8 : (c > 7 ? 7 : c);
             b[i >> 1] |= (uint8_t)(((uint8_t)((c + 8) & 0xf)) << (4 * (i & 1)));
         }
@@ -267,7 +267,7 @@ static inline void h_narrow(const float* src, uint32_t dt, int64_t n, void* dst)
         uint8_t* b = (uint8_t*)dst;
         for (int64_t i = 0; i < n; ++i) {
             const float a = std::fabs(src[i]);
-            const long e = a > 0.0f && std::isfinite(a) ? 127 + std::lrint(std::log2(a)) : 127;
+            const long long e = a > 0.0f && std::isfinite(a) ? 127 + std::llrint(std::log2(a)) : 127;
             b[i] = (uint8_t)(e < 1 ? 1 : (e > 254 ? 254 : e));
         }
         return;
@@ -276,7 +276,7 @@ static inline void h_narrow(const float* src, uint32_t dt, int64_t n, void* dst)
         uint8_t* b = (uint8_t*)dst;
         std::memset(b, 0, dt_bytes(dt, n));
         for (int64_t i = 0; i < n; ++i) {
-            int c = (int)std::lrintf(src[i]);
+            int c = (int)std::llrintf(src[i]);
             c = c < -2 ? -2 : (c > 1 ? 1 : c);
             b[i >> 2] |= (uint8_t)(((uint8_t)((c + 2) & 0x3)) << (2 * (i & 3)));
         }

@@ -270,9 +270,9 @@ __global__ __launch_bounds__(1024) void halo_gemm_wa16_nt_m64_kernel(
 }
 
 template <typename WPolicy, bool SupportNpw2, bool HasBf>
-void launch_wa16_m64(const char* tag, long a, long wq, long whi, long wsz, long c,
+void launch_wa16_m64(const char* tag, long long a, long long wq, long long whi, long long wsz, long long c,
                      int M, int K, int N, int WV, int SK, int MB, int NPW, int NT,
-                     long stream, int lda, int ldc, int bf, int max_m) {
+                     long long stream, int lda, int ldc, int bf, int max_m) {
   if (!lda) lda = K;
   if (!ldc) ldc = N;
   if (M < 1 || (max_m > 0 && M > max_m))
@@ -324,8 +324,8 @@ void launch_wa16_m64(const char* tag, long a, long wq, long whi, long wsz, long 
 
 }  // namespace
 
-void halo_gemm_w4a16_nt_m64(long a, long wq, long wsz, long c, int M, int K, int N,
-                            int WV, int SK, int MB, int NPW, int NT, long stream) {
+void halo_gemm_w4a16_nt_m64(long long a, long long wq, long long wsz, long long c, int M, int K, int N,
+                            int WV, int SK, int MB, int NPW, int NT, long long stream) {
   launch_wa16_m64<W4SymPolicy, false, false>(
       "r4d gemm_w4a16_nt_m64", a, wq, 0, wsz, c, M, K, N, WV, SK, MB, NPW, NT, stream, 0, 0, 0,
       HALO_GEMM_W4_MAX_M);
@@ -334,8 +334,8 @@ void halo_gemm_w4a16_nt_m64(long a, long wq, long wsz, long c, int M, int K, int
 int halo_gemm_w4a16_nt_m64_max_m(void) { return HALO_GEMM_W4_MAX_M; }
 int halo_gemm_w4a16_nt_m64_group(void) { return HALO_GEMM_W4_GROUP; }
 
-void halo_gemm_w5a16_nt_m64(long a, long wq, long whi, long wsz, long c, int M, int K, int N,
-                            int WV, int SK, int MB, int NPW, int NT, long stream, int lda, int ldc,
+void halo_gemm_w5a16_nt_m64(long long a, long long wq, long long whi, long long wsz, long long c, int M, int K, int N,
+                            int WV, int SK, int MB, int NPW, int NT, long long stream, int lda, int ldc,
                             bool hi5, bool bf) {
   if (hi5)
     launch_wa16_m64<W5Policy<true>, false, true>(
@@ -350,8 +350,8 @@ void halo_gemm_w5a16_nt_m64(long a, long wq, long whi, long wsz, long c, int M, 
 int halo_gemm_w5a16_nt_m64_max_m(void) { return HALO_GEMM_W4_MAX_M; }
 int halo_gemm_w5a16_nt_m64_group(void) { return HALO_GEMM_W4_GROUP; }
 
-void halo_gemm_w8a16_nt_m64(long a, long wq, long wsz, long c, int M, int K, int N,
-                            int WV, int SK, int MB, int NPW, int NT, long stream) {
+void halo_gemm_w8a16_nt_m64(long long a, long long wq, long long wsz, long long c, int M, int K, int N,
+                            int WV, int SK, int MB, int NPW, int NT, long long stream) {
   launch_wa16_m64<W8Policy, true, false>(
       "r4d gemm_w8a16_nt_m64", a, wq, 0, wsz, c, M, K, N, WV, SK, MB, NPW, NT, stream, 0, 0, 0, 0);
 }
@@ -375,7 +375,7 @@ extern "C" int halo_rad_gemm_w4a16_m64(const RadArgs* a, RadStream s) {
     HALO_TRY("gemm_w4a16_nt_m64",
         halo_gemm_w4a16_nt_m64(halo_addr(g.a), halo_addr(g.b), halo_addr(g.bscale), halo_addr(g.y),
                                (int)g.M, (int)g.K, (int)g.N, c.wv, c.sk, c.mb, c.npw, c.nt,
-                               (long)(uintptr_t)s));
+                               (long long)(uintptr_t)s));
     return RAD_OK;
 }
 
@@ -409,10 +409,10 @@ static int w5_dispatch(const RadArgs* a, RadStream s, bool hi5) {
                 halo_gemm_w5a16_nt_m64(
                     halo_addr(g.a) + (m0 * lda + p * K) * 2,
                     halo_addr(g.b) + n0 * K / 2,
-                    hi5 ? halo_addr(g.b) + Ntot * K / 2 + n0 * K / 8 : 0L,
+                    hi5 ? halo_addr(g.b) + Ntot * K / 2 + n0 * K / 8 : 0LL,
                     halo_addr(g.bscale) + (n0 / 16) * nsz * 16 * 4,
                     halo_addr(g.y) + (m0 * Ntot + n0) * 2,
-                    (int)mm, (int)K, (int)np, c.wv, c.sk, c.mb, c.npw, c.nt, (long)(uintptr_t)s,
+                    (int)mm, (int)K, (int)np, c.wv, c.sk, c.mb, c.npw, c.nt, (long long)(uintptr_t)s,
                     (int)lda, (int)Ntot, hi5, bf));
         }
     }
@@ -436,6 +436,6 @@ extern "C" int halo_rad_gemm_w8a16_m64(const RadArgs* a, RadStream s) {
     HALO_TRY("gemm_w8a16_nt_m64",
         halo_gemm_w8a16_nt_m64(halo_addr(g.a), halo_addr(g.b), halo_addr(g.bscale), halo_addr(g.y),
                                (int)g.M, (int)g.K, (int)g.N, c.wv, c.sk, c.mb, c.npw, c.nt,
-                               (long)(uintptr_t)s));
+                               (long long)(uintptr_t)s));
     return RAD_OK;
 }

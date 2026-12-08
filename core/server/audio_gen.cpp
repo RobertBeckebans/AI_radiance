@@ -67,7 +67,7 @@ void append_pcm16(const std::vector<float>& x, std::string* out) {
     char* p = &(*out)[at];
     for (size_t i = 0; i < x.size(); ++i) {
         const float v = std::min(1.0f, std::max(-1.0f, x[i]));
-        const int16_t q = (int16_t)std::lrint(v * 32767.0f);
+        const int16_t q = (int16_t)std::llrint(v * 32767.0f);
         std::memcpy(p + 2 * i, &q, 2);
     }
 }

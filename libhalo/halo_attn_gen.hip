@@ -173,7 +173,7 @@ void halo_attn_ps_kernel(const uint16_t* __restrict__ gq, const uint16_t* __rest
     float qs = mul;
     {
         const int qrow = live ? qpos : slen - 1;
-        const uint16_t* qp = gq + (long)(s0 + qrow) * q_ld + (long)hq * HD;
+        const uint16_t* qp = gq + (long long)(s0 + qrow) * q_ld + (long long)hq * HD;
         if constexpr (I8) {
             uint4 qu[NKS], qv[NKS];
             float am = 0.0f;
@@ -214,20 +214,20 @@ void halo_attn_ps_kernel(const uint16_t* __restrict__ gq, const uint16_t* __rest
     for (int t = 0; t < NKS; ++t) acc[t] = (v8f){0, 0, 0, 0, 0, 0, 0, 0};
 
     const int vj = tid & 7, lgi = tid >> 3;
-    const uint16_t* kbase = gk + (long)kvh * HD;
-    const uint16_t* vbase = gv + (long)kvh * HD;
-    const int* btrow = bt ? bt + (long)seq * bt_pitch : nullptr;
+    const uint16_t* kbase = gk + (long long)kvh * HD;
+    const uint16_t* vbase = gv + (long long)kvh * HD;
+    const int* btrow = bt ? bt + (long long)seq * bt_pitch : nullptr;
 
     // The K row of key `kk` of the current source; its V row is `vrow`.
     auto krow = [&](bool pre, int kk) -> const uint16_t* {
-        if (!pre) return kbase + (long)(ks0 + kk) * k_ld;
+        if (!pre) return kbase + (long long)(ks0 + kk) * k_ld;
         const int blk = btrow[kk / BS];
-        return kvc + ((long)(blk * kv_heads + kvh) * BS + (kk % BS)) * (2 * HD);
+        return kvc + ((long long)(blk * kv_heads + kvh) * BS + (kk % BS)) * (2 * HD);
     };
     auto vrow = [&](bool pre, int kk) -> const uint16_t* {
-        if (!pre) return vbase + (long)(ks0 + kk) * v_ld;
+        if (!pre) return vbase + (long long)(ks0 + kk) * v_ld;
         const int blk = btrow[kk / BS];
-        return kvc + ((long)(blk * kv_heads + kvh) * BS + (kk % BS)) * (2 * HD) + HD;
+        return kvc + ((long long)(blk * kv_heads + kvh) * BS + (kk % BS)) * (2 * HD) + HD;
     };
 
     const int ntp = (P + TILE - 1) / TILE, nts = (ke + TILE - 1) / TILE;
@@ -250,13 +250,13 @@ void halo_attn_ps_kernel(const uint16_t* __restrict__ gq, const uint16_t* __rest
                 if ((TILE * K8G) % NTHR == 0 || i < TILE * K8G) {
                     const int key = i / K8G, gg = i % K8G;
                     const int kk = (k0 + key < klim) ? k0 + key : klim - 1;
-                    kr[p] = *(const uint4*)(gk8 + (long)(ks0 + kk) * k8_ld + (long)kvh * HD +
+                    kr[p] = *(const uint4*)(gk8 + (long long)(ks0 + kk) * k8_ld + (long long)kvh * HD +
                                             gg * 16);
                 }
             }
             if (tid < TILE) {
                 const int kk = (k0 + tid < klim) ? k0 + tid : klim - 1;
-                ksr = gks[(long)(ks0 + kk) * ks_ld + kvh];
+                ksr = gks[(long long)(ks0 + kk) * ks_ld + kvh];
             }
         } else {
             #pragma unroll
@@ -276,7 +276,7 @@ void halo_attn_ps_kernel(const uint16_t* __restrict__ gq, const uint16_t* __rest
             // lane j's dim pair 2j, 2j+1 (halo_common.h's load_tr_b128).
             const int kk0 = k0 + (lgi / DG16) * 8 + vj;
             const int kk = (kk0 < klim) ? kk0 : klim - 1;
-            const uint8_t* v8p = (const uint8_t*)gv + (long)(ks0 + kk) * v_ld + (long)kvh * HD;
+            const uint8_t* v8p = (const uint8_t*)gv + (long long)(ks0 + kk) * v_ld + (long long)kvh * HD;
             vr[0] = __builtin_bit_cast(uint4, load_tr_b128(v8p + (lgi % DG16) * 16));
         } else {
             #pragma unroll
@@ -613,7 +613,7 @@ void halo_attn_ps_kernel(const uint16_t* __restrict__ gq, const uint16_t* __rest
     if (!live) return;
     const float ls = l_i + swap16(l_i);
     const float inv = (ls > 0.0f) ? (1.0f / ls) : 0.0f;
-    uint16_t* op = go + (long)(s0 + qpos) * o_ld + (long)hq * HD;
+    uint16_t* op = go + (long long)(s0 + qpos) * o_ld + (long long)hq * HD;
     // gfx1151: element e of the accumulator is head dim 2*e + (lane>>4), one value a lane, so the
     // store is a scatter of eight 16-bit values rather than one 16-byte write.
     #pragma unroll
@@ -621,7 +621,7 @@ void halo_attn_ps_kernel(const uint16_t* __restrict__ gq, const uint16_t* __rest
         float vsc[8];
         if constexpr (PV8) {
             #pragma unroll
-            for (int e = 0; e < 8; ++e) vsc[e] = gvs[(long)hq * HD + t * 16 + 2 * e + h];
+            for (int e = 0; e < 8; ++e) vsc[e] = gvs[(long long)hq * HD + t * 16 + 2 * e + h];
             #pragma unroll
             for (int e = 0; e < 8; ++e) acc[t][e] *= vsc[e];
         }
@@ -929,15 +929,15 @@ void halo_attn_wide_kernel(const uint16_t* __restrict__ gq, const uint16_t* __re
     if (slen <= 0 || q0 >= slen) return;
 
     const int d0 = wave * DW;
-    const uint16_t* qb = gq + (long)head * HD + d0;
-    const uint16_t* kb = gk + (long)head * HD + d0;
-    const uint16_t* vb = gv + (long)head * HD + d0;
+    const uint16_t* qb = gq + (long long)head * HD + d0;
+    const uint16_t* kb = gk + (long long)head * HD + d0;
+    const uint16_t* vb = gv + (long long)head * HD + d0;
     const float mul = scale * 1.44269504089f;
 
     D::frag qf[NS];
     {
         const int qr = min(q0 + c, slen - 1);
-        const uint16_t* p = qb + (long)(s0 + qr) * q_ld;
+        const uint16_t* p = qb + (long long)(s0 + qr) * q_ld;
         #pragma unroll
         for (int t = 0; t < NS; ++t) {
             const uint4 u0 = *(const uint4*)(p + 16 * t);
@@ -957,7 +957,7 @@ void halo_attn_wide_kernel(const uint16_t* __restrict__ gq, const uint16_t* __re
         for (int j = 0; j < KT / 16; ++j) {
             v8f sp = (v8f){0, 0, 0, 0, 0, 0, 0, 0};
             const int kr = min(k0 + 16 * j + c, slen - 1);
-            const uint16_t* p = kb + (long)(s0 + kr) * k_ld;
+            const uint16_t* p = kb + (long long)(s0 + kr) * k_ld;
             #pragma unroll
             for (int t = 0; t < NS; ++t) {
                 const uint4 u0 = *(const uint4*)(p + 16 * t);
@@ -1013,8 +1013,8 @@ void halo_attn_wide_kernel(const uint16_t* __restrict__ gq, const uint16_t* __re
                 uint32_t w8[8];
                 #pragma unroll
                 for (int q = 0; q < 8; ++q) {
-                    const uint16_t* r0 = vb + (long)(s0 + min(k0 + 16 * ks + 2 * q, slen - 1)) * v_ld;
-                    const uint16_t* r1 = vb + (long)(s0 + min(k0 + 16 * ks + 2 * q + 1, slen - 1)) * v_ld;
+                    const uint16_t* r0 = vb + (long long)(s0 + min(k0 + 16 * ks + 2 * q, slen - 1)) * v_ld;
+                    const uint16_t* r1 = vb + (long long)(s0 + min(k0 + 16 * ks + 2 * q + 1, slen - 1)) * v_ld;
                     w8[q] = (uint32_t)r0[16 * t + c] | ((uint32_t)r1[16 * t + c] << 16);
                 }
                 acc[t] = D::wmma(D::mk(w8), pf, acc[t]);
@@ -1026,7 +1026,7 @@ void halo_attn_wide_kernel(const uint16_t* __restrict__ gq, const uint16_t* __re
     __syncthreads();
     if (q0 + c >= slen) return;
     const float inv = sL[c] > 0.0f ? 1.0f / sL[c] : 0.0f;
-    uint16_t* op = go + (long)(s0 + q0 + c) * o_ld + (long)head * HD + d0;
+    uint16_t* op = go + (long long)(s0 + q0 + c) * o_ld + (long long)head * HD + d0;
     #pragma unroll
     for (int t = 0; t < NS; ++t)
         #pragma unroll

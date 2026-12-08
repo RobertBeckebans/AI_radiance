@@ -33,10 +33,10 @@ __constant__ int gen_dq_koff[8] = {0, 8, 1, 9, 2, 10, 3, 11};
 __global__ __launch_bounds__(GEN_DQ_THREADS) void gen_dequant_w4_bf16_kernel(
     const unsigned* __restrict__ Wq, const unsigned* __restrict__ Ws,
     __hip_bfloat16* __restrict__ Out, int N, int K, int group, int twos) {
-  const long total = (long)N * K / 8;                 // one thread per packed dword
+  const long long total = (long long)N * K / 8;                 // one thread per packed dword
   const int nkb = K / GEN_DQ_KPB, ng = K / group;
-  for (long idx = blockIdx.x * (long)blockDim.x + threadIdx.x; idx < total;
-       idx += (long)gridDim.x * blockDim.x) {
+  for (long long idx = blockIdx.x * (long long)blockDim.x + threadIdx.x; idx < total;
+       idx += (long long)gridDim.x * blockDim.x) {
     // [t][kb][lh][r][s]
     const int s  = (int)(idx & 3);
     const int r  = (int)((idx >> 2) & 15);
@@ -64,13 +64,13 @@ __global__ __launch_bounds__(GEN_DQ_THREADS) void gen_dequant_w4_bf16_kernel(
   }
 }
 
-void gen_dequant_w4_bf16(long wq, long ws, long out, int N, int K, int group, int twos,
-                         long stream) {
+void gen_dequant_w4_bf16(long long wq, long long ws, long long out, int N, int K, int group, int twos,
+                         long long stream) {
   if (N % 16) throw std::runtime_error("r4d dequant_w4_bf16: N must be a multiple of 16");
   if (K % GEN_DQ_KPB) throw std::runtime_error("r4d dequant_w4_bf16: K must be a multiple of 64");
   if (group < 1 || K % group) throw std::runtime_error(
       "r4d dequant_w4_bf16: group must divide K");
-  const long total = (long)N * K / 8;
+  const long long total = (long long)N * K / 8;
   const int blocks = (int)((total + GEN_DQ_THREADS - 1) / GEN_DQ_THREADS);
   hipLaunchKernelGGL(gen_dequant_w4_bf16_kernel, dim3(blocks < 65535 ? blocks : 65535),
                      dim3(GEN_DQ_THREADS), 0, (hipStream_t)stream, (const unsigned*)wq,
@@ -101,7 +101,7 @@ extern "C" int gen_rad_dequant_w4(const RadArgs* a, RadStream s) {
 
     GEN_TRY("dequant_w4_bf16",
         gen_dequant_w4_bf16(gen_addr(wq), gen_addr(ws), gen_addr(y),
-                            (int)N, (int)K, (int)group, (int)twos, (long)(uintptr_t)s));
+                            (int)N, (int)K, (int)group, (int)twos, (long long)(uintptr_t)s));
     return RAD_OK;
 }
 

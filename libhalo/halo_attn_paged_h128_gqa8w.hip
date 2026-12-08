@@ -78,7 +78,7 @@ extern "C" int halo_rad_attn_prefill_h128_gqa8w_i8(const RadArgs* a, RadStream s
 // head_dim 128.
 #define B_OPT  HALO_D_OPT
 
-extern "C" long halo_attn_decode_h128_gqa8w_scratch_bytes(const HaloArgs* a) {
+extern "C" long long halo_attn_decode_h128_gqa8w_scratch_bytes(const HaloArgs* a) {
     return decode_scratch_bytes<B_OPT, 1>(a);
 }
 

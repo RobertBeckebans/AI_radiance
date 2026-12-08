@@ -267,8 +267,8 @@ __global__ __launch_bounds__(WM * WN * 32, 8) void r4d_gemm_wa8_tiled_kernel(
 }
 
 template <int Bits, int WM, int WN, int TM, int TN, int ASYM, int UNR>
-void r4d_tiled_launch(long a, long ascale, long wq, long ws, long asum, long c, int M, int K,
-                      int N, long stream) {
+void r4d_tiled_launch(long long a, long long ascale, long long wq, long long ws, long long asum, long long c, int M, int K,
+                      int N, long long stream) {
   constexpr int BM = WM * TM * 16, BN = WN * TN * 16;
   if (N % BN)
     throw std::runtime_error("r4d gemm_wa8_tiled: N is not a multiple of this variant's block");
@@ -280,8 +280,8 @@ void r4d_tiled_launch(long a, long ascale, long wq, long ws, long asum, long c, 
 }
 
 template <int Bits>
-void r4d_gemm_wa8_tiled_impl(long a, long ascale, long wq, long ws, long asum, long c,
-                             int M, int K, int N, long stream, int variant, bool asym) {
+void r4d_gemm_wa8_tiled_impl(long long a, long long ascale, long long wq, long long ws, long long asum, long long c,
+                             int M, int K, int N, long long stream, int variant, bool asym) {
   constexpr int GRP  = Bits == 4 ? R4D_GEMM_W4A8_GROUP : R4D_GEMM_W8A8_GROUP;
   constexpr int BK   = Bits == 4 ? 64 : 32;
   constexpr int UNRG = GRP / BK;
@@ -317,19 +317,19 @@ void r4d_gemm_wa8_tiled_impl(long a, long ascale, long wq, long ws, long asum, l
 
 }  // namespace
 
-void r4d_gemm_w4a8_tiled(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                         long stream, int variant) {
+void r4d_gemm_w4a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                         long long stream, int variant) {
   r4d_gemm_wa8_tiled_impl<4>(a, ascale, wq, ws, 0, c, M, K, N, stream, variant, false);
 }
 
-void r4d_gemm_w4a8_asym_tiled(long a, long ascale, long wq, long ws, long asum, long c, int M,
-                              int K, int N, long stream, int variant) {
+void r4d_gemm_w4a8_asym_tiled(long long a, long long ascale, long long wq, long long ws, long long asum, long long c, int M,
+                              int K, int N, long long stream, int variant) {
   if (!asum) throw std::runtime_error("r4d gemm_w4a8_asym_tiled: asum is required");
   r4d_gemm_wa8_tiled_impl<4>(a, ascale, wq, ws, asum, c, M, K, N, stream, variant, true);
 }
 
-void r4d_gemm_w8a8_tiled(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                         long stream, int variant) {
+void r4d_gemm_w8a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                         long long stream, int variant) {
   r4d_gemm_wa8_tiled_impl<8>(a, ascale, wq, ws, 0, c, M, K, N, stream, variant, false);
 }
 
@@ -352,13 +352,13 @@ extern "C" int r4d_rad_gemm_w4a8_tiled(const RadArgs* a, RadStream s) {
         R4D_TRY("gemm_w4a8_asym_tiled",
             r4d_gemm_w4a8_asym_tiled(r4d_addr(g.a), r4d_addr(g.ascale), r4d_addr(g.b),
                                      r4d_addr(g.bscale), r4d_addr(g.asum), r4d_addr(g.y),
-                                     (int)g.M, (int)g.K, (int)g.N, (long)(uintptr_t)s,
+                                     (int)g.M, (int)g.K, (int)g.N, (long long)(uintptr_t)s,
                                      tv.variant));
         return RAD_OK;
     }
     R4D_TRY("gemm_w4a8_tiled",
         r4d_gemm_w4a8_tiled(r4d_addr(g.a), r4d_addr(g.ascale), r4d_addr(g.b), r4d_addr(g.bscale),
-                            r4d_addr(g.y), (int)g.M, (int)g.K, (int)g.N, (long)(uintptr_t)s,
+                            r4d_addr(g.y), (int)g.M, (int)g.K, (int)g.N, (long long)(uintptr_t)s,
                             tv.variant));
     return RAD_OK;
 }
@@ -377,7 +377,7 @@ extern "C" int r4d_rad_gemm_w8a8_tiled(const RadArgs* a, RadStream s) {
     if (rc != RAD_OK) return rc;
     R4D_TRY("gemm_w8a8_tiled",
         r4d_gemm_w8a8_tiled(r4d_addr(g.a), r4d_addr(g.ascale), r4d_addr(g.b), r4d_addr(g.bscale),
-                            r4d_addr(g.y), (int)g.M, (int)g.K, (int)g.N, (long)(uintptr_t)s,
+                            r4d_addr(g.y), (int)g.M, (int)g.K, (int)g.N, (long long)(uintptr_t)s,
                             tv.variant));
     return RAD_OK;
 }

@@ -134,14 +134,14 @@ __global__ __launch_bounds__(THR) void halo_ar_ln_had_quant_i8_kernel(
   // One staging slice per owned row on the compressed wire (the exact wire needs one, since the
   // norm reads rows from memory). The compressed wire must reduce first; staging all rows makes
   // the reduce one pass over the block's chunks behind one barrier instead of one per row.
-  const int r0_ = (int)(((long)blockIdx.x * M) / gridDim.x);
-  const int nrows = (int)(((long)(blockIdx.x + 1) * M) / gridDim.x) - r0_;
+  const int r0_ = (int)(((long long)blockIdx.x * M) / gridDim.x);
+  const int nrows = (int)(((long long)(blockIdx.x + 1) * M) / gridDim.x) - r0_;
   float* red = lds + (size_t)(WIRE ? nrows : 1) * K;
   const int b = blockIdx.x, nb = gridDim.x, tid = threadIdx.x;
   const int lane = tid & 31, wave = tid >> 5;
   const int nblk = K / HAD;
   // Contiguous row range. Integer arithmetic only, so both ranks land on the same split.
-  const int r0 = (int)(((long)b * M) / nb), r1 = (int)(((long)(b + 1) * M) / nb);
+  const int r0 = (int)(((long long)b * M) / nb), r1 = (int)(((long long)(b + 1) * M) / nb);
 
   __shared__ unsigned int s_seq, s_slot;
   halo_ar_seq_take(seq_ctrs, nbw, s_seq, s_slot);   // device-resident, replay-safe
@@ -192,7 +192,7 @@ __global__ __launch_bounds__(THR) void halo_ar_ln_had_quant_i8_kernel(
 #pragma unroll
       for (int t = 0; t < ARN_ITERS; ++t) {
         const int gl = t * ARN_GPW + gw;                 // group within the chunk
-        const long off = (long)(c * ARN_CG + gl) * ARN_GROUP + (long)lig * ARN_EPL;
+        const long long off = (long long)(c * ARN_CG + gl) * ARN_GROUP + (long long)lig * ARN_EPL;
         float v[ARN_EPL];
 #pragma unroll
         for (int i = 0; i < ARN_EPL; ++i) v[i] = __bfloat162float(X[off + i]);
@@ -339,8 +339,8 @@ __global__ __launch_bounds__(THR) void halo_ar_ln_had_quant_i8_kernel(
                + (float)((int)(lsy & ARN_MASK) + ARN_QMIN) * lsc;
         }
         arn_wht(v, lig);
-        const int e0 = (int)((long)(c * ARN_CG + gl) * ARN_GROUP + (long)lig * ARN_EPL
-                             - (long)r0 * K);
+        const int e0 = (int)((long long)(c * ARN_CG + gl) * ARN_GROUP + (long long)lig * ARN_EPL
+                             - (long long)r0 * K);
         // Rounded to bf16, as the unfused compressed all-reduce stores its sum and the norm reads
         // it back, so this matches the pair exactly.
 #pragma unroll
@@ -469,15 +469,15 @@ int halo_ar_ln_blocks_min(int M, int K, int had, int nthreads, int wire) {
   const size_t fixed = ar_ln_lds_bytes(0, K, thr, wire);
   const size_t row = ar_ln_lds_bytes(1, K, thr, wire) - fixed;
   if (fixed + row > kArnLdsCap) return -1;
-  const long fit = (long)((kArnLdsCap - fixed) / row);
-  return (int)(((long)M + fit - 1) / fit);
+  const long long fit = (long long)((kArnLdsCap - fixed) / row);
+  return (int)(((long long)M + fit - 1) / fit);
 }
 
-void halo_ar_ln_had_quant_i8(long peer_scratch, long my_scratch, long peer_flags, long my_flags,
-                            long seq_ctrs, long slot_stride16,
-                            long x, long residual, long wgain, long out_bf16, long q, long s,
+void halo_ar_ln_had_quant_i8(long long peer_scratch, long long my_scratch, long long peer_flags, long long my_flags,
+                            long long seq_ctrs, long long slot_stride16,
+                            long long x, long long residual, long long wgain, long long out_bf16, long long q, long long s,
                             int M, int K, int had, float eps, float wadd,
-                            long stream, int nblocks, int nthreads, int drain, int acq, int wire) {
+                            long long stream, int nblocks, int nthreads, int drain, int acq, int wire) {
   if (K % 16) throw std::runtime_error("halo ar_ln_had_quant_i8: K must be a multiple of 16");
   if (M < 1) throw std::runtime_error("halo ar_ln_had_quant_i8: M must be positive");
   if (had < 2 || (had & (had - 1))) throw std::runtime_error(

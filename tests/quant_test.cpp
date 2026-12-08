@@ -558,7 +558,7 @@ TEST(gptq_chooses_the_codes_of_textbook_gptq) {
                 const int64_t col = perm ? (*perm)[(size_t)j] : j;   /* stored column j */
                 float s;
                 std::memcpy(&s, q.planes[1].data() + (r * (K / 32) + j / 32) * 4, 4);
-                c[(size_t)(r * K + j)] = (int)std::lround(d[(size_t)(r * K + col)] / s);
+                c[(size_t)(r * K + j)] = (int)std::llround(d[(size_t)(r * K + col)] / s);
             }
         return c;
     };

@@ -324,7 +324,7 @@ double exact_error(int gmax, double noise, double* h_err, int adaptive = 0) {
                     w.pop_back();
                 }
             };
-        std::vector<int> w(e.begin(), e.begin() + (long)std::min<size_t>(e.size(), 3));
+        std::vector<int> w(e.begin(), e.begin() + (long long)std::min<size_t>(e.size(), 3));
         uint64_t h = 1;
         for (int t : w) h = child_hash(h, t);
         ext(w, h, kv.second);

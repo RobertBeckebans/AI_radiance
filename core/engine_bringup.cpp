@@ -4,6 +4,7 @@
  *
  * Separate from engine.cpp (the hot step loop), with which it shares only the Engine's fields.
  */
+#include "rad_port.h"
 #include "engine_priv.h"
 #include <dlfcn.h>
 #include "rad_internal.h"
@@ -246,6 +247,12 @@ int Engine::usable_cards(std::vector<int>* out, int prefer, bool all_arches) {
 
 /* A /proc/meminfo field ("MemTotal", "MemAvailable") in bytes, or -1 when absent. */
 static int64_t meminfo_bytes(const char* key) {
+#if defined(_WIN32)
+    /* No /proc: the two fields the engine asks for, from the memory manager. */
+    if (!std::strcmp(key, "MemTotal")) return (int64_t)sysconf(_SC_PHYS_PAGES) * 4096;
+    if (!std::strcmp(key, "MemAvailable")) return (int64_t)sysconf(_SC_AVPHYS_PAGES) * 4096;
+    return -1;
+#endif
     std::ifstream f("/proc/meminfo");
     const std::string want = std::string(key) + ": %lld kB";
     std::string line;
@@ -2268,7 +2275,7 @@ int Engine::plan() {
              * figure's own bound (core/device/hip.cpp), so the OS is not driven to reclaim and
              * kill. */
             if (dev_integrated(r->device)) {
-                const long pages = sysconf(_SC_PHYS_PAGES), page = sysconf(_SC_PAGE_SIZE);
+                const long long pages = sysconf(_SC_PHYS_PAGES), page = sysconf(_SC_PAGE_SIZE);
                 if (pages > 0 && page > 0) f.host_reserve = (int64_t)pages * page / 8;
             }
             arena_plan_bytes(r->program, nullptr, &f.arena);
@@ -3330,7 +3337,7 @@ public:
     ~RelayoutPool() {
         finish();
         for (StagedWeight& s : items_) if (s.own) {
-            if (bounded_host_inputs_) std::free(s.in);
+            if (bounded_host_inputs_) rad_aligned_free(s.in);
             else delete[] s.in;
         }
         if (region_) ::munmap(region_, (size_t)budget_);
@@ -3606,7 +3613,7 @@ private:
                 for (int k = 0; k < s.prog->weights[s.wi].n_sel; ++k) src[k] = s.in + s.plane_off[k];
             const int st = failed_ ? RAD_E_STATE : run(s, src);
             if (s.own) {
-                if (bounded_host_inputs_) std::free(s.in);
+                if (bounded_host_inputs_) rad_aligned_free(s.in);
                 else delete[] s.in;
                 s.in = nullptr; s.own = false;
             }
@@ -3636,7 +3643,7 @@ private:
                     return;
                 }
             }
-            s.in = bounded_host_inputs_ ? (uint8_t*)std::aligned_alloc((size_t)kHole, (size_t)std::max(n, kHole))
+            s.in = bounded_host_inputs_ ? (uint8_t*)rad_aligned_alloc((size_t)kHole, (size_t)std::max(n, kHole))
                                        : new uint8_t[(size_t)s.in_bytes];
             s.own = s.in != nullptr;
             if (!s.in) {
@@ -3720,13 +3727,13 @@ private:
         struct Buf {
             uint8_t* p = nullptr;
             int64_t  n = 0;
-            ~Buf() { std::free(p); }
+            ~Buf() { rad_aligned_free(p); }
         };
         thread_local Buf b;
         if (b.n < n) {
-            std::free(b.p);
+            rad_aligned_free(b.p);
             b.n = align_up(n, kHole);
-            b.p = (uint8_t*)std::aligned_alloc((size_t)kHole, (size_t)b.n);
+            b.p = (uint8_t*)rad_aligned_alloc((size_t)kHole, (size_t)b.n);
             if (!b.p) b.n = 0;
         }
         return b.p;
@@ -3781,7 +3788,7 @@ private:
         PinRing::Piece pc;
         uint8_t* out = s.dst;
         std::unique_lock<std::mutex> host_output(host_output_mu_, std::defer_lock);
-        std::unique_ptr<uint8_t, decltype(&std::free)> host_tmp(nullptr, &std::free);
+        std::unique_ptr<uint8_t, void (*)(void*)> host_tmp(nullptr, &rad_aligned_free);
         const bool partial_host = !s.dev &&
             !(parts.size() == 1 && parts[0].first == 0 && parts[0].second == n);
         if (partial_host) {
@@ -3790,7 +3797,7 @@ private:
              * Oversized background batches stay available for an ordinary demand restore. */
             if (n > kHostOutputBytes) return RAD_E_FULL;
             host_output.lock();
-            host_tmp.reset((uint8_t*)std::aligned_alloc((size_t)kHole, (size_t)align_up(n, kHole)));
+            host_tmp.reset((uint8_t*)rad_aligned_alloc((size_t)kHole, (size_t)align_up(n, kHole)));
             if (!host_tmp) return RAD_E_NOMEM;
             out = host_tmp.get();
         }
@@ -3979,11 +3986,11 @@ static int sweep_container(RadFile* file, std::vector<LoadRun>& runs,
     constexpr int64_t kPiece = 8 << 20;
     constexpr int64_t kBlk   = DirectFile::alignment();
     auto take_window = [&]() -> void* {
-        return host_only ? std::aligned_alloc((size_t)kBlk, (size_t)(window + 2 * kBlk))
+        return host_only ? rad_aligned_alloc((size_t)kBlk, (size_t)(window + 2 * kBlk))
                          : sweep_take(window + 2 * kBlk);
     };
     auto give_window = [&](void* p) {
-        if (host_only) std::free(p);
+        if (host_only) rad_aligned_free(p);
         else sweep_give(p, window + 2 * kBlk);
     };
     DirectFile dio;
@@ -7007,7 +7014,7 @@ int Engine::load_vocab() {
         const char* q = ids;
         while (*q) {
             char* end = nullptr;
-            const long v = std::strtol(q, &end, 10);
+            const long long v = std::strtoll(q, &end, 10);
             if (end == q) break;
             if (v >= 0 && v <= INT32_MAX) vb.eos_ids.push_back((int32_t)v);
             q = end;

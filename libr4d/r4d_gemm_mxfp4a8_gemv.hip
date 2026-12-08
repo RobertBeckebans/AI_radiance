@@ -263,8 +263,8 @@ void r4d_gemm_mxfp4a8_gemvw_kernel(
 }
 
 namespace {
-void mxg_launch(long a, long ascale, long wq, long ws, long wref, long c, int M, int K, int N,
-                int as_group, int as_rs, long stream, int lda, int ldws, int ldc) {
+void mxg_launch(long long a, long long ascale, long long wq, long long ws, long long wref, long long c, int M, int K, int N,
+                int as_group, int as_rs, long long stream, int lda, int ldws, int ldc) {
   if (M < 1 || M > (K % 128 == 0 ? R4D_MXG_WMMA_MAX_M : R4D_MXG_MAX_M))
     throw std::runtime_error("r4d gemm_mxfp4a8_gemv: M must be 1..8, or 1..64 when K % 128 == 0");
   if (N < 16 || N % 16) throw std::runtime_error("r4d gemm_mxfp4a8_gemv: N must be a multiple of 16");
@@ -341,10 +341,10 @@ extern "C" int r4d_rad_gemm_mxfp4a8_gemv(const RadArgs* a, RadStream s) {
     for (int p = 0; p < mp.n; ++p) {
         const long long n0 = mp.n0[p], np = mp.n1[p] - mp.n0[p];
         R4D_TRY("gemm_mxfp4a8_gemv",
-            mxg_launch(r4d_addr(g.a) + p * g.K, r4d_addr(g.ascale) + (long)(p * kb * 4),
+            mxg_launch(r4d_addr(g.a) + p * g.K, r4d_addr(g.ascale) + (long long)(p * kb * 4),
                        r4d_addr(g.b) + n0 * g.K / 2, r4d_addr(g.bscale) + n0,
                        r4d_addr(g.bref) + n0, r4d_addr(g.y) + n0 * 2,
-                       (int)g.M, (int)g.K, (int)np, as_group, as_rs, (long)(uintptr_t)s,
+                       (int)g.M, (int)g.K, (int)np, as_group, as_rs, (long long)(uintptr_t)s,
                        (int)(mp.lda ? mp.lda : g.K), (int)g.N, (int)g.N));
     }
     return RAD_OK;

@@ -5797,8 +5797,8 @@ extern "C" int r4d_cfg_ar_tail(const RadArgs* a) {
 extern "C" int r4d_cfg_prefetch_nb(const RadArgs* a) {
     return TUNE(a, tPrefetch, "nb");
 }
-extern "C" long r4d_cfg_ar_ts_min(const RadArgs* a) {
-    return (long)tune_i(a, tAr, NELEM(tAr), "ts_min");
+extern "C" long long r4d_cfg_ar_ts_min(const RadArgs* a) {
+    return (long long)tune_i(a, tAr, NELEM(tAr), "ts_min");
 }
 extern "C" void r4d_cfg_topk(const RadArgs* a, R4dTopkCfg* out) {
     out->rc  = 0;                      /* derived from pt1 at issue; see the note at tTopk */

@@ -28,8 +28,8 @@ template <typename T, int WS>
 __global__ void r3dh_ar_twoshot_wide_ti8_kernel(
     const T* __restrict__ in, HaloArWidePeers<char, WS - 1> peers, char* __restrict__ my_base,
     unsigned int* __restrict__ my_flags, T* __restrict__ out,
-    unsigned int* __restrict__ seq_ctrs, int n_groups, long slot_stride_bytes,
-    long b_off_bytes, int rank, int drain, int acq, int pub,
+    unsigned int* __restrict__ seq_ctrs, int n_groups, long long slot_stride_bytes,
+    long long b_off_bytes, int rank, int drain, int acq, int pub,
     long long* gate, unsigned int* gate_ctr) {
   constexpr int NPEERS = WS - 1;
   const int b = blockIdx.x, nb = gridDim.x, tid = threadIdx.x, nt = blockDim.x;
@@ -149,12 +149,12 @@ __global__ void r3dh_ar_twoshot_wide_ti8_kernel(
 
 // ---------------------------------------------------------------------------------- host side
 template <int WS>
-static void ar_twoshot_ti8_launch(const long* peer_scratch, const long* peer_flags,
-                                  long my_scratch, long my_flags, long seq_ctrs,
-                                  long slot_stride_bytes, long inp, long out, long n_elem,
-                                  long dtype, long rank, long stream_i, long nblocks,
-                                  long nthreads, long drain, long acq, long pub, long gate,
-                                  long gate_ctr) {
+static void ar_twoshot_ti8_launch(const long long* peer_scratch, const long long* peer_flags,
+                                  long long my_scratch, long long my_flags, long long seq_ctrs,
+                                  long long slot_stride_bytes, long long inp, long long out, long long n_elem,
+                                  long long dtype, long long rank, long long stream_i, long long nblocks,
+                                  long long nthreads, long long drain, long long acq, long long pub, long long gate,
+                                  long long gate_ctr) {
   constexpr int NPEERS = WS - 1;
   if (rank < 0 || rank >= WS)
     throw std::runtime_error("ti8 ar: rank " + std::to_string(rank) +
@@ -164,11 +164,11 @@ static void ar_twoshot_ti8_launch(const long* peer_scratch, const long* peer_fla
   if (n_elem % TI8_GROUP != 0)
     throw std::runtime_error("ti8 ar: n_elem must be whole " + std::to_string(TI8_GROUP) +
                              "-elem groups");
-  const long n_groups = n_elem / TI8_GROUP;
+  const long long n_groups = n_elem / TI8_GROUP;
   if (n_groups < WS)
     throw std::runtime_error("ti8 ar: fewer groups than ranks");
   const int sg = (int)((n_groups + WS - 1) / WS);  // the longest shard, the slot layout's size
-  const long b_off = ((long)TI8_GROUP_BYTES * sg + 15) / 16 * 16;  // one wire image, 16B-aligned
+  const long long b_off = ((long long)TI8_GROUP_BYTES * sg + 15) / 16 * 16;  // one wire image, 16B-aligned
   if (2 * b_off > slot_stride_bytes)
     throw std::runtime_error("ti8 ar: slot stride " + std::to_string(slot_stride_bytes) +
                              " too small for two wire images (needs " +
@@ -202,11 +202,11 @@ static void ar_twoshot_ti8_launch(const long* peer_scratch, const long* peer_fla
 
   // Checked against the allocations: scratch backs 2*WS slots of the stride, flags one word per
   // (block, source rank), seq a handshake and a parity word per block of capacity (r3dh_ar_seq.h).
-  const long slot_bytes = 2L * WS * slot_stride_bytes;
-  const long flag_bytes = (long)nb * WS * (long)sizeof(unsigned int);
+  const long long slot_bytes = 2LL * WS * slot_stride_bytes;
+  const long long flag_bytes = (long long)nb * WS * (long long)sizeof(unsigned int);
   r3dh_ar_check_extent(my_scratch, slot_bytes, "ti8 ar", "my_scratch");
   r3dh_ar_check_extent(my_flags, flag_bytes, "ti8 ar", "my_flags");
-  r3dh_ar_check_extent(seq_ctrs, 2L * R3DH_AR_WIDE_MAX_BLOCKS * (long)sizeof(unsigned int),
+  r3dh_ar_check_extent(seq_ctrs, 2LL * R3DH_AR_WIDE_MAX_BLOCKS * (long long)sizeof(unsigned int),
                       "ti8 ar", "seq_ctrs");
   for (int i = 0; i < NPEERS; ++i) {
     r3dh_ar_check_extent(peer_scratch[i], slot_bytes, "ti8 ar", "peer scratch");
@@ -217,35 +217,35 @@ static void ar_twoshot_ti8_launch(const long* peer_scratch, const long* peer_fla
 #define R3DH_AR_TS8_LAUNCH(T)                                                            \
   r3dh_ar_twoshot_wide_ti8_kernel<T, WS><<<nb, nt, 0, st>>>(                             \
       (const T*)inp, peers, (char*)my_scratch, (unsigned int*)my_flags, (T*)out,        \
-      (unsigned int*)seq_ctrs, (int)n_groups, (long)slot_stride_bytes, b_off, (int)rank, \
+      (unsigned int*)seq_ctrs, (int)n_groups, (long long)slot_stride_bytes, b_off, (int)rank, \
       (int)drain, (int)acq, (int)pub, (long long*)gate, (unsigned int*)gate_ctr)
   if (dtype == 0) R3DH_AR_TS8_LAUNCH(__hip_bfloat16);
   else R3DH_AR_TS8_LAUNCH(__half);
 #undef R3DH_AR_TS8_LAUNCH
 }
 
-void r3dh_ar_twoshot_3rank_ti8(long peer_scratch0, long peer_scratch1, long peer_flags0,
-                              long peer_flags1, long my_scratch, long my_flags, long seq_ctrs,
-                              long slot_stride_bytes, long inp, long out, long n_elem,
-                              long dtype, long rank, long stream, long nblocks,
-                              long nthreads, long drain, long acq, long pub) {
-  const long ps[2] = {peer_scratch0, peer_scratch1};
-  const long pf[2] = {peer_flags0, peer_flags1};
+void r3dh_ar_twoshot_3rank_ti8(long long peer_scratch0, long long peer_scratch1, long long peer_flags0,
+                              long long peer_flags1, long long my_scratch, long long my_flags, long long seq_ctrs,
+                              long long slot_stride_bytes, long long inp, long long out, long long n_elem,
+                              long long dtype, long long rank, long long stream, long long nblocks,
+                              long long nthreads, long long drain, long long acq, long long pub) {
+  const long long ps[2] = {peer_scratch0, peer_scratch1};
+  const long long pf[2] = {peer_flags0, peer_flags1};
   /* No link gate at three ranks: the row answers 1, the engine releases by barrier. */
   ar_twoshot_ti8_launch<3>(ps, pf, my_scratch, my_flags, seq_ctrs, slot_stride_bytes, inp,
                            out, n_elem, dtype, rank, stream, nblocks, nthreads, drain,
-                           acq, pub, 0L, 0L);
+                           acq, pub, 0LL, 0LL);
 }
 
-void r3dh_ar_twoshot_4rank_ti8(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                              long peer_flags0, long peer_flags1, long peer_flags2,
-                              long my_scratch, long my_flags, long seq_ctrs,
-                              long slot_stride_bytes, long inp, long out, long n_elem,
-                              long dtype, long rank, long stream, long nblocks,
-                              long nthreads, long drain, long acq, long pub, long gate,
-                              long gate_ctr) {
-  const long ps[3] = {peer_scratch0, peer_scratch1, peer_scratch2};
-  const long pf[3] = {peer_flags0, peer_flags1, peer_flags2};
+void r3dh_ar_twoshot_4rank_ti8(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                              long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                              long long my_scratch, long long my_flags, long long seq_ctrs,
+                              long long slot_stride_bytes, long long inp, long long out, long long n_elem,
+                              long long dtype, long long rank, long long stream, long long nblocks,
+                              long long nthreads, long long drain, long long acq, long long pub, long long gate,
+                              long long gate_ctr) {
+  const long long ps[3] = {peer_scratch0, peer_scratch1, peer_scratch2};
+  const long long pf[3] = {peer_flags0, peer_flags1, peer_flags2};
   ar_twoshot_ti8_launch<4>(ps, pf, my_scratch, my_flags, seq_ctrs, slot_stride_bytes, inp,
                            out, n_elem, dtype, rank, stream, nblocks, nthreads, drain,
                            acq, pub, gate, gate_ctr);

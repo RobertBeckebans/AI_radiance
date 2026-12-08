@@ -18,6 +18,9 @@ namespace rad {
  * tree. */
 std::string rad_home() {
     if (const char* e = std::getenv("RADIANCE_HOME")) if (*e) return e;
+#if defined(_WIN32)
+    if (const char* d = rad_w32_default_home()) return d;
+#endif
 #ifdef RAD_DEFAULT_HOME
     return RAD_DEFAULT_HOME;
 #else

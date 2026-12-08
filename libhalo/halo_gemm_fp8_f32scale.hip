@@ -39,12 +39,12 @@
 namespace {
 
 struct Meta {
-    long ar, asr, yr, wr, sr, wstep[2], sstep[2];
+    long long ar, asr, yr, wr, sr, wstep[2], sstep[2];
     int T, N, K, experts, topk, sorted_a;
 };
 
 // Expert `e`'s bytes: a stepped plane, or an entry of a pointer table (step 0).
-__device__ __forceinline__ const uint8_t* f8_entry(const void* p, long step, int e) {
+__device__ __forceinline__ const uint8_t* f8_entry(const void* p, long long step, int e) {
     return step ? (const uint8_t*)p + step * e : ((const uint8_t* const*)p)[e];
 }
 
@@ -214,7 +214,7 @@ __global__ __launch_bounds__(F8G_NTHR) void halo_fp8_f32scale_experts(
     if (e == m.experts) {
         // The rows past the last expert's run: zero, never stale arena bytes.
         const int r0 = off[m.experts];
-        for (long i = tid; i < (long)(m.T - r0) * F8G_BNF; i += F8G_NTHR) {
+        for (long long i = tid; i < (long long)(m.T - r0) * F8G_BNF; i += F8G_NTHR) {
             const int c = (int)(i % F8G_BNF);
             if (n0 + c < m.N) y[(size_t)(r0 + i / F8G_BNF) * m.yr + n0 + c] = 0;
         }

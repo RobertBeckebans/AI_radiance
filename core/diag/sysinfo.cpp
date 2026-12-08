@@ -94,17 +94,17 @@ std::string hexid(const std::string& path) { return line(path); }
 std::string dpm_range(const std::string& path) {
     std::istringstream in(slurp(path));
     std::string l;
-    long lo = -1, hi = -1;
+    long long lo = -1, hi = -1;
     while (std::getline(in, l)) {
         const size_t c = l.find(':');
         const char* p = l.c_str() + (c == std::string::npos ? 0 : c + 1);
-        long v = std::strtol(p, nullptr, 10);
+        long long v = std::strtoll(p, nullptr, 10);
         if (v <= 0) continue;
         if (lo < 0 || v < lo) lo = v;
         if (v > hi) hi = v;
     }
     if (lo < 0) return std::string();
-    return fmt("%ld-%ld MHz", lo, hi);
+    return fmt("%lld-%lld MHz", lo, hi);
 }
 
 /* `pm`: whether the power-management files are read as well (collect's `managed`). */
@@ -180,8 +180,8 @@ void read_card(const std::string& root, const std::string& bdf, bool pm, CardFac
         if (at != std::string::npos) {
             const char* p = od.c_str() + at + std::strlen("OD_VDDGFX_OFFSET:");
             char* end = nullptr;
-            const long v = std::strtol(p, &end, 10);
-            if (end && end != p) c->vddgfx_offset = fmt("%ld mV", v);
+            const long long v = std::strtoll(p, &end, 10);
+            if (end && end != p) c->vddgfx_offset = fmt("%lld mV", v);
         }
     }
 }
@@ -386,7 +386,7 @@ void read_host(const std::string& root, HostFacts* h) {
 Facts collect(const std::string& root, const std::vector<std::string>* managed) {
     Facts f;
     if (root.empty()) {
-        const long ps = sysconf(_SC_PAGE_SIZE);
+        const long long ps = sysconf(_SC_PAGE_SIZE);
         if (ps > 0) f.host.page_size = ps;
     }
     read_host(root, &f.host);
@@ -472,7 +472,7 @@ void probe_process(HostFacts* h) {
     struct { uint32_t sq_entries, cq_entries, flags, sq_thread_cpu, sq_thread_idle, features,
              wq_fd, resv[3]; uint64_t sq_off[5]; uint64_t cq_off[5]; } p{};
     static_assert(sizeof(p) == 120, "io_uring_params is 120 bytes");
-    const long fd = syscall(SYS_io_uring_setup, 1, &p);
+    const long long fd = syscall(SYS_io_uring_setup, 1, &p);
     if (fd >= 0) {
         close((int)fd);
         h->io_uring = "available";

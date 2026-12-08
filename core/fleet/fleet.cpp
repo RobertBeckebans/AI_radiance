@@ -348,6 +348,9 @@ namespace {
  * responding. */
 int64_t host_available() {
     long long kb = -1;
+#if defined(_WIN32)
+    kb = sysconf(_SC_AVPHYS_PAGES) * 4;
+#endif
     if (FILE* f = std::fopen("/proc/meminfo", "r")) {
         char line[256];
         while (std::fgets(line, sizeof line, f))
@@ -719,7 +722,7 @@ Fleet::Fleet(FleetConfig fc)
     if (fc_.host_mib > 0) {
         host_budget_ = fc_.host_mib * kMiB;
     } else {
-        const long pages = sysconf(_SC_PHYS_PAGES), page = sysconf(_SC_PAGE_SIZE);
+        const long long pages = sysconf(_SC_PHYS_PAGES), page = sysconf(_SC_PAGE_SIZE);
         /* Three quarters of the host for everything the process pins (parked copies and the
          * engines' own pinned pools); the rest is the system's. Loads read the container with
          * direct I/O, so the page cache needs little, and host_room keeps kHostFloor of
@@ -777,6 +780,9 @@ int64_t Fleet::pending_on(int card) {
 /* Read MemTotal from /proc/meminfo once (bytes), or -1 if unreadable. */
 static int64_t fleet_mem_total_bytes() {
     static const int64_t cached = []() -> int64_t {
+#if defined(_WIN32)
+        return (int64_t)sysconf(_SC_PHYS_PAGES) * 4096;
+#endif
         FILE* f = std::fopen("/proc/meminfo", "r");
         if (!f) return -1;
         char buf[256];
@@ -895,7 +901,7 @@ std::vector<Resident> Fleet::residents(const Model* except) {
             if (i != at[0]) u.restore_s += r.restore_s;
         }
         for (auto& [c, b] : per) { u.cards.push_back(c); u.charges.push_back(b); }
-        for (size_t k = at.size(); k-- > 0;) v.erase(v.begin() + (long)at[k]);
+        for (size_t k = at.size(); k-- > 0;) v.erase(v.begin() + (long long)at[k]);
         v.push_back(u);
     }
     return v;
@@ -2315,7 +2321,7 @@ void Fleet::load_op(Model& m) {
     auto drop_reservation = [&] {
         std::lock_guard<std::mutex> lk(mu_);
         for (size_t i = 0; i < reserved_.size(); ++i)
-            if (reserved_[i].m == &m) { reserved_.erase(reserved_.begin() + (long)i); break; }
+            if (reserved_[i].m == &m) { reserved_.erase(reserved_.begin() + (long long)i); break; }
     };
     /* Its host pools, and a GiB for the load's staging windows and the small pinned buffers of
      * bring-up. */
@@ -2811,7 +2817,7 @@ std::string Fleet::reload() {
         history_.forget(m.entry.name);
         RAD_INFO("model %s: removed", m.entry.name.c_str());
         std::lock_guard<std::mutex> lk(mu_);
-        models_.erase(models_.begin() + (long)i);
+        models_.erase(models_.begin() + (long long)i);
     }
     for (const ModelEntry& e : nf.models) {
         Model* m = find(e.name);

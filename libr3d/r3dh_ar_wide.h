@@ -164,7 +164,7 @@ __device__ __forceinline__ void r3dh_ar_tl_stamp(long long* tl, int i) {
 // Host side: checks stride and grid against the real allocations. Every scratch, flag and seq
 // pointer comes from hipMalloc / hipIpcOpenMemHandle, so the runtime can report its extent; a
 // pointer it cannot size is refused.
-inline void r3dh_ar_check_extent(long p, long need, const char* prefix, const char* what) {
+inline void r3dh_ar_check_extent(long long p, long long need, const char* prefix, const char* what) {
   hipDeviceptr_t base = nullptr;
   size_t sz = 0;
   hipError_t e = hipMemGetAddressRange(&base, &sz, (hipDeviceptr_t)(uintptr_t)p);
@@ -172,7 +172,7 @@ inline void r3dh_ar_check_extent(long p, long need, const char* prefix, const ch
     throw std::runtime_error(std::string(prefix) + ": " + what +
                              " is not an allocation the runtime can size (" +
                              hipGetErrorString(e) + ")");
-  const long avail = (long)(((char*)base + sz) - (char*)(uintptr_t)p);
+  const long long avail = (long long)(((char*)base + sz) - (char*)(uintptr_t)p);
   if (avail < need)
     throw std::runtime_error(std::string(prefix) + ": " + what + " backs " +
                              std::to_string(avail) + " bytes from the given pointer, needs " +

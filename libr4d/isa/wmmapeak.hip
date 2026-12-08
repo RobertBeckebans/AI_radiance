@@ -103,11 +103,11 @@ static std::string hwmon_dir(int dev) {
     return found;
 }
 
-static long read_long(const std::string& path) {
+static long long read_long(const std::string& path) {
     FILE* f = std::fopen(path.c_str(), "r");
     if (!f) return -1;
-    long v = -1;
-    if (std::fscanf(f, "%ld", &v) != 1) v = -1;
+    long long v = -1;
+    if (std::fscanf(f, "%lld", &v) != 1) v = -1;
     std::fclose(f);
     return v;
 }
@@ -119,7 +119,7 @@ struct Sensors {
 
 static void sample(const std::string& hw, std::atomic<bool>* stop, Sensors* s) {
     while (!stop->load()) {
-        const long f = read_long(hw + "/freq1_input"), p = read_long(hw + "/power1_average"),
+        const long long f = read_long(hw + "/freq1_input"), p = read_long(hw + "/power1_average"),
                    t = read_long(hw + "/temp1_input");
         if (f > 0) {
             const double mhz = (double)f / 1e6;

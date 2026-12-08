@@ -77,7 +77,7 @@ enum { QK_KV_F8V4 = 3, QK_KV_K6V4 = 4 };
     __hip_bfloat16* __restrict__ QO, __hip_bfloat16* __restrict__ KO,                           \
     __hip_bfloat16* __restrict__ GO, const void* __restrict__ WQ,                               \
     const void* __restrict__ WK, const void* __restrict__ CS, const void* __restrict__ POS,     \
-    long cs_rows, int nq, int nkv, int rot, float eps, float wadd, int qg_pitch,                \
+    long long cs_rows, int nq, int nkv, int rot, float eps, float wadd, int qg_pitch,                \
     int k_pitch, int cs_f32, int pos_i64, int w_f32, QkKvStore kvs
 template <int HD, int KV>
 __device__ __forceinline__ void halo_qk_norm_rope_gate_body(HALO_QK_NORM_ROPE_GATE_PARAMS) {
@@ -85,7 +85,7 @@ __device__ __forceinline__ void halo_qk_norm_rope_gate_body(HALO_QK_NORM_ROPE_GA
   __shared__ float lds[THR / 32];
   const int tok = blockIdx.x, h = blockIdx.y;
   const int t = threadIdx.x;
-  const long p = pos_i64 ? ((const long*)POS)[tok] : (long)((const int*)POS)[tok];
+  const long long p = pos_i64 ? ((const long long*)POS)[tok] : (long long)((const int*)POS)[tok];
   const int half = rot >> 1;
   const bool isk = h >= nq;
   const int lh = isk ? h - nq : h;
@@ -280,7 +280,7 @@ static int qk_body(const RadArgs* args, RadStream stream, const QkKvStore& kvs) 
 #define HALO_QKG_E(H, CH_) emit_rc = HALO_EMIT(stream, (halo_qk_norm_rope_gate_kernel<H, KVF, CH_>), \
     dim3((int)M, nh), dim3(256), 0, (const __hip_bfloat16*)halo_p(qg), \
     (const __hip_bfloat16*)halo_p(k), (__hip_bfloat16*)halo_wp(qo), (__hip_bfloat16*)halo_wp(ko), \
-    (__hip_bfloat16*)halo_wp(go), halo_p(wq), halo_p(wk), halo_p(cs), halo_p(po), (long)cs_rows, \
+    (__hip_bfloat16*)halo_wp(go), halo_p(wq), halo_p(wk), halo_p(cs), halo_p(po), (long long)cs_rows, \
     (int)nq, (int)nkv, (int)rot, eps, wadd, (int)qg_pitch, (int)k_pitch, cs_f32, pos_i64, w_f32, \
     kvs)
 #define HALO_QKG_L(H) \

@@ -21,6 +21,6 @@ extern "C" void halo_cfg_split(const RadArgs* a, HaloSplitCfg* out) {   /* tAttn
  * gated cases run the fold (no scratch, M <= 16), so this is never reached there; it refuses rather
  * than answer. The pair itself is checked on the card (halo_selftest's fp8_numeric, byte for byte
  * against gemm_nt_q + gated_quant_fp8). */
-extern "C" int halo_gated_quant_fp8(long, long, long, long, int, int, int, int, int, int, int, long) {
+extern "C" int halo_gated_quant_fp8(long long, long long, long long, long long, int, int, int, int, int, int, int, long long) {
     return -1;
 }

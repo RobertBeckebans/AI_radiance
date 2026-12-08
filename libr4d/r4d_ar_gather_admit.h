@@ -13,12 +13,12 @@
 
 #include "r4d_args.h"
 
-static inline int r4d_ar_gather_admit(const RadTensor* x, const RadTensor* y, int world, long max_numel, int esize,
+static inline int r4d_ar_gather_admit(const RadTensor* x, const RadTensor* y, int world, long long max_numel, int esize,
                                       long long row, long long* dpitch_out, long long* spitch_out) {
     if (!x || !y) return RAD_E_INVAL;             /* the gather has no in-place form */
     if (y->data == x->data) return RAD_E_INVAL;
 
-    const long n = (long)r4d_numel(x);
+    const long long n = (long long)r4d_numel(x);
     if (n <= 0 || n > max_numel) return RAD_E_SHAPE;
     /* y is [world_size * numel], rank r's contribution at offset r * numel (docs/OPS.md). */
     if ((long long)r4d_numel(y) != (long long)n * world) return RAD_E_SHAPE;

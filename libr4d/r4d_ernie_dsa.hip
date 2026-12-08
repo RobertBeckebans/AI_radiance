@@ -30,21 +30,21 @@ static inline bool is_u8(const RadTensor* t)     { return t && t->dtype == (uint
 static inline bool is_f8e4m3(const RadTensor* t) { return t && t->dtype == (uint32_t)RAD_F8E4M3; }
 static inline bool is_i8(const RadTensor* t)     { return t && t->dtype == (uint32_t)RAD_I8; }
 
-static bool parse_head_mat_bf16(const RadTensor* t, long rows, long heads, long dim,
-                                long* rs, long* hs) {
+static bool parse_head_mat_bf16(const RadTensor* t, long long rows, long long heads, long long dim,
+                                long long* rs, long long* hs) {
     if (!is_bf16(t) || t->shape[0] < rows) return false;
     if (t->rank == 3) {
         if (t->shape[1] != heads || t->shape[2] != dim) return false;
         if (t->stride[2] != 1 || t->stride[1] < dim || t->stride[0] < heads * t->stride[1])
             return false;
-        *rs = (long)t->stride[0];
-        *hs = (long)t->stride[1];
+        *rs = (long long)t->stride[0];
+        *hs = (long long)t->stride[1];
         return true;
     }
     if (t->rank == 2) {
         if (t->shape[1] != heads * dim) return false;
         if (t->stride[1] != 1 || t->stride[0] < heads * dim) return false;
-        *rs = (long)t->stride[0];
+        *rs = (long long)t->stride[0];
         *hs = dim;
         return true;
     }
@@ -62,25 +62,25 @@ __device__ __forceinline__ uint32_t bytes4(const uint8_t* p) {
 __global__ __launch_bounds__(128) void dsa_index_store_kernel(
     const uint8_t* __restrict__ k, const float* __restrict__ ks,
     const int32_t* __restrict__ sm, uint8_t* __restrict__ cache,
-    int M, int bs, long pages, long kp, long ksp, long smp, long cp, long ct) {
+    int M, int bs, long long pages, long long kp, long long ksp, long long smp, long long cp, long long ct) {
     const int lane = (int)threadIdx.x & 31;
     const int m    = (int)blockIdx.x * 4 + ((int)threadIdx.x >> 5);
     if (m >= M) return;
 
-    const int32_t slot = sm[(long)m * smp];
-    if (slot < 0 || (long)slot >= pages * bs) return;
+    const int32_t slot = sm[(long long)m * smp];
+    if (slot < 0 || (long long)slot >= pages * bs) return;
 
-    const long page = (long)(slot / bs), off = (long)(slot % bs);
+    const long long page = (long long)(slot / bs), off = (long long)(slot % bs);
     uint8_t* dst    = cache + page * cp + off * ct;
-    const uint32_t w = bytes4(k + (long)m * kp + lane * 4);
+    const uint32_t w = bytes4(k + (long long)m * kp + lane * 4);
     *(uint32_t*)(dst + lane * 4) = w;
-    if (lane == 0) *(float*)(dst + 128) = ks[(long)m * ksp];
+    if (lane == 0) *(float*)(dst + 128) = ks[(long long)m * ksp];
 }
 
 /* ====================================================================== dsa_token_score */
 
 struct TokenScoreMeta {
-    long qr, qh, qsr, qsc, gr, gc, kp, kt, btr, btc, cur, pos_s, op;
+    long long qr, qh, qsr, qsc, gr, gc, kp, kt, btr, btc, cur, pos_s, op;
     int  rows, cols, seqs, pages, bs, window, row0;
     float norm;
     int  kiter;   /* key tiles a block */
@@ -88,9 +88,9 @@ struct TokenScoreMeta {
 
 __global__ __launch_bounds__(64) void dsa_rebase_cu_kernel(const int32_t* __restrict__ cu,
                                                             int32_t* __restrict__ out,
-                                                            long cs, long os, int n, int row0) {
+                                                            long long cs, long long os, int n, int row0) {
     for (int i = (int)threadIdx.x; i < n; i += (int)blockDim.x)
-        out[(long)i * os] = cu[(long)i * cs] - row0;
+        out[(long long)i * os] = cu[(long long)i * cs] - row0;
 }
 
 /* A block takes `kiter` consecutive tiles of 16 * TILES keys of one row (1 at decode, so a short
@@ -121,13 +121,13 @@ __global__ __launch_bounds__(HEADS * 2) void dsa_token_score_kernel(
         int s = -1;
         const int sr = m.row0 + r;
         for (int i = 0; i < m.seqs; ++i) {
-            if (sr >= cu[(long)i * m.cur] && sr < cu[(long)(i + 1) * m.cur]) {
+            if (sr >= cu[(long long)i * m.cur] && sr < cu[(long long)(i + 1) * m.cur]) {
                 s = i;
                 break;
             }
         }
         sh_seq = s;
-        const int p = (s >= 0) ? pos[(long)sr * m.pos_s] : -1;
+        const int p = (s >= 0) ? pos[(long long)sr * m.pos_s] : -1;
         sh_rem = (s >= 0 && p >= 0) ? max(0, p - m.window + 1) : 0;
     }
     __syncthreads();
@@ -136,35 +136,35 @@ __global__ __launch_bounds__(HEADS * 2) void dsa_token_score_kernel(
     const int rem = sh_rem;
     const int tend = min(m.cols, tb + m.kiter * kScoreKeys);
     if (tb >= rem) {
-        for (int i = tb + tid; i < tend; i += kThreads) out[(long)r * m.op + i] = -INFINITY;
+        for (int i = tb + tid; i < tend; i += kThreads) out[(long long)r * m.op + i] = -INFINITY;
         return;
     }
 
     if (tid < HEADS)
-        coeffs[tid] = qs[(long)r * m.qsr + (long)tid * m.qsc] *
-                      gate[(long)r * m.gr + (long)tid * m.gc];
+        coeffs[tid] = qs[(long long)r * m.qsr + (long long)tid * m.qsc] *
+                      gate[(long long)r * m.gr + (long long)tid * m.gc];
 
     for (int j = tid; j < HEADS * 32; j += kThreads) {
         const int h = j >> 5;
         const int d = (j & 31) * 4;
-        *(uint32_t*)(qa + h * 136 + d) = bytes4(q + (long)r * m.qr + (long)h * m.qh + d);
+        *(uint32_t*)(qa + h * 136 + d) = bytes4(q + (long long)r * m.qr + (long long)h * m.qh + d);
     }
 
     for (int t0 = tb; t0 < tend; t0 += kScoreKeys) {
         if (t0 >= rem) {
-            for (int i = t0 + tid; i < tend; i += kThreads) out[(long)r * m.op + i] = -INFINITY;
+            for (int i = t0 + tid; i < tend; i += kThreads) out[(long long)r * m.op + i] = -INFINITY;
             break;
         }
         if (t0 != tb) __syncthreads();               /* the previous tile is consumed */
         for (int i = tid; i < kScoreKeys; i += kThreads) {
             const int tok = t0 + i;
             int p = (seq >= 0 && tok < rem && tok < m.cols)
-                ? bt[(long)seq * m.btr + (long)(tok / m.bs) * m.btc]
+                ? bt[(long long)seq * m.btr + (long long)(tok / m.bs) * m.btc]
                 : -1;
             if (p < 0 || p >= m.pages) p = -1;
             pages[i]  = p;
             scales[i] = (p >= 0)
-                ? *(const float*)(cache + (long)p * m.kp + (long)(tok % m.bs) * m.kt + 128)
+                ? *(const float*)(cache + (long long)p * m.kp + (long long)(tok % m.bs) * m.kt + 128)
                 : 0.0f;
         }
         __syncthreads();
@@ -175,7 +175,7 @@ __global__ __launch_bounds__(HEADS * 2) void dsa_token_score_kernel(
             const int p = pages[b];
             const int tok = t0 + b;
             *(uint32_t*)(kb + b * 136 + d) = (p >= 0)
-                ? bytes4(cache + (long)p * m.kp + (long)(tok % m.bs) * m.kt + d)
+                ? bytes4(cache + (long long)p * m.kp + (long long)(tok % m.bs) * m.kt + d)
                 : 0u;
         }
         __syncthreads();
@@ -208,7 +208,7 @@ __global__ __launch_bounds__(HEADS * 2) void dsa_token_score_kernel(
                 float total = 0.0f;
 #pragma unroll
                 for (int w = 0; w < kWaves; ++w) total += partial[w][i];
-                out[(long)r * m.op + t0 + i] =
+                out[(long long)r * m.op + t0 + i] =
                     (pages[i] >= 0) ? total * scales[i] * m.norm : -INFINITY;
             }
         }
@@ -274,7 +274,7 @@ __global__ __launch_bounds__(kSelThreads) void dsa_token_select_kernel(
     const int32_t* __restrict__ pos, const int32_t* __restrict__ cu,
     int32_t* __restrict__ slots, int32_t* __restrict__ length,
     int nb, int bs, int topk, int win, int nseq, int s_cols,
-    long s_ld, long bt_rs, long bt_cs, long o_ld, long pos_s, long cu_s, long len_s, int cap) {
+    long long s_ld, long long bt_rs, long long bt_cs, long long o_ld, long long pos_s, long long cu_s, long long len_s, int cap) {
     __shared__ uint32_t hist[kSelBins];
     __shared__ uint32_t suf[kSelBins];
     __shared__ uint32_t wsum[kSelWaves];
@@ -290,16 +290,16 @@ __global__ __launch_bounds__(kSelThreads) void dsa_token_select_kernel(
     if (t == 0) sh_seq = -1;
     __syncthreads();
     for (int i = t; i < nseq; i += kSelThreads)
-        if (m >= cu[(long)i * cu_s] && m < cu[(long)(i + 1) * cu_s]) sh_seq = i;
+        if (m >= cu[(long long)i * cu_s] && m < cu[(long long)(i + 1) * cu_s]) sh_seq = i;
     __syncthreads();
 
     const int seq = sh_seq;
-    const int p   = (seq >= 0) ? pos[(long)m * pos_s] : -1;
+    const int p   = (seq >= 0) ? pos[(long long)m * pos_s] : -1;
     int32_t* ou   = slots + (size_t)m * o_ld;
 
     if (seq < 0 || p < 0) {
         for (int i = t; i < topk + win; i += kSelThreads) ou[i] = -1;
-        if (t == 0) length[(long)m * len_s] = 0;
+        if (t == 0) length[(long long)m * len_s] = 0;
         return;
     }
 
@@ -313,7 +313,7 @@ __global__ __launch_bounds__(kSelThreads) void dsa_token_select_kernel(
     const int32_t* tb = bt + (size_t)seq * bt_rs;
 
     auto slot_at = [&](int tok) -> int32_t {
-        const int32_t pg = tb[(long)(tok / bs) * bt_cs];
+        const int32_t pg = tb[(long long)(tok / bs) * bt_cs];
         return (pg >= 0) ? (int32_t)(pg * bs + (tok % bs)) : -1;
     };
     auto key_at = [&](int tok) -> uint32_t {
@@ -431,7 +431,7 @@ __global__ __launch_bounds__(kSelThreads) void dsa_token_select_kernel(
 
     const uint32_t total_out = sh_out;
     for (int i = t + (int)total_out; i < topk + win; i += kSelThreads) ou[i] = -1;
-    if (t == 0) length[(long)m * len_s] = (int32_t)total_out;
+    if (t == 0) length[(long long)m * len_s] = (int32_t)total_out;
 }
 
 /* ====================================================================== mla_attn_sparse */
@@ -441,8 +441,8 @@ constexpr int kMlaRD           = 64;
 constexpr int kMlaPart         = kMlaD + 2;
 constexpr int kMlaSplitMaxRows = 32;
 
-static inline int mla_sparse_splits(long heads) {
-    return (int)std::min(16l, (256 + heads - 1) / heads);
+static inline int mla_sparse_splits(long long heads) {
+    return (int)std::min(16ll, (256 + heads - 1) / heads);
 }
 
 struct MlaSparseMeta {
@@ -455,8 +455,8 @@ struct MlaSparseMeta {
     void*           scratch;
     uint16_t*       out;
     int  rows, heads, bs, max_sel, splits;
-    long max_slots;
-    long q_r, q_h, qr_r, qr_h, o_r, o_h, kv_p, kv_t, sl_r, sl_c, ln_s, sk_s;
+    long long max_slots;
+    long long q_r, q_h, qr_r, qr_h, o_r, o_h, kv_p, kv_t, sl_r, sl_c, ln_s, sk_s;
     float scale;
 };
 
@@ -499,16 +499,16 @@ __global__ __launch_bounds__(128) void attend_mla_sparse(MlaSparseMeta m) {
     const int split = (int)blockIdx.z;
     if (r >= m.rows || h >= m.heads) return;
 
-    const int raw_live = m.len[(long)r * m.ln_s];
+    const int raw_live = m.len[(long long)r * m.ln_s];
     const int live     = min(max(raw_live, 0), m.max_sel);
-    const int begin    = (int)((long)live * split / m.splits);
-    const int end      = (int)((long)live * (split + 1) / m.splits);
+    const int begin    = (int)((long long)live * split / m.splits);
+    const int end      = (int)((long long)live * (split + 1) / m.splits);
 
     float qv[16];
-    mla_load16(m.q + (long)r * m.q_r + (long)h * m.q_h + lane * 16, qv);
+    mla_load16(m.q + (long long)r * m.q_r + (long long)h * m.q_h + lane * 16, qv);
     float rq0 = 0.0f, rq1 = 0.0f;
     if (HAS_ROPE) {
-        const uint16_t* qp = m.q_rope + (long)r * m.qr_r + (long)h * m.qr_h + lane * 2;
+        const uint16_t* qp = m.q_rope + (long long)r * m.qr_r + (long long)h * m.qr_h + lane * 2;
         rq0 = bf16_to_f32(qp[0]);
         rq1 = bf16_to_f32(qp[1]);
     }
@@ -519,7 +519,7 @@ __global__ __launch_bounds__(128) void attend_mla_sparse(MlaSparseMeta m) {
 
     const K* const kv_base = (const K*)m.kv;
     for (int k = begin; k < end; ++k) {
-        const long sl = (long)m.slots[(long)r * m.sl_r + (long)k * m.sl_c];
+        const long long sl = (long long)m.slots[(long long)r * m.sl_r + (long long)k * m.sl_c];
         if (sl < 0 || sl >= m.max_slots) continue;
         const K* row = kv_base + (sl / m.bs) * m.kv_p + (sl % m.bs) * m.kv_t;
         float kv[16];
@@ -559,12 +559,12 @@ __global__ __launch_bounds__(128) void attend_mla_sparse(MlaSparseMeta m) {
     }
 
     if (m.splits == 1) {
-        uint16_t* op = m.out + (long)r * m.o_r + (long)h * m.o_h + lane * 16;
+        uint16_t* op = m.out + (long long)r * m.o_r + (long long)h * m.o_h + lane * 16;
         if (den > 0.0f) {
             if (HAS_SINK) {
                 const float sk = SINK_BF16
-                    ? bf16_to_f32(((const uint16_t*)m.sinks)[(long)h * m.sk_s])
-                    : ((const float*)m.sinks)[(long)h * m.sk_s];
+                    ? bf16_to_f32(((const uint16_t*)m.sinks)[(long long)h * m.sk_s])
+                    : ((const float*)m.sinks)[(long long)h * m.sk_s];
                 const float mx  = fmaxf(max_score, sk);
                 const float wk  = expf(max_score - mx);
                 const float ws  = expf(sk - mx);
@@ -580,7 +580,7 @@ __global__ __launch_bounds__(128) void attend_mla_sparse(MlaSparseMeta m) {
         return;
     }
 
-    float* sp = (float*)m.scratch + ((long)(r * m.heads + h) * m.splits + split) * kMlaPart;
+    float* sp = (float*)m.scratch + ((long long)(r * m.heads + h) * m.splits + split) * kMlaPart;
     for (int j = 0; j < 16; ++j) sp[lane * 16 + j] = val[j];
     if (lane == 0) {
         sp[kMlaD]     = max_score;
@@ -597,11 +597,11 @@ __global__ __launch_bounds__(128) void merge_mla_sparse(MlaSparseMeta m) {
     const int h    = (int)blockIdx.y * 4 + wid;
     if (r >= m.rows || h >= m.heads) return;
 
-    const float* base = (const float*)m.scratch + (long)(r * m.heads + h) * m.splits * kMlaPart;
+    const float* base = (const float*)m.scratch + (long long)(r * m.heads + h) * m.splits * kMlaPart;
     bool any = false;
     float max_score = -INFINITY;
     for (int s = 0; s < m.splits; ++s) {
-        const float* sp = base + (long)s * kMlaPart;
+        const float* sp = base + (long long)s * kMlaPart;
         const float pd  = sp[kMlaD + 1];
         if (pd > 0.0f) {
             const float pm = sp[kMlaD];
@@ -610,7 +610,7 @@ __global__ __launch_bounds__(128) void merge_mla_sparse(MlaSparseMeta m) {
         }
     }
 
-    uint16_t* op = m.out + (long)r * m.o_r + (long)h * m.o_h + lane * 16;
+    uint16_t* op = m.out + (long long)r * m.o_r + (long long)h * m.o_h + lane * 16;
     if (!any) {
         for (int j = 0; j < 16; ++j) op[j] = 0;
         return;
@@ -619,15 +619,15 @@ __global__ __launch_bounds__(128) void merge_mla_sparse(MlaSparseMeta m) {
     float den = 0.0f;
     if (HAS_SINK) {
         const float sk = SINK_BF16
-            ? bf16_to_f32(((const uint16_t*)m.sinks)[(long)h * m.sk_s])
-            : ((const float*)m.sinks)[(long)h * m.sk_s];
+            ? bf16_to_f32(((const uint16_t*)m.sinks)[(long long)h * m.sk_s])
+            : ((const float*)m.sinks)[(long long)h * m.sk_s];
         max_score = fmaxf(max_score, sk);
         den = expf(sk - max_score);
     }
 
     float acc[16] = {};
     for (int s = 0; s < m.splits; ++s) {
-        const float* sp = base + (long)s * kMlaPart;
+        const float* sp = base + (long long)s * kMlaPart;
         const float pd  = sp[kMlaD + 1];
         if (pd > 0.0f) {
             const float w = expf(sp[kMlaD] - max_score);
@@ -649,17 +649,17 @@ struct MlaSparseSrc {
         const int32_t*   slots;
         const int32_t*   len;
         int  bs, max_sel, max_slots;
-        long kv_p, kv_t, sl_r, sl_c, ln_s;
+        long long kv_p, kv_t, sl_r, sl_c, ln_s;
     };
     const int32_t* row = nullptr;
     __device__ int init(const Meta& M, int r) {
-        row = M.slots + (long)r * M.sl_r;
-        return min(max(M.len[(long)r * M.ln_s], 0), M.max_sel);
+        row = M.slots + (long long)r * M.sl_r;
+        return min(max(M.len[(long long)r * M.ln_s], 0), M.max_sel);
     }
     __device__ const void* key(const Meta& M, int k) const {
-        const int sl = row[(long)k * M.sl_c];
+        const int sl = row[(long long)k * M.sl_c];
         if (sl < 0 || sl >= M.max_slots) return nullptr;
-        return M.kv + (long)(sl / M.bs) * M.kv_p + (long)(sl % M.bs) * M.kv_t;
+        return M.kv + (long long)(sl / M.bs) * M.kv_p + (long long)(sl % M.bs) * M.kv_t;
     }
 };
 
@@ -674,11 +674,11 @@ extern "C" int r4d_rad_dsa_index_store(const RadArgs* a, RadStream s) {
     if (!is_f8e4m3(k) || !is_f32(ks) || !is_i32(sm) || !is_u8(cache))
         return R4D_NO(RAD_E_DTYPE);
 
-    const long M_t = sm->rank >= 1 ? (long)sm->shape[0] : 0;
-    const long M_p = (long)r4d_geti_or(a, "M", M_t);
-    const long M   = std::min(M_t, M_p);
-    const long n   = (long)r4d_geti_or(a, "n", 0);
-    const long bs  = (long)r4d_geti_or(a, "block_size", 0);
+    const long long M_t = sm->rank >= 1 ? (long long)sm->shape[0] : 0;
+    const long long M_p = (long long)r4d_geti_or(a, "M", M_t);
+    const long long M   = std::min(M_t, M_p);
+    const long long n   = (long long)r4d_geti_or(a, "n", 0);
+    const long long bs  = (long long)r4d_geti_or(a, "block_size", 0);
     if (M_t < 1 || M_p < 1 || M < 1 || M > INT_MAX - 3 || n != 128 || bs < 1)
         return R4D_NO(RAD_E_SHAPE);
 
@@ -704,9 +704,9 @@ extern "C" int r4d_rad_dsa_index_store(const RadArgs* a, RadStream s) {
 
     return R4D_EMIT(s, dsa_index_store_kernel, dim3((unsigned)((M + 3) / 4)), dim3(128), 0,
                     (const uint8_t*)k->data, (const float*)ks->data, (const int32_t*)sm->data,
-                    (uint8_t*)cache->data, (int)M, (int)bs, (long)cache->shape[0],
-                    (long)k->stride[0], (long)ks->stride[0], (long)sm->stride[0],
-                    (long)cache->stride[0], (long)cache->stride[2]);
+                    (uint8_t*)cache->data, (int)M, (int)bs, (long long)cache->shape[0],
+                    (long long)k->stride[0], (long long)ks->stride[0], (long long)sm->stride[0],
+                    (long long)cache->stride[0], (long long)cache->stride[2]);
 }
 
 extern "C" int r4d_rad_dsa_token_score(const RadArgs* a, RadStream s) {
@@ -718,15 +718,15 @@ extern "C" int r4d_rad_dsa_token_score(const RadArgs* a, RadStream s) {
     for (int i = 0; i < 8; ++i)
         if (!a->t[i].data) return R4D_NO(RAD_E_INVAL);
 
-    const long n      = (long)r4d_geti_or(a, "n", 0);
-    const long h      = (long)r4d_geti_or(a, "heads", 0);
-    const long win    = (long)r4d_geti_or(a, "window", -1);
-    const long bs     = (long)r4d_geti_or(a, "block_size", 0);
-    const long seqs_p = (long)r4d_geti_or(a, "seqs", 0);
-    const long part   = (long)r4d_geti_or(a, "row_part", -1);
-    const long M_t    = out.rank >= 2 ? (long)out.shape[0] : 0;
-    const long M_b    = (long)r4d_geti_or(a, "M", M_t);
-    const long M_p    = std::min(M_t, M_b);
+    const long long n      = (long long)r4d_geti_or(a, "n", 0);
+    const long long h      = (long long)r4d_geti_or(a, "heads", 0);
+    const long long win    = (long long)r4d_geti_or(a, "window", -1);
+    const long long bs     = (long long)r4d_geti_or(a, "block_size", 0);
+    const long long seqs_p = (long long)r4d_geti_or(a, "seqs", 0);
+    const long long part   = (long long)r4d_geti_or(a, "row_part", -1);
+    const long long M_t    = out.rank >= 2 ? (long long)out.shape[0] : 0;
+    const long long M_b    = (long long)r4d_geti_or(a, "M", M_t);
+    const long long M_p    = std::min(M_t, M_b);
 
     if (h > 0 && q.rank == 2 && qs.rank == 2 && qs.shape[1] == 1 && gate.rank == 2 &&
         q.shape[0] == gate.shape[0] * h && qs.shape[0] == q.shape[0]) {
@@ -752,9 +752,9 @@ extern "C" int r4d_rad_dsa_token_score(const RadArgs* a, RadStream s) {
     if (cu_part && part < 0) return R4D_NO(RAD_E_INVAL);
     if (cu_part && !is_i32(cu_part)) return R4D_NO(RAD_E_DTYPE);
 
-    const long rows = M_p;
+    const long long rows = M_p;
     if (part > 0 && part > INT_MAX / rows) return R4D_NO(RAD_E_SHAPE);
-    const long row0 = part > 0 ? part * rows : 0;
+    const long long row0 = part > 0 ? part * rows : 0;
 
     if (out.rank != 2 || out.shape[0] < rows || out.shape[1] < 1 ||
         out.shape[1] > INT_MAX - 31 || out.stride[1] != 1 || out.stride[0] < out.shape[1])
@@ -793,10 +793,10 @@ extern "C" int r4d_rad_dsa_token_score(const RadArgs* a, RadStream s) {
 
     const float norm = 1.0f / std::sqrt((float)(h * n));
     TokenScoreMeta m{
-        (long)q.stride[0], (long)q.stride[1], (long)qs.stride[0], (long)qs.stride[1],
-        (long)gate.stride[0], (long)gate.stride[1], (long)cache.stride[0], (long)cache.stride[2],
-        (long)bt.stride[0], (long)bt.stride[1], (long)cu.stride[0], (long)pos.stride[0],
-        (long)out.stride[0], (int)rows, (int)out.shape[1], (int)bt.shape[0], (int)cache.shape[0],
+        (long long)q.stride[0], (long long)q.stride[1], (long long)qs.stride[0], (long long)qs.stride[1],
+        (long long)gate.stride[0], (long long)gate.stride[1], (long long)cache.stride[0], (long long)cache.stride[2],
+        (long long)bt.stride[0], (long long)bt.stride[1], (long long)cu.stride[0], (long long)pos.stride[0],
+        (long long)out.stride[0], (int)rows, (int)out.shape[1], (int)bt.shape[0], (int)cache.shape[0],
         (int)bs, (int)win, (int)row0, norm, 1
     };
     /* A prefill chunk: 16 tiles a block, so the row's queries are staged once a 512 keys. */
@@ -805,7 +805,7 @@ extern "C" int r4d_rad_dsa_token_score(const RadArgs* a, RadStream s) {
     if (cu_part) {
         const int rc = R4D_EMIT(s, dsa_rebase_cu_kernel, dim3(1), dim3(64), 0,
                                 (const int32_t*)cu.data, (int32_t*)cu_part->data,
-                                (long)cu.stride[0], (long)cu_part->stride[0],
+                                (long long)cu.stride[0], (long long)cu_part->stride[0],
                                 (int)cu.shape[0], (int)row0);
         if (rc != RAD_OK) return rc;
     }
@@ -845,13 +845,13 @@ extern "C" int r4d_rad_dsa_token_select(const RadArgs* a, RadStream s) {
         !is_i32(slots) || !is_i32(length))
         return R4D_NO(RAD_E_DTYPE);
 
-    const long M_t    = pos->rank >= 1 ? (long)pos->shape[0] : 0;
-    const long M_p    = (long)r4d_geti_or(a, "M", M_t);
-    const long M      = std::min(M_t, M_p);
-    const long topk   = (long)r4d_geti_or(a, "topk", 0);
-    const long win    = (long)r4d_geti_or(a, "window", -1);
-    const long bs     = (long)r4d_geti_or(a, "block_size", 0);
-    const long seqs_p = (long)r4d_geti_or(a, "seqs", 0);
+    const long long M_t    = pos->rank >= 1 ? (long long)pos->shape[0] : 0;
+    const long long M_p    = (long long)r4d_geti_or(a, "M", M_t);
+    const long long M      = std::min(M_t, M_p);
+    const long long topk   = (long long)r4d_geti_or(a, "topk", 0);
+    const long long win    = (long long)r4d_geti_or(a, "window", -1);
+    const long long bs     = (long long)r4d_geti_or(a, "block_size", 0);
+    const long long seqs_p = (long long)r4d_geti_or(a, "seqs", 0);
     if (M_t < 1 || M_p < 1 || M < 1 || M > 65535 || topk < 1 || win < 0 || bs < 1 || seqs_p < 1)
         return R4D_NO(RAD_E_SHAPE);
 
@@ -870,10 +870,10 @@ extern "C" int r4d_rad_dsa_token_select(const RadArgs* a, RadStream s) {
                    scores->stride[1] != 1 || scores->stride[0] < scores->shape[1]))
         return R4D_NO(RAD_E_SHAPE);
 
-    const long max_tok = bt->shape[1] * bs;
-    const long sc_lim  = scores ? std::min<long>(scores->shape[1], max_tok) : max_tok;
+    const long long max_tok = bt->shape[1] * bs;
+    const long long sc_lim  = scores ? std::min<long long>(scores->shape[1], max_tok) : max_tok;
     int cap = (M <= kSelMaxM) ? select_lds_cap() : 0;
-    if ((long)cap > sc_lim) cap = (int)sc_lim;
+    if ((long long)cap > sc_lim) cap = (int)sc_lim;
 
     return R4D_EMIT(s, dsa_token_select_kernel, dim3((unsigned)M), dim3(kSelThreads),
                     (size_t)cap * sizeof(uint32_t),
@@ -882,17 +882,17 @@ extern "C" int r4d_rad_dsa_token_select(const RadArgs* a, RadStream s) {
                     (const int32_t*)cu->data, (int32_t*)slots->data, (int32_t*)length->data,
                     (int)bt->shape[1], (int)bs, (int)topk, (int)win, (int)bt->shape[0],
                     scores ? (int)scores->shape[1] : 0,
-                    scores ? (long)scores->stride[0] : 0l,
-                    (long)bt->stride[0], (long)bt->stride[1], (long)slots->stride[0],
-                    (long)pos->stride[0], (long)cu->stride[0], (long)length->stride[0], cap);
+                    scores ? (long long)scores->stride[0] : 0ll,
+                    (long long)bt->stride[0], (long long)bt->stride[1], (long long)slots->stride[0],
+                    (long long)pos->stride[0], (long long)cu->stride[0], (long long)length->stride[0], cap);
 }
 
 extern "C" int64_t r4d_rad_mla_attn_sparse_scratch(const RadArgs* a) {
-    const long heads = (long)r4d_geti_or(a, "heads", 0);
-    long rows        = (long)r4d_geti_or(a, "M", 0);
-    if (rows <= 0 && r4d_opt(a, 0)) rows = (long)r4d_opt(a, 0)->shape[0];
+    const long long heads = (long long)r4d_geti_or(a, "heads", 0);
+    long long rows        = (long long)r4d_geti_or(a, "M", 0);
+    if (rows <= 0 && r4d_opt(a, 0)) rows = (long long)r4d_opt(a, 0)->shape[0];
     if (heads < 1 || heads > 64 || rows < 1) return 0;
-    const long cap = std::min(rows, (long)kMlaSplitMaxRows);
+    const long long cap = std::min(rows, (long long)kMlaSplitMaxRows);
     return (int64_t)cap * heads * mla_sparse_splits(heads) * kMlaPart * 4;
 }
 
@@ -906,13 +906,13 @@ extern "C" int r4d_rad_mla_attn_sparse(const RadArgs* a, RadStream s) {
     const RadTensor* out   = r4d_opt(a, 6);
     if (!q || !kv || !slots || !len || !out) return R4D_NO(RAD_E_INVAL);
 
-    const long M_t   = q->rank >= 2 ? (long)q->shape[0] : 0;
-    const long M_p   = (long)r4d_geti_or(a, "M", M_t);
-    const long M     = std::min(M_t, M_p);
-    const long heads = (long)r4d_geti_or(a, "heads", 0);
-    const long L     = (long)r4d_geti_or(a, "latent_dim", 0);
-    const long R     = (long)r4d_geti_or(a, "rope_dim", 0);
-    const long bs    = (long)r4d_geti_or(a, "block_size", 0);
+    const long long M_t   = q->rank >= 2 ? (long long)q->shape[0] : 0;
+    const long long M_p   = (long long)r4d_geti_or(a, "M", M_t);
+    const long long M     = std::min(M_t, M_p);
+    const long long heads = (long long)r4d_geti_or(a, "heads", 0);
+    const long long L     = (long long)r4d_geti_or(a, "latent_dim", 0);
+    const long long R     = (long long)r4d_geti_or(a, "rope_dim", 0);
+    const long long bs    = (long long)r4d_geti_or(a, "block_size", 0);
     const float scale = (float)r4d_getf(a, "scale", 0.0);
     const char* kvd   = r4d_gets(a, "kv_dtype");
 
@@ -930,12 +930,12 @@ extern "C" int r4d_rad_mla_attn_sparse(const RadArgs* a, RadStream s) {
         return R4D_NO(RAD_E_SHAPE);
     if (!std::isfinite(scale) || scale <= 0.0f) return R4D_NO(RAD_E_INVAL);
 
-    long q_r = 0, q_h = 0, qr_r = 0, qr_h = 0, o_r = 0, o_h = 0;
+    long long q_r = 0, q_h = 0, qr_r = 0, qr_h = 0, o_r = 0, o_h = 0;
     if (!parse_head_mat_bf16(q, M, heads, L, &q_r, &q_h)) return R4D_NO(RAD_E_SHAPE);
     if (R > 0 && !parse_head_mat_bf16(qr, M, heads, R, &qr_r, &qr_h)) return R4D_NO(RAD_E_SHAPE);
     if (!parse_head_mat_bf16(out, M, heads, L, &o_r, &o_h)) return R4D_NO(RAD_E_SHAPE);
 
-    const long row_elems = L + R + (i8_kv ? 4 : 0);
+    const long long row_elems = L + R + (i8_kv ? 4 : 0);
     if (kv->rank != 4 || kv->shape[0] < 1 || kv->shape[1] != 1 || kv->shape[2] != bs ||
         kv->shape[3] < row_elems || kv->stride[3] != 1 || kv->stride[2] < row_elems ||
         kv->stride[0] < bs * kv->stride[2])
@@ -947,9 +947,9 @@ extern "C" int r4d_rad_mla_attn_sparse(const RadArgs* a, RadStream s) {
     if (sinks && (sinks->rank != 1 || sinks->shape[0] < heads || sinks->stride[0] < 1))
         return R4D_NO(RAD_E_SHAPE);
 
-    const long sc_slots = (a && a->scratch) ? (long)(a->scratch_bytes / (kMlaPart * 4)) : 0;
+    const long long sc_slots = (a && a->scratch) ? (long long)(a->scratch_bytes / (kMlaPart * 4)) : 0;
     int splits = mla_sparse_splits(heads);
-    if (M * heads * splits > sc_slots) splits = (int)std::max(1l, sc_slots / (M * heads));
+    if (M * heads * splits > sc_slots) splits = (int)std::max(1ll, sc_slots / (M * heads));
 
     MlaSparseMeta m{};
     m.q         = (const uint16_t*)q->data;
@@ -965,19 +965,19 @@ extern "C" int r4d_rad_mla_attn_sparse(const RadArgs* a, RadStream s) {
     m.bs        = (int)bs;
     m.max_sel   = (int)slots->shape[1];
     m.splits    = splits;
-    m.max_slots = (long)kv->shape[0] * bs;
+    m.max_slots = (long long)kv->shape[0] * bs;
     m.q_r       = q_r;
     m.q_h       = q_h;
     m.qr_r      = qr_r;
     m.qr_h      = qr_h;
     m.o_r       = o_r;
     m.o_h       = o_h;
-    m.kv_p      = (long)kv->stride[0];
-    m.kv_t      = (long)kv->stride[2];
-    m.sl_r      = (long)slots->stride[0];
-    m.sl_c      = (long)slots->stride[1];
-    m.ln_s      = (long)len->stride[0];
-    m.sk_s      = sinks ? (long)sinks->stride[0] : 0l;
+    m.kv_p      = (long long)kv->stride[0];
+    m.kv_t      = (long long)kv->stride[2];
+    m.sl_r      = (long long)slots->stride[0];
+    m.sl_c      = (long long)slots->stride[1];
+    m.ln_s      = (long long)len->stride[0];
+    m.sk_s      = sinks ? (long long)sinks->stride[0] : 0ll;
     m.scale     = scale;
 
     const bool has_rope  = R > 0;
@@ -986,10 +986,10 @@ extern "C" int r4d_rad_mla_attn_sparse(const RadArgs* a, RadStream s) {
 
     /* A prefill chunk: one 16/32/48/64-head WMMA workgroup a row (r4d_latent_mqa_wmma.h). */
     const bool kv_ok = i8_kv
-        ? r4d_lmqa::aligned4_b(kv->data, (long)kv->stride[0], (long)kv->stride[2])
-        : r4d_lmqa::aligned16(kv->data, (long)kv->stride[0], (long)kv->stride[2]);
+        ? r4d_lmqa::aligned4_b(kv->data, (long long)kv->stride[0], (long long)kv->stride[2])
+        : r4d_lmqa::aligned16(kv->data, (long long)kv->stride[0], (long long)kv->stride[2]);
     if (M >= r4d_lmqa::kMinRows && r4d_lmqa::heads_ok(heads) &&
-        (long)kv->shape[0] * bs <= INT_MAX &&
+        (long long)kv->shape[0] * bs <= INT_MAX &&
         r4d_lmqa::aligned16(q->data, q_r, q_h) && r4d_lmqa::aligned16(out->data, o_r, o_h) &&
         kv_ok && (!has_rope || r4d_lmqa::aligned16(qr->data, qr_r, qr_h))) {
         auto launch_wmma = [&](auto kv_t) -> int {

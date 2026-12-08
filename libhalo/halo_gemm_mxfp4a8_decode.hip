@@ -200,8 +200,8 @@ __global__ __launch_bounds__(WPW * WAVE32) void mxd_partial_kernel(
 template <bool ABLK>
 __global__ void mxd_reduce_kernel(const float* __restrict__ P, const float* __restrict__ As,
                                   __hip_bfloat16* __restrict__ C, int M, int N, int ldc, int ks) {
-    const long idx = (long)blockIdx.x * blockDim.x + threadIdx.x;
-    if (idx >= (long)M * N) return;
+    const long long idx = (long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (idx >= (long long)M * N) return;
     const int m = (int)(idx / N), n = (int)(idx % N);
     float v = 0.f;
     for (int s = 0; s < ks; ++s) v += P[(size_t)s * M * N + idx];
@@ -306,9 +306,9 @@ static int mxd_run(const RadArgs* a, RadStream s, const GemmOps& g, const MxPart
             for (int sp = 0; sp < ks; ++sp)
                 launch_partial(sp, sp * Ks, Ks,
                                (char*)a->scratch + (size_t)sp * M * np * 4, true);
-            const long elems = M * np;
+            const long long elems = M * np;
             const int threads = 256;
-            const long blocks = (elems + threads - 1) / threads;
+            const long long blocks = (elems + threads - 1) / threads;
             if (ABLK)
                 hipLaunchKernelGGL((mxd_reduce_kernel<true>), (unsigned)blocks, threads, 0, (hipStream_t)s, 
                     (const float*)a->scratch, as_base,

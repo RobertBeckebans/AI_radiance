@@ -20,28 +20,28 @@ __global__ void __launch_bounds__(128) fp8a16_mv_kernel(const uint16_t* __restri
                                                         const uint8_t* __restrict__ w,
                                                         const uint16_t* __restrict__ ws,
                                                         uint16_t* __restrict__ y,
-                                                        int M, int N, long K, int sk, int rb,
-                                                        long a_ld, long w_ld, long sw_ld,
-                                                        long c_ld) {
+                                                        int M, int N, long long K, int sk, int rb,
+                                                        long long a_ld, long long w_ld, long long sw_ld,
+                                                        long long c_ld) {
     const int lane = (int)threadIdx.x & 31;
     const int wave = (int)threadIdx.x >> 5;
     const int n0 = ((int)blockIdx.x * 4 + wave) * rb;
-    const long nchunks = K >> 4;                    /* 16 codes a chunk */
+    const long long nchunks = K >> 4;                    /* 16 codes a chunk */
     for (int r = 0; r < rb; ++r) {
         const int n = n0 + r;
         if (n >= N) return;
-        const uint8_t* wr = w + (long)n * w_ld;
-        const uint16_t* sr = ws + (long)(n >> 7) * sw_ld;
+        const uint8_t* wr = w + (long long)n * w_ld;
+        const uint16_t* sr = ws + (long long)(n >> 7) * sw_ld;
         float acc[8];
 #pragma unroll
         for (int m = 0; m < 8; ++m) acc[m] = 0.0f;
-        for (long c = lane; c < nchunks; c += 32) {
-            const long k0 = c << 4;
+        for (long long c = lane; c < nchunks; c += 32) {
+            const long long k0 = c << 4;
             const float wsc = bf16_to_f32(sr[k0 >> 7]);
             const uint4 wb = *(const uint4*)(wr + k0);
             const uint32_t qw[4] = { wb.x, wb.y, wb.z, wb.w };
             for (int m = 0; m < M; ++m) {
-                const uint16_t* xr = x + (long)m * a_ld + k0;
+                const uint16_t* xr = x + (long long)m * a_ld + k0;
                 const uint4 xb0 = *(const uint4*)xr;          /* elements 0..7  */
                 const uint4 xb1 = *(const uint4*)(xr + 8);    /* elements 8..15 */
                 const uint32_t xp[8] = { xb0.x, xb0.y, xb0.z, xb0.w, xb1.x, xb1.y, xb1.z, xb1.w };
@@ -64,7 +64,7 @@ __global__ void __launch_bounds__(128) fp8a16_mv_kernel(const uint16_t* __restri
             float v = acc[m];
 #pragma unroll
             for (int mask = 16; mask; mask >>= 1) v += __shfl_xor(v, mask);
-            if (lane == 0) y[(long)m * c_ld + n] = f32_to_bf16(v);
+            if (lane == 0) y[(long long)m * c_ld + n] = f32_to_bf16(v);
         }
     }
 }
@@ -114,8 +114,8 @@ extern "C" int halo_rad_gemm_fp8a16_m1(const RadArgs* a, RadStream stream) {
 extern "C" int halo_gemm_fp8a16_nt_m1_block(void) { return 128; }
 extern "C" int halo_gemm_fp8a16_nt_m1_max_m(void) { return 8; }
 
-static int fp8a16_mv_launch(long a, long wq, long ws, long c, int M, int K, int N,
-                            int a_ld, int c_ld, int w_ld, int sw_ld, int rb, long stream) {
+static int fp8a16_mv_launch(long long a, long long wq, long long ws, long long c, int M, int K, int N,
+                            int a_ld, int c_ld, int w_ld, int sw_ld, int rb, long long stream) {
     if (!a || !wq || !ws || !c) return -1;
     if (M <= 0 || K <= 0 || N <= 0) return -2;
     if (M > 8) return -3;
@@ -134,15 +134,15 @@ static int fp8a16_mv_launch(long a, long wq, long ws, long c, int M, int K, int 
     return hipGetLastError() == hipSuccess ? 0 : -6;
 }
 
-extern "C" int halo_gemm_fp8a16_nt_m1(long a, long wq, long ws, long c, int M, int K, int N,
-                                      int w_ld, int sw_ld, int rb, long stream) {
+extern "C" int halo_gemm_fp8a16_nt_m1(long long a, long long wq, long long ws, long long c, int M, int K, int N,
+                                      int w_ld, int sw_ld, int rb, long long stream) {
     if (!a || !wq || !ws || !c) return -1;
     if (M <= 0 || K <= 0 || N <= 0) return -2;
     if (M > 1) return -3;
     return fp8a16_mv_launch(a, wq, ws, c, M, K, N, K, N, w_ld, sw_ld, rb, stream);
 }
 
-extern "C" int halo_gemm_fp8a16_nt_mt(long a, long wq, long ws, long c, int M, int K, int N,
-                                      int a_ld, int c_ld, int w_ld, int sw_ld, long stream) {
+extern "C" int halo_gemm_fp8a16_nt_mt(long long a, long long wq, long long ws, long long c, int M, int K, int N,
+                                      int a_ld, int c_ld, int w_ld, int sw_ld, long long stream) {
     return fp8a16_mv_launch(a, wq, ws, c, M, K, N, a_ld, c_ld, w_ld, sw_ld, 0, stream);
 }

@@ -188,7 +188,7 @@ TEST(base64_round_trips_and_refuses_stray_bytes) {
     for (size_t n : { 0, 1, 2, 3, 4, 5, 999, 1000 }) {
         std::vector<uint8_t> got;
         CHECK(base64_decode(base64_encode(bytes.data(), n), &got));
-        CHECK(got == std::vector<uint8_t>(bytes.begin(), bytes.begin() + (long)n));
+        CHECK(got == std::vector<uint8_t>(bytes.begin(), bytes.begin() + (long long)n));
     }
     std::string e = base64_encode(bytes.data(), 100), spaced;
     for (size_t i = 0; i < e.size(); ++i) { spaced += e[i]; if (i % 7 == 3) spaced += (i % 2 ? "\n" : " "); }

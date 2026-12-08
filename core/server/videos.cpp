@@ -182,7 +182,7 @@ bool parse_ref_name(const std::string& name, gen::VideoRefMedia::Kind* kind, int
         const size_t n = std::strlen(k.pfx);
         if (name.compare(0, n, k.pfx) != 0 || name.size() == n) continue;
         char* e = nullptr;
-        const long v = std::strtol(name.c_str() + n, &e, 10);
+        const long long v = std::strtoll(name.c_str() + n, &e, 10);
         if (*e == '\0' && v >= 1 && v <= 99) { *kind = k.kind; *index = (int32_t)v; return true; }
     }
     return false;

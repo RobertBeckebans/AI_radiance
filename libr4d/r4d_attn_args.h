@@ -118,7 +118,7 @@ static inline int fill_paged_row(const RadArgs* a, R4DArgs* r, int expect_head_d
     r->k_descale   = kds ? (const float*)kds->data : nullptr;
     r->v_descale   = vds ? (const float*)vds->data : nullptr;
     r->q_descale   = nullptr;                 /* the query is bf16 in every variant */
-    r->q_ld        = (long)q_ld;              /* 0: dense */
+    r->q_ld        = (long long)q_ld;              /* 0: dense */
     r->scratch     = a->scratch;
     r->num_seqs    = (int)num_seqs;
     r->cu_q        = ragged ? (const int*)cu->data : nullptr;
@@ -139,8 +139,8 @@ static inline int fill_paged_row(const RadArgs* a, R4DArgs* r, int expect_head_d
     r->head_dim    = (int)head_dim;
     r->block_size  = (int)block_size;
     r->max_blocks  = (int)bt->shape[1];
-    r->kv_block_stride = (long)kv->stride[0];
-    r->kv_head_stride  = (long)kv->stride[1];
+    r->kv_block_stride = (long long)kv->stride[0];
+    r->kv_head_stride  = (long long)kv->stride[1];
     r->window      = (int)r4d_geti_or(a, "window", 0);
     r->causal      = (int)r4d_geti_or(a, "causal", 1);
     r->causal_seq  = nullptr;

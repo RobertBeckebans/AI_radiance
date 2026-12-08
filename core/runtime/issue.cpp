@@ -1242,7 +1242,7 @@ int Ctx::issue_body(rad_op h, const RadOperand* opd, int n_opd, int64_t n) {
         ++io.n;
         if (++dbg_iss_n_ % 200000 == 0) {
             const double w = 200000.0;
-            std::fprintf(stderr, "D issue: %ld issues -- this window: own %.3f us, launch %.3f us "
+            std::fprintf(stderr, "D issue: %lld issues -- this window: own %.3f us, launch %.3f us "
                                  "an issue (%.3f total)\n",
                          dbg_iss_n_, (dbg_iss_own_ - dbg_iss_own_p_) / w,
                          (dbg_iss_lau_ - dbg_iss_lau_p_) / w,
@@ -1266,7 +1266,7 @@ int Ctx::issue_body(rad_op h, const RadOperand* opd, int n_opd, int64_t n) {
                 const OpInfo* oi = (size_t)ord[i].second < plans_.size()
                                        ? plans_[ord[i].second].info : nullptr;
                 std::fprintf(stderr,
-                             "D issue:   %-26s %7ld issues  launch %6.3f us  own %6.3f us  "
+                             "D issue:   %-26s %7lld issues  launch %6.3f us  own %6.3f us  "
                              "(%8.1f us of launch in all)\n",
                              oi ? oi->op.c_str() : "<?>", io.n, io.lau / (double)io.n,
                              io.own / (double)io.n, io.lau);

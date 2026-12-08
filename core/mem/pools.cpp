@@ -1,4 +1,5 @@
 /* pools.cpp -- see pools.h. */
+#include "rad_port.h"
 #include <algorithm>
 #include "mem/pools.h"
 
@@ -27,10 +28,10 @@ public:
         (void)kind;
         if (bytes <= 0) return nullptr;
         int64_t n = align_up(bytes, (int64_t)RAD_ALIGN_POOL);
-        void* p = ::aligned_alloc((size_t)RAD_ALIGN_POOL, (size_t)n);
+        void* p = rad_aligned_alloc((size_t)RAD_ALIGN_POOL, (size_t)n);
         return p;
     }
-    void free(void* p, int kind) override { (void)kind; ::free(p); }
+    void free(void* p, int kind) override { (void)kind; rad_aligned_free(p); }
     const char* name() const override { return "malloc"; }
 };
 

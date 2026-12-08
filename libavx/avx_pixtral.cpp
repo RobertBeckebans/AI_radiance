@@ -1,5 +1,6 @@
 /* Nemotron's text/vision rotary, patch merger and materialized BF16 attention.
  * Separate ops preserve existing rotary, attention and merger contracts. */
+#include <algorithm>
 #include "avx_vec.h"
 #include "avx_common.h"
 

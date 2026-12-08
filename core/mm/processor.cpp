@@ -47,7 +47,7 @@ static bool meta_bool(const RadModelMeta& m, const char* key, bool dflt) {
     if (!v || !*v) return dflt;
     if (!std::strcmp(v, "true")) return true;
     if (!std::strcmp(v, "false")) return false;
-    return std::strtol(v, nullptr, 10) != 0;
+    return std::strtoll(v, nullptr, 10) != 0;
 }
 
 static constexpr float kClipMean[3] = { 0.48145466f, 0.4578275f, 0.40821073f };
@@ -326,7 +326,7 @@ int VisionConfig::from_meta(const RadModelMeta& m, std::string* why) {
         };
         if (patch <= 0) patch = (int32_t)rad_meta_geti(&m, "vision_config.patch_size", 0);
         const double ratio = rad_meta_getf(&m, "downsample_ratio", 0.0);
-        merge = ratio > 0.0 ? (int32_t)std::lround(1.0 / ratio) : 0;
+        merge = ratio > 0.0 ? (int32_t)std::llround(1.0 / ratio) : 0;
         radio_tubelet = (int32_t)meta_geti_any(m, {
             "processor.video_temporal_patch_dim", "video_temporal_patch_size",
             "vision_config.video_temporal_patch_size" }, 0);

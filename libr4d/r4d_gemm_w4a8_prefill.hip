@@ -296,8 +296,8 @@ __global__ __launch_bounds__(WM * WN * 32, 8) void r4d_gemm_w4a8_prefill_kernel(
 }
 
 template <int WM, int WN, int TM, int TN, int OPT, int GSW>
-static void pf_launch(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                      long stream) {
+static void pf_launch(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                      long long stream) {
   constexpr int BM = WM * TM * 16, BN = WN * TN * 16;
   if (N % BN) throw std::runtime_error("r4d gemm_w4a8_prefill: N must be a multiple of BN");
   if (K % R4D_GEMM_W4A8_GROUP) throw std::runtime_error("r4d gemm_w4a8_prefill: K % group");
@@ -308,8 +308,8 @@ static void pf_launch(long a, long ascale, long wq, long ws, long c, int M, int 
                      (__hip_bfloat16*)c, M, K, N);
 }
 
-void r4d_gemm_w4a8_prefill(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                           long stream, int variant) {
+void r4d_gemm_w4a8_prefill(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                           long long stream, int variant) {
 #define PF(...) pf_launch<__VA_ARGS__>(a, ascale, wq, ws, c, M, K, N, stream)
   // The arms tile_bmbn in r4d_rows.cpp lists; 8, 9, 10, 13 and 14 change the tile, the rest are
   // BM 128 x BN 256 with other OPT bits.
@@ -350,7 +350,7 @@ extern "C" int r4d_rad_gemm_w4a8_prefill(const RadArgs* a, RadStream s) {
     R4D_TRY("gemm_w4a8_prefill",
         r4d_gemm_w4a8_prefill(r4d_addr(g.a), r4d_addr(g.ascale), r4d_addr(g.b),
                               r4d_addr(g.bscale), r4d_addr(g.y),
-                              (int)g.M, (int)g.K, (int)g.N, (long)(uintptr_t)s, t->variant));
+                              (int)g.M, (int)g.K, (int)g.N, (long long)(uintptr_t)s, t->variant));
     return RAD_OK;
 }
 

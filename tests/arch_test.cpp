@@ -6170,7 +6170,7 @@ TEST(the_gemma4_e4b_form_writes_image_pad_rows_after_the_per_layer_all_reduce) {
             if (ops[i] == "embed_lookup" && ++seen == 2) break;
         REQUIRE(i + 4 < ops.size());
         const std::vector<std::string> want = { "all_reduce", "fill", "mul_weight", "scatter_rows" };
-        CHECK(std::vector<std::string>(ops.begin() + (long)i + 1, ops.begin() + (long)i + 5) == want);
+        CHECK(std::vector<std::string>(ops.begin() + (long long)i + 1, ops.begin() + (long long)i + 5) == want);
     }
 }
 
@@ -12745,7 +12745,7 @@ TEST(qwen35moe_w8a8_shared_view_preserves_its_producer_and_quant_group) {
                 if (o.w.empty() || !o.w[0]) continue;
                 const std::string& wn = b.weights[o.w[0] - 1].name;
                 if (wn.find("ffn_down_shexp.weight") == std::string::npos) continue;
-                const long layer = std::strtol(wn.c_str() + wn.find("blk.") + 4, nullptr, 10);
+                const long long layer = std::strtoll(wn.c_str() + wn.find("blk.") + 4, nullptr, 10);
                 const bool i8op = o.op == "gemm_nt_q" && pstr(&o, "dtype") == "i8a8h";
                 if (layer < model.n_main) { trunk_views += o.op == "gemm_nt"; trunk_i8 += i8op; }
                 else mtp_i8 += i8op;

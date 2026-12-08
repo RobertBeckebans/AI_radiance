@@ -32,7 +32,7 @@ using namespace rad;
 namespace {
 
 struct Hit {
-    long     piece = -1;
+    long long     piece = -1;
     uint64_t start = WordScanner::npos;
     bool operator==(const Hit& o) const { return piece == o.piece && start == o.start; }
 };
@@ -47,7 +47,7 @@ Hit oracle(const std::vector<std::string>& words, const std::vector<std::string>
             const size_t p = buf.find(w);
             if (p != std::string::npos && p < best) best = p;
         }
-        if (best != WordScanner::npos) return { (long)i, best };
+        if (best != WordScanner::npos) return { (long long)i, best };
     }
     return {};
 }
@@ -56,7 +56,7 @@ Hit scan(const WordScanner& sc, const std::vector<std::string>& pieces) {
     WordScanner::State st;
     for (size_t i = 0; i < pieces.size(); ++i) {
         const uint64_t s = sc.feed(st, pieces[i].data(), pieces[i].size());
-        if (s != WordScanner::npos) return { (long)i, s };
+        if (s != WordScanner::npos) return { (long long)i, s };
     }
     return {};
 }

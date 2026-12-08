@@ -123,9 +123,9 @@ std::vector<std::string> names_from(const RadBuilder& b, const RadCtx& c, size_t
 }
 
 /* The index of the first issue of `name` at or after `from`, or -1. */
-long find_issue(const RadBuilder& b, const RadCtx& c, const std::string& name, size_t from = 0) {
+long long find_issue(const RadBuilder& b, const RadCtx& c, const std::string& name, size_t from = 0) {
     for (size_t i = from; i < c.issues.size(); ++i)
-        if (b.op_of(c.issues[i].op)->op == name) return (long)i;
+        if (b.op_of(c.issues[i].op)->op == name) return (long long)i;
     return -1;
 }
 
@@ -355,10 +355,10 @@ TEST(ernie55_dspark_query_pass_runs_three_stages_and_the_walk_in_order) {
          * mhc_post, mhc_pre_rmsnorm_had_quant_i8g, the latent MoE, mhc_post. */
         for (int s = 0; s < 3; ++s) {
             const auto& st = m.ds.st[s];
-            const long pre = find_issue(b, c, "mhc_pre_rmsnorm_had_quant_i8g", p);
+            const long long pre = find_issue(b, c, "mhc_pre_rmsnorm_had_quant_i8g", p);
             REQUIRE(pre >= 0);
             CHECK_EQ(c.issues[(size_t)pre].op, st.attn_hc.op_pre_nq);
-            const long at = find_issue(b, c, "hca_attn", (size_t)pre);
+            const long long at = find_issue(b, c, "hca_attn", (size_t)pre);
             REQUIRE(at >= 0);
             const RecIssue& ai = c.issues[(size_t)at];
             CHECK_EQ(ai.op, st.hca.op_attn);
@@ -368,15 +368,15 @@ TEST(ernie55_dspark_query_pass_runs_three_stages_and_the_walk_in_order) {
             CHECK_EQ(ai.opd[3].offset, (int64_t)(43 + s));     /* the drafter window's layer */
             CHECK(ai.opd[5].raw != nullptr);                     /* its seqused (raw_used) */
             /* The block's K is stored before the attention reads it. */
-            const long store = find_issue(b, c, "kv_store", (size_t)pre);
+            const long long store = find_issue(b, c, "kv_store", (size_t)pre);
             CHECK(store >= 0 && store < at);
-            const long post = find_issue(b, c, world == 3 ? "ar_mhc_post" : "mhc_post", (size_t)at);
+            const long long post = find_issue(b, c, world == 3 ? "ar_mhc_post" : "mhc_post", (size_t)at);
             REQUIRE(post >= 0);
             CHECK_EQ(c.issues[(size_t)post].op, world == 3 ? m.ds.op_attn_ar_post : st.attn_hc.op_post);
-            const long topk = find_issue(b, c, "router_ernie_topk", (size_t)post);
+            const long long topk = find_issue(b, c, "router_ernie_topk", (size_t)post);
             REQUIRE(topk >= 0);
             CHECK_EQ(c.issues[(size_t)topk].op, st.moe.op_topk);
-            const long fpost = find_issue(b, c, "mhc_post", (size_t)topk);
+            const long long fpost = find_issue(b, c, "mhc_post", (size_t)topk);
             REQUIRE(fpost >= 0);
             CHECK_EQ(c.issues[(size_t)fpost].op, st.ffn_hc.op_post);
             int64_t want_eb = 0, want_ne = 0;

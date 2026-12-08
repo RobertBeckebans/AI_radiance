@@ -72,7 +72,11 @@ int control_vector_discover(const std::string& model_path, const std::string& ar
     if (!arch.empty() && !radiance_home.empty()) {
         size_t at = 0;
         while (at <= radiance_home.size()) {
+#if defined(_WIN32)
+            const size_t colon = radiance_home.find(';', at);
+#else
             const size_t colon = radiance_home.find(':', at);
+#endif
             const std::string home = radiance_home.substr(
                 at, colon == std::string::npos ? std::string::npos : colon - at);
             if (!home.empty())

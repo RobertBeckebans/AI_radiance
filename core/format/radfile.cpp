@@ -772,18 +772,18 @@ void RadWriter::abort() {
 
 /* Other processes holding the file open (/proc/<pid>/fd) or mapped (/proc/<pid>/maps). Processes
  * this user cannot inspect are not counted. */
-static std::vector<long> other_users(dev_t dev, ino_t ino) {
-    std::vector<long> who;
+static std::vector<long long> other_users(dev_t dev, ino_t ino) {
+    std::vector<long long> who;
     DIR* d = ::opendir("/proc");
     if (!d) return who;
-    const long me = (long)::getpid();
+    const long long me = (long long)::getpid();
     while (dirent* e = ::readdir(d)) {
         char* end = nullptr;
-        const long pid = std::strtol(e->d_name, &end, 10);
+        const long long pid = std::strtoll(e->d_name, &end, 10);
         if (!end || *end || pid <= 0 || pid == me) continue;
         bool hit = false;
         char dir[64];
-        std::snprintf(dir, sizeof dir, "/proc/%ld/fd", pid);
+        std::snprintf(dir, sizeof dir, "/proc/%lld/fd", pid);
         if (DIR* f = ::opendir(dir)) {
             while (dirent* x = ::readdir(f)) {
                 if (x->d_name[0] == '.') continue;
@@ -799,7 +799,7 @@ static std::vector<long> other_users(dev_t dev, ino_t ino) {
         }
         if (!hit) {
             char maps[64];
-            std::snprintf(maps, sizeof maps, "/proc/%ld/maps", pid);
+            std::snprintf(maps, sizeof maps, "/proc/%lld/maps", pid);
             if (FILE* m = std::fopen(maps, "r")) {
                 char line[4096];
                 while (!hit && std::fgets(line, sizeof line, m)) {
@@ -841,9 +841,9 @@ int RadWriter::begin_append(const char* path, const RadFile& old) {
         ::close(fd_out_); fd_out_ = -1;
         return RAD_E_STATE;
     }
-    const std::vector<long> who = other_users(st.st_dev, st.st_ino);
+    const std::vector<long long> who = other_users(st.st_dev, st.st_ino);
     if (!who.empty()) {
-        RAD_ERR("%s is open in %zu other process(es), pid %ld first -- a running engine reads its "
+        RAD_ERR("%s is open in %zu other process(es), pid %lld first -- a running engine reads its "
                 "header through its mapping, and extending the file rewrites that header. Stop "
                 "it first.", path, who.size(), who[0]);
         ::close(fd_out_); fd_out_ = -1;
@@ -1392,7 +1392,7 @@ int RadWriter::finish() {
     /* Splice the spill in with copy_file_range (in-kernel, reflinked on btrfs/xfs), falling back
      * to read/write where unsupported (tmpfs, older kernels). The spill is exactly the blob's
      * length. */
-    if (::lseek(fd_spill_, 0, SEEK_SET) < 0) {
+    if (::lseek(fd_spill_, (off_t)0, SEEK_SET) < 0) {
         RAD_ERR("%s: %s", spill_path_.c_str(), std::strerror(errno)); abort(); return RAD_E_IO;
     }
     /* The spill is freed as it is copied. Otherwise the splice needs twice the container's size

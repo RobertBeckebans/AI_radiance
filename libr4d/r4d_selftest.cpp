@@ -862,7 +862,7 @@ static std::vector<int32_t> iota_i32(int64_t n) {
  * R4D_PERF_POINTS when an axis needs the whole ladder. */
 static const size_t kPerfCap = [] {
     const char* e = std::getenv("R4D_PERF_POINTS");
-    const long v = (e && *e) ? std::strtol(e, nullptr, 10) : 0;
+    const long long v = (e && *e) ? std::strtoll(e, nullptr, 10) : 0;
     return (size_t)(v > 0 ? v : 64);
 }();
 
@@ -15573,7 +15573,7 @@ Ref select_ref(const Opd& q, const Opd& k, const Opd* v, const Geo& g, int64_t n
             std::stable_sort(idx.begin(), idx.end(), [&](int a, int b) { return s[a] > s[b]; });
             idx.resize((size_t)f.k);
             std::sort(idx.begin(), idx.end());
-            std::copy(idx.begin(), idx.end(), f.sel.begin() + (long)(((size_t)h * N + (size_t)i) * f.k));
+            std::copy(idx.begin(), idx.end(), f.sel.begin() + (long long)(((size_t)h * N + (size_t)i) * f.k));
         }
     if (!v) return f;
     const std::vector<float> vm = means(*v, g, nh);
@@ -19382,7 +19382,7 @@ static void dsa_score_check(const Plugin& pl, int64_t rows, int64_t blocks, bool
     float max_error = 0;
     for (int64_t r = 0; r < rows; ++r)
         for (int64_t b = 0; b < blocks; ++b) {
-            const long off = r * out.stride[0] + b;
+            const long long off = r * out.stride[0] + b;
             const float want = ((float*)out.data)[off], actual = ((float*)(got.data() + 128))[off];
             const float error = std::fabs(actual - want);
             matches = matches && (actual == want || (std::isfinite(actual) && std::isfinite(want) &&
@@ -19489,7 +19489,7 @@ static void mla_project_check(const Plugin& pl, int64_t rows, int64_t heads, con
             for (int64_t r = 0; r < t.shape[0]; ++r)
                 for (int64_t h = 0; h < (t.rank == 3 ? heads : 1); ++h)
                     for (int64_t d = 0; d < t.shape[t.rank - 1]; ++d) {
-                        const long off = r * t.stride[0] + (t.rank == 3 ? h * t.stride[1] : 0) + d;
+                        const long long off = r * t.stride[0] + (t.rank == 3 ? h * t.stride[1] : 0) + d;
                         const float v =
                             (float)((int)(st_mix32((uint32_t)(r * 7919 + h * 1031 + d + i * 271)) %
                                           2001) -
@@ -19532,7 +19532,7 @@ static void mla_project_check(const Plugin& pl, int64_t rows, int64_t heads, con
             for (int64_t r = 0; r < rows; ++r)
                 for (int64_t h = 0; h < heads; ++h)
                     for (int64_t d = 0; d < t.shape[2]; ++d) {
-                        const long off = r * t.stride[0] + h * t.stride[1] + d;
+                        const long long off = r * t.stride[0] + h * t.stride[1] + d;
                         const float want = h_bf16(((uint16_t*)t.data)[off]),
                                     actual = h_bf16(((uint16_t*)(got.data() + 128))[off]);
                         const float error = std::fabs(actual - want);
@@ -19686,7 +19686,7 @@ static void mla_paged_check(const Plugin& pl, std::vector<int64_t> qlen, std::ve
         for (int64_t r = 0; r < M; ++r)
             for (int64_t h = 0; h < heads; ++h)
                 for (int64_t d = 0; d < L; ++d) {
-                    const long off = r * t.stride[0] + h * t.stride[1] + d;
+                    const long long off = r * t.stride[0] + h * t.stride[1] + d;
                     const float want = h_bf16(((uint16_t*)t.data)[off]),
                                 actual = h_bf16(((uint16_t*)(got.data() + 128))[off]);
                     const float error = std::fabs(actual - want);
@@ -19866,7 +19866,7 @@ static void mla_check(const Plugin& pl, int64_t rows, int64_t heads, int64_t blo
                 for (int64_t a1 = 0; a1 < n1; ++a1)
                     for (int64_t a2 = 0; a2 < n2; ++a2)
                         for (int64_t a3 = 0; a3 < n3; ++a3) {
-                            const long off = r * t.stride[0] + a1 * t.stride[1] + a2 * t.stride[2] +
+                            const long long off = r * t.stride[0] + a1 * t.stride[1] + a2 * t.stride[2] +
                                              a3 * t.stride[3];
                             const float v =
                                 (float)((int)(st_mix32((uint32_t)(((r * n1 + a1) * n2 + a2) * n3 +
@@ -19969,7 +19969,7 @@ static void mla_check(const Plugin& pl, int64_t rows, int64_t heads, int64_t blo
         for (int64_t r = 0; r < rows; ++r)
             for (int64_t h = 0; h < heads; ++h)
                 for (int64_t d = 0; d < 512; ++d) {
-                    const long off = r * out.stride[0] + h * out.stride[1] + d;
+                    const long long off = r * out.stride[0] + h * out.stride[1] + d;
                     const float want = h_bf16(((uint16_t*)out.data)[off]),
                                 actual = h_bf16(((uint16_t*)(got.data() + 128))[off]);
                     const float error = std::fabs(actual - want);
@@ -21777,8 +21777,8 @@ static void quant_act_fp8_check(const Plugin& pl, const char* row_name, int64_t 
     for (int64_t row = 0; row < M; ++row) {
         for (int64_t gi = 0; gi < ngrp; ++gi) {
             const float gs = got_s[row * sp + gi], ws = wnt_s[row * sp + gi];
-            const float stol = ue8m0 ? 0.0f : 1e-6f * (1.0f + std::fabs(ws));
-            if (!std::isfinite(gs) || std::fabs(gs - ws) > stol) ++bad_sc;
+            const float stoll = ue8m0 ? 0.0f : 1e-6f * (1.0f + std::fabs(ws));
+            if (!std::isfinite(gs) || std::fabs(gs - ws) > stoll) ++bad_sc;
         }
         for (int64_t c = 0; c < n; ++c) {
             const uint8_t gq = got_q[row * qp + c], wq = wnt_q[row * qp + c];
@@ -23304,7 +23304,7 @@ static void vocab_perf(const Plugin& pl, const char* spec, int64_t K, int64_t M,
     using namespace r4d_iqr;
     std::vector<std::pair<int, int64_t>> cls;
     for (const char* p = spec; *p;) {
-        const int B = (int)std::strtol(p, (char**)&p, 10);
+        const int B = (int)std::strtoll(p, (char**)&p, 10);
         if (*p != ':') break;
         const int64_t n = std::strtoll(p + 1, (char**)&p, 10);
         cls.emplace_back(B, n);
@@ -24294,7 +24294,7 @@ static bool x12_real(const RadKernelInfo* r, const char* file, long long woff, i
     x.w.resize((size_t)(N * K));
     std::FILE* f = std::fopen(file, "rb");
     if (!f) { ok("x12 real weight", false, std::string("cannot open ") + file); return false; }
-    const bool okread = std::fseek(f, (long)woff, SEEK_SET) == 0 &&
+    const bool okread = std::fseek(f, (long long)woff, SEEK_SET) == 0 &&
                         std::fread(x.w.data(), 2, x.w.size(), f) == x.w.size();
     std::fclose(f);
     if (!okread) { ok("x12 real weight", false, "short read"); return false; }
@@ -27047,7 +27047,7 @@ static void qsa_work_case(const Plugin& pl) {
         if (gnc[(size_t)s] != w2) nc_ok = false;
     }
     bool page_ok = true, pos_ok = true, key_ok = true, pad_ok = true;
-    long from_tail = 0, ring_differs = 0;
+    long long from_tail = 0, ring_differs = 0;
     for (int64_t w = 0; w < W_; ++w) {
         if (w >= (int64_t)want.size()) { if (gp[(size_t)w] != -1) pad_ok = false; continue; }
         const int64_t s = want[(size_t)w].s, b = want[(size_t)w].b;
@@ -27091,7 +27091,7 @@ static void qsa_work_case(const Plugin& pl) {
     bool mc_ok = r->launch(&ar, nullptr) == RAD_OK;
     st_stream_sync(nullptr);
     auto g3 = dget<int32_t>(d_b3, (size_t)W_ * 3);
-    long mc_text = 0;
+    long long mc_text = 0;
     for (int64_t w = 0; w < W_ && mc_ok; ++w) {
         for (int c = 0; c < 3; ++c) {
             int32_t e = 0;
@@ -27120,13 +27120,13 @@ static void qsa_work_case(const Plugin& pl) {
         if (g3[(size_t)(w * 3)] != gb[(size_t)w]) col_ok = false;
         if (g3[(size_t)(w * 3 + 1)] != -777 || g3[(size_t)(w * 3 + 2)] != -777) col_ok = false;
     }
-    std::printf("        M-RoPE: [work, 3] positions %s (%ld from committed text); one column at "
+    std::printf("        M-RoPE: [work, 3] positions %s (%lld from committed text); one column at "
                 "pitch 3 %s\n", mc_ok ? "ok" : "NO", mc_text, col_ok ? "ok" : "NO");
 
     /* `from_tail` requires a straddling block, `ring_differs` that ring and ratio rows differ. */
     const bool pass = page_ok && pos_ok && key_ok && pad_ok && nc_ok && from_tail > 0 &&
                       ring_differs > 0 && !want.empty() && mc_ok && mc_text > 0 && col_ok;
-    std::printf("        %zu blocks (%ld keys from the tail, %ld at a row the old modulus would "
+    std::printf("        %zu blocks (%lld keys from the tail, %lld at a row the old modulus would "
                 "have missed), page %s, pos %s, keys %s, padding %s, nc %s\n", want.size(),
                 from_tail, ring_differs, page_ok ? "ok" : "NO", pos_ok ? "ok" : "NO",
                 key_ok ? "ok" : "NO", pad_ok ? "ok" : "NO", nc_ok ? "ok" : "NO");
@@ -27203,7 +27203,7 @@ static void qsa_tail_store_case(const Plugin& pl) {
         st_memcpy(got[pass].data(), d_tl, got[pass].size() * 2, hipMemcpyDeviceToHost);
     }
 
-    long kept = 0, kept_want = 0;
+    long long kept = 0, kept_want = 0;
     for (size_t i = 0; i < pre.size(); i += (size_t)n) {
         if (got[0][i] == pre[i]) ++kept;
         if (want[i] == pre[i]) ++kept_want;
@@ -27222,7 +27222,7 @@ static void qsa_tail_store_case(const Plugin& pl) {
     const bool match = got[0] == want;
     const bool det = got[0] == got[1];
     const bool pass = match && det && other_ok && kept == kept_want && kept_want > 0;
-    std::printf("        rows %s, untouched %ld of %lld (want %ld), unnamed slots %s, "
+    std::printf("        rows %s, untouched %lld of %lld (want %lld), unnamed slots %s, "
                 "two runs identical %s\n", match ? "ok" : "DIFFER", kept,
                 (long long)(slots * ring), kept_want, other_ok ? "ok" : "WRITTEN",
                 det ? "ok" : "NO");
@@ -28638,7 +28638,7 @@ static void qsa_select_split_one(const Plugin& pl, const char* what, int64_t S, 
     /* A set comparison beside the byte one: a wrong set is a wrong selection, while a right set in
      * another order changes only the attention's summation order. */
     bool set_ok = true;
-    long slots = 0;
+    long long slots = 0;
     long long first = -1;
     for (int64_t m = 0; m < M; ++m) {
         std::vector<int32_t> A(se[0].begin() + (size_t)(m * (topk + 1)),
@@ -28654,7 +28654,7 @@ static void qsa_select_split_one(const Plugin& pl, const char* what, int64_t S, 
     bool nsel_ok = ns[0] == ns[2] && su[0] == su[2];
     const bool pass = split_ran && same && det;
     std::printf("        %lld seq x %lld rows, %lld blocks, scratch %lld B; split vs unsplit %s "
-                "(set %s, nsel/seqused %s, %ld slot(s) differ, first at %lld), "
+                "(set %s, nsel/seqused %s, %lld slot(s) differ, first at %lld), "
                 "two split runs identical %s\n",
                 (long long)S, (long long)per, (long long)nb, (long long)need,
                 same ? "ok" : "DIFFERS",
@@ -28894,14 +28894,14 @@ static void qsa_score_case(const Plugin& pl) {
         }
         return den > 0.0 ? std::sqrt(num / den) : -1.0;
     };
-    long pad = 0, pad_ninf = 0;
+    long long pad = 0, pad_ninf = 0;
     for (size_t i = 0; i < want.size(); ++i)
         if (want[i] <= -1e29) { ++pad; if (got[i] < -1e30f) ++pad_ninf; }
 
     const double r_ok = rel(want), r_ctl = rel(sumrelu);
     const bool pass = r_ok >= 0.0 && r_ok < 1e-5 && r_ctl > 100.0 * r_ok && pad > 0 &&
                       pad_ninf == pad;
-    std::printf("        rel_l2 vs f64: %.3e; sum-then-relu %.3e; %ld padded entries, %ld at "
+    std::printf("        rel_l2 vs f64: %.3e; sum-then-relu %.3e; %lld padded entries, %lld at "
                 "-inf\n", r_ok, r_ctl, pad, pad_ninf);
     ok(what, pass, "rel " + std::to_string(r_ok) + ", control " + std::to_string(r_ctl) +
                    ", padding " + std::to_string(pad_ninf) + "/" + std::to_string(pad));
@@ -28970,7 +28970,7 @@ static void qsa_score_rows_case(const Plugin& pl) {
     auto got = dget<float>(d_o, (size_t)(M * nb));
 
     double num = 0.0, den = 0.0, cnum = 0.0;
-    long pad = 0, pad_ninf = 0, past = 0, past_kept = 0;
+    long long pad = 0, pad_ninf = 0, past = 0, past_kept = 0;
     for (int64_t sq = 0; sq < S; ++sq)
         for (int64_t m = cuh[(size_t)sq]; m < cuh[(size_t)(sq + 1)]; ++m)
             for (int64_t b = 0; b < nb; ++b) {
@@ -28987,8 +28987,8 @@ static void qsa_score_rows_case(const Plugin& pl) {
     const double r_ctl = den > 0.0 ? std::sqrt(cnum / den) : -1.0;
     const bool pass = r_ok >= 0.0 && r_ok < 1e-5 && r_ctl > 100.0 * r_ok && pad > 0 &&
                       pad_ninf == pad && past > 0 && past_kept == past;
-    std::printf("        rel_l2 vs f64: %.3e; every row on sequence 0's table %.3e; %ld padded "
-                "entries, %ld at -inf; %ld past the live count, %ld untouched\n",
+    std::printf("        rel_l2 vs f64: %.3e; every row on sequence 0's table %.3e; %lld padded "
+                "entries, %lld at -inf; %lld past the live count, %lld untouched\n",
                 r_ok, r_ctl, pad, pad_ninf, past, past_kept);
     ok(what, pass, "rel " + std::to_string(r_ok) + ", control " + std::to_string(r_ctl));
 }
@@ -29093,7 +29093,7 @@ static void qsa_block_key_case(const Plugin& pl) {
     bool scatter_ok = r->launch(&a2, nullptr) == RAD_OK;
     st_stream_sync(nullptr);
     auto got2 = dget<uint16_t>(d_o2, (size_t)(store * n));
-    long untouched = 0;
+    long long untouched = 0;
     for (int64_t b = 0; b < M && scatter_ok; ++b) {
         if (pg[(size_t)b] < 0) continue;
         for (int64_t d = 0; d < n; ++d)
@@ -31647,11 +31647,11 @@ static void ar8_perf(const Plugin& pl, int64_t numel, int iters, const char* dty
         const int64_t n16 = n * esz / 16;
         std::printf("  numel %lld (%.0f KiB, %lld 16-byte words)\n", (long long)n, bytes / 1024.0,
                     (long long)n16);
-        long off[W + 1];
+        long long off[W + 1];
         const bool wtd = weighted && n >= ScopedAr8::cur.weights_min;
-        const int64_t sh_max = r4d_ar_shard_table((long)n16, W, wtd ? wts : nullptr, off);
+        const int64_t sh_max = r4d_ar_shard_table((long long)n16, W, wtd ? wts : nullptr, off);
         std::string shards;
-        for (int r = 0; r < W; ++r) shards += fmt(" %ld", off[r + 1] - off[r]);
+        for (int r = 0; r < W; ++r) shards += fmt(" %lld", off[r + 1] - off[r]);
         std::printf("    two-shot shard words by rank:%s\n", shards.c_str());
         for (size_t j = 0; j < rows.size(); ++j) {
             const bool two = ks[j] != 0;
@@ -35592,7 +35592,7 @@ static void attn_prefill_h256_gqa1_check(const Plugin& pl, const std::vector<int
         for (int64_t r = 0; r < M; ++r)
             for (int64_t h = 0; h < heads; ++h)
                 for (int64_t d = 0; d < HD; ++d) {
-                    const long off = r * t.stride[0] + h * t.stride[1] + d;
+                    const long long off = r * t.stride[0] + h * t.stride[1] + d;
                     const float want = h_bf16(((uint16_t*)t.data)[off]);
                     const float actual = h_bf16(((uint16_t*)(got.data() + 128))[off]);
                     const float error = std::fabs(actual - want);
@@ -35715,8 +35715,8 @@ static void attn_prefill_h256_gqa1_chain_check(const Plugin& pl) {
         a.head_dim = HD;
         a.block_size = BS;
         a.max_blocks = s.nblk;
-        a.kv_block_stride = (long)QH * BS * (long)slot; /* the cache is [blk][head] */
-        a.kv_head_stride = BS * (long)slot;
+        a.kv_block_stride = (long long)QH * BS * (long long)slot; /* the cache is [blk][head] */
+        a.kv_head_stride = BS * (long long)slot;
         a.scale = (float)scale;
         a.splits = 1;
         a.max_ctx = s.ctx;
@@ -39724,7 +39724,7 @@ int main(int argc, char** argv) {
         if (i + 1 < argc && argv[i + 1][0] != '-') dst = std::strtoll(argv[++i], nullptr, 0);
     };
     auto opt_int = [&](int& i, int& dst) {
-        if (i + 1 < argc && argv[i + 1][0] != '-') dst = (int)std::strtol(argv[++i], nullptr, 0);
+        if (i + 1 < argc && argv[i + 1][0] != '-') dst = (int)std::strtoll(argv[++i], nullptr, 0);
     };
     auto opt_str = [&](int& i, const char*& dst) {
         if (i + 1 < argc && argv[i + 1][0] != '-') dst = argv[++i];
@@ -39747,7 +39747,7 @@ int main(int argc, char** argv) {
             perf_n = std::strtoll(argv[++i], nullptr, 0);
             perf_k = std::strtoll(argv[++i], nullptr, 0);
             perf_m = std::strtoll(argv[++i], nullptr, 0);
-            perf_iqr = (int)std::strtol(argv[++i], nullptr, 0);
+            perf_iqr = (int)std::strtoll(argv[++i], nullptr, 0);
             opt_int(i, perf_it);
         } else if (!std::strcmp(argv[i], "--perfmxd")) {
             if (!parse_nkm(i, perf_mx)) { usage(); return 2; }
@@ -39804,7 +39804,7 @@ int main(int argc, char** argv) {
                 at = comma + 1;
             }
             if (i + 1 < argc && digits(argv[i + 1])) bench_heads = std::strtoll(argv[++i], nullptr, 0);
-            if (i + 1 < argc && digits(argv[i + 1])) bench_it = (int)std::strtol(argv[++i], nullptr, 0);
+            if (i + 1 < argc && digits(argv[i + 1])) bench_it = (int)std::strtoll(argv[++i], nullptr, 0);
             if (bench_m < 64) { std::fprintf(stderr, "--bench: M under the tile row's floor of 64\n"); return 2; }
             if (bench_heads < 1 || bench_heads > 64 || bench_it < 1) {
                 std::fprintf(stderr, "--bench: heads 1..64, iters > 0\n"); return 2;
@@ -39820,7 +39820,7 @@ int main(int argc, char** argv) {
             mla_blocks = std::strtoll(argv[++i], nullptr, 0);
             mla_heads = std::strtoll(argv[++i], nullptr, 0);
             auto digits = [](const char* t) { return *t && std::strspn(t, "0123456789") == std::strlen(t); };
-            if (i + 1 < argc && digits(argv[i + 1])) mla_it = (int)std::strtol(argv[++i], nullptr, 0);
+            if (i + 1 < argc && digits(argv[i + 1])) mla_it = (int)std::strtoll(argv[++i], nullptr, 0);
             if (i + 1 < argc && argv[i + 1][0] != 0x2d && !digits(argv[i + 1])) mla_fill = argv[++i];
         } else if (!std::strcmp(argv[i], "--mrcheck")) {
             mrc = true; opt_str(i, mr_t);
@@ -39868,7 +39868,7 @@ int main(int argc, char** argv) {
             lo_s = std::strtoll(argv[++i], nullptr, 0);
             lo_pat = argv[++i];
             if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
-                lo_it = (int)std::strtol(argv[++i], nullptr, 0);
+                lo_it = (int)std::strtoll(argv[++i], nullptr, 0);
             while (i + 1 < argc && (!std::strncmp(argv[i + 1], "a=", 2) ||
                                     !std::strncmp(argv[i + 1], "y=", 2))) {
                 const char* v = argv[++i] + 2;
@@ -39950,7 +39950,7 @@ int main(int argc, char** argv) {
         } else if (!std::strcmp(argv[i], "--perfvsa")) {
             vsa_it = 5;
             if (i + 1 < argc && argv[i + 1][0] != '-' && std::strcmp(argv[i + 1], "local"))
-                vsa_it = (int)std::strtol(argv[++i], nullptr, 0);
+                vsa_it = (int)std::strtoll(argv[++i], nullptr, 0);
             if (i + 1 < argc && !std::strcmp(argv[i + 1], "local")) { vsa_local = true; ++i; }
         } else if (!std::strcmp(argv[i], "--perfops")) {
             if (i + 2 >= argc) { usage(); return 2; }
@@ -39967,7 +39967,7 @@ int main(int argc, char** argv) {
             x12_tune_mode = false;
             if (i + 1 < argc && *argv[i + 1] &&
                 std::strspn(argv[i + 1], "0123456789") == std::strlen(argv[i + 1]))
-                x12_it = (int)std::strtol(argv[++i], nullptr, 0);
+                x12_it = (int)std::strtoll(argv[++i], nullptr, 0);
             while (i + 1 < argc && argv[i + 1][0] != '-' && std::strchr(argv[i + 1], ',')) {
                 int w = 0, sk = 0, mb = 0;
                 if (std::sscanf(argv[++i], "%d,%d,%d", &w, &sk, &mb) != 3) { usage(); return 2; }
@@ -39983,7 +39983,7 @@ int main(int argc, char** argv) {
             x12_tune_mode = true;
             if (i + 1 < argc && *argv[i + 1] &&
                 std::strspn(argv[i + 1], "0123456789") == std::strlen(argv[i + 1]))
-                x12_it = (int)std::strtol(argv[++i], nullptr, 0);
+                x12_it = (int)std::strtoll(argv[++i], nullptr, 0);
         } else if (!std::strcmp(argv[i], "--jobs")) {
             if (i + 1 >= argc) { usage(); return 2; }
             jobs = std::atoi(argv[++i]);

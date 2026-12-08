@@ -56,7 +56,7 @@ std::string expected_pcm(const FakeAudioGen& g) {
     for (int32_t k = 0; k < (int32_t)g.order.size(); ++k)
         for (int32_t j = 0; j < g.per_window; ++j) {
             const float v = std::min(1.0f, std::max(-1.0f, FakeAudioGen::sample(k, j)));
-            const int16_t q = (int16_t)std::lrint(v * 32767.0f);
+            const int16_t q = (int16_t)std::llrint(v * 32767.0f);
             out.append((const char*)&q, 2);
         }
     return out;

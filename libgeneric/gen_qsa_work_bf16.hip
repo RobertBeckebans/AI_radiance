@@ -141,10 +141,10 @@ void qsa_work_kernel(QSA_WORK_PARAMS) {
 //   rope   [3][rplane]             i32, optional: this step's rotary components (RadBatch::
 //                                  rope_pos); present, a work item's three components are
 //                                  bpos[w * bstep + 0..2]
-static int gen_qsa_work_bf16_emit(long k, long pos, long cu, long state, long sidx, long bt,
-                                 long stage, long page, long bpos, long nc, int n, int ratio,
+static int gen_qsa_work_bf16_emit(long long k, long long pos, long long cu, long long state, long long sidx, long long bt,
+                                 long long stage, long long page, long long bpos, long long nc, int n, int ratio,
                                  int ring, int seqs, int max_work, int k_ld, int s_slot,
-                                 int s_row, int sidx_ld, int bt_ld, int g_ld, long rope,
+                                 int s_row, int sidx_ld, int bt_ld, int g_ld, long long rope,
                                  int rplane, int bstep, bool wide, RadStream stream, bool chain) {
     if (!k || !pos || !cu || !state || !sidx || !bt || !stage || !page || !bpos || !nc)
         return GEN_NO(RAD_E_INVAL);

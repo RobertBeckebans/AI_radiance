@@ -409,11 +409,11 @@ private:
     bool interval_at(size_t at, int* mn, int* mx, size_t* len) const {
         if (at >= cp_.size() || cp_[at] != '{') return false;
         size_t k = at + 1;
-        long a = -1, b = -1;
-        auto num = [&](long* v) {
+        long long a = -1, b = -1;
+        auto num = [&](long long* v) {
             if (k >= cp_.size() || !is_digit(cp_[k])) return;
-            long x = 0;
-            while (k < cp_.size() && is_digit(cp_[k])) { x = std::min(x * 10 + (long)(cp_[k] - '0'), 100000L); ++k; }
+            long long x = 0;
+            while (k < cp_.size() && is_digit(cp_[k])) { x = std::min(x * 10 + (long long)(cp_[k] - '0'), 100000LL); ++k; }
             *v = x;
         };
         num(&a);

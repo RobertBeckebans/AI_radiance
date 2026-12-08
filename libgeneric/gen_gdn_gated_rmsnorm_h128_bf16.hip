@@ -29,16 +29,16 @@ void gen_gdn_gated_rmsnorm_kernel(const unsigned short* __restrict__ x,
                                   const unsigned short* __restrict__ z,
                                   const float* __restrict__ w,
                                   unsigned short* __restrict__ o,
-                                  long rows, long xrow, long zrow, long orow,
-                                  long zheads, long ztok, float eps)
+                                  long long rows, long long xrow, long long zrow, long long orow,
+                                  long long zheads, long long ztok, float eps)
 {
   const int lane = threadIdx.x & 31, warp = threadIdx.x >> 5;
-  const long r = (long)blockIdx.x * GN_NW + warp;
+  const long long r = (long long)blockIdx.x * GN_NW + warp;
   if (r >= rows) return;
   const int d0 = lane * GN_DPL;
   // The gate may be a column view of a fused [q|k|v|z] projection: within a token the `zheads`
   // gate rows are `zrow` apart and the next token is `ztok` away. zheads <= 0 is the flat case.
-  const long zoff = zheads > 0 ? (r / zheads) * ztok + (r % zheads) * zrow : r * zrow;
+  const long long zoff = zheads > 0 ? (r / zheads) * ztok + (r % zheads) * zrow : r * zrow;
 
   const ushort4 xv = *(const ushort4*)(x + r * xrow + d0);
   float v[GN_DPL] = {bf2f(xv.x), bf2f(xv.y), bf2f(xv.z), bf2f(xv.w)};
@@ -62,8 +62,8 @@ void gen_gdn_gated_rmsnorm_kernel(const unsigned short* __restrict__ x,
 }
 
 extern "C" int gen_gdn_gated_rmsnorm_h128_bf16(const void* x, const void* z, const void* w,
-                                               void* o, long rows, long xrow, long zrow,
-                                               long orow, long zheads, long ztok, int width,
+                                               void* o, long long rows, long long xrow, long long zrow,
+                                               long long orow, long long zheads, long long ztok, int width,
                                                float eps, int act, void* stream)
 {
   if (width != GN_D) return -1;
@@ -140,8 +140,8 @@ extern "C" int gen_rad_gdn_gated_rmsnorm(const RadArgs* a, RadStream s) {
     if (act != 0 && act != 1) return GEN_NO(RAD_E_INVAL);
 
     return GEN_RAW(gen_gdn_gated_rmsnorm_h128_bf16(x->data, z->data, w->data, o->data,
-                                                   (long)rows, (long)xrow, (long)zrow,
-                                                   (long)orow, (long)zheads, (long)ztok,
+                                                   (long long)rows, (long long)xrow, (long long)zrow,
+                                                   (long long)orow, (long long)zheads, (long long)ztok,
                                                    (int)width, eps, act, s));
 }
 

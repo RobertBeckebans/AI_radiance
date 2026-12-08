@@ -137,16 +137,16 @@ __device__ __forceinline__ unsigned long long router_wave_max(unsigned long long
 
 template <int OWN>
 __device__ __forceinline__ int router_sigmoid_row(const float* logits, const float* bias, int* ids,
-                                                  float* weights, long lp, long bp, long ip,
-                                                  long wp, int r, int ne, int k, int norm,
+                                                  float* weights, long long lp, long long bp, long long ip,
+                                                  long long wp, int r, int ne, int k, int norm,
                                                   float factor, int lane) {
     float p[OWN];
     unsigned long long key[OWN];
 #pragma unroll
     for (int i = 0; i < OWN; ++i) {
         const int e = lane + 32 * i, s = e < ne ? e : 0;
-        p[i] = 1.0f / (1.0f + expf(-logits[(long)r * lp + s]));
-        key[i] = e < ne ? router_rank_key(p[i] + bias[(long)s * bp], e) : 0ull;
+        p[i] = 1.0f / (1.0f + expf(-logits[(long long)r * lp + s]));
+        key[i] = e < ne ? router_rank_key(p[i] + bias[(long long)s * bp], e) : 0ull;
     }
     unsigned long long below = ~0ull, mine = 0;
     for (int j = 0; j < k; ++j) {
@@ -171,8 +171,8 @@ __device__ __forceinline__ int router_sigmoid_row(const float* logits, const flo
     for (int j = 0; j < k; ++j) total += __shfl(chosen, j, 32);
     const float mult = norm ? factor / (total + 1e-20f) : factor;
     if (lane < k) {
-        ids[(long)r * ip + lane] = e;
-        weights[(long)r * wp + lane] = chosen * mult;
+        ids[(long long)r * ip + lane] = e;
+        weights[(long long)r * wp + lane] = chosen * mult;
     }
     return e;
 }
@@ -180,7 +180,7 @@ __device__ __forceinline__ int router_sigmoid_row(const float* logits, const flo
 template <int OWN>
 __global__ void __launch_bounds__(128)
     router_group_wave_kernel(const float* logits, const float* bias, int* ids, float* weights,
-                             long lp, long bp, long ip, long wp, int m, int ne, int k, int ng,
+                             long long lp, long long bp, long long ip, long long wp, int m, int ne, int k, int ng,
                              int kg, int norm, float factor) {
     const int lane = threadIdx.x & 31, r = blockIdx.x * 4 + (threadIdx.x >> 5);
     if (r >= m) return;
@@ -189,8 +189,8 @@ __global__ void __launch_bounds__(128)
 #pragma unroll
     for (int i = 0; i < OWN; ++i) {
         const int e = lane + 32 * i, s = e < ne ? e : 0;
-        p[i] = 1.0f / (1.0f + expf(-logits[(long)r * lp + s]));
-        rank[i] = e < ne ? p[i] + bias[(long)s * bp] : -INFINITY;
+        p[i] = 1.0f / (1.0f + expf(-logits[(long long)r * lp + s]));
+        rank[i] = e < ne ? p[i] + bias[(long long)s * bp] : -INFINITY;
     }
     float group = -INFINITY;
     for (int g = 0; g < ng; ++g) {
@@ -254,15 +254,15 @@ __global__ void __launch_bounds__(128)
     for (int j = 0; j < k; ++j) total += __shfl(chosen, j, 32);
     const float mult = norm ? factor / (total + 1e-20f) : factor;
     if (lane < k) {
-        ids[(long)r * ip + lane] = e;
-        weights[(long)r * wp + lane] = chosen * mult;
+        ids[(long long)r * ip + lane] = e;
+        weights[(long long)r * wp + lane] = chosen * mult;
     }
 }
 
 template <int OWN, class CH = GenUnchained>
 __global__ void __launch_bounds__(128)
     router_sigmoid_wave_kernel(const float* logits, const float* bias, int* ids, float* weights,
-                               long lp, long bp, long ip, long wp, int m, int ne, int k, int norm,
+                               long long lp, long long bp, long long ip, long long wp, int m, int ne, int k, int norm,
                                float factor) {
     if (CH::on) gen_chain_wait();
     const int lane = threadIdx.x & 31, r = blockIdx.x * 4 + (threadIdx.x >> 5);
@@ -276,7 +276,7 @@ template <int OWN, uint32_t NW, bool INV, class CH = GenUnchained>
 __global__ void __launch_bounds__(NW * 32)
     router_sigmoid_scatter_kernel(const float* logits, const float* bias, int* ids, float* weights,
                                   int32_t* sorted, int32_t* off, int32_t* cnt, uint16_t* gate,
-                                  int32_t* inv, long lp, long bp, long ip, long wp, long gp, int m,
+                                  int32_t* inv, long long lp, long long bp, long long ip, long long wp, long long gp, int m,
                                   int ne, int n_local, int k, int norm, float factor, int base,
                                   Protect prot) {
     if (CH::on) gen_chain_wait();
@@ -289,7 +289,7 @@ __global__ void __launch_bounds__(NW * 32)
         if (lane < k)
             sl.e[r * k + lane] =
                 e >= 0 && e < n_local ? sort_place(e, (uint32_t)n_local, prot) : -1;
-        if (gate && !lane) gate[(long)r * gp] = f32_to_bf16(1.0f);
+        if (gate && !lane) gate[(long long)r * gp] = f32_to_bf16(1.0f);
     }
     __syncthreads();
     scatter_small_place<NW, INV>(sorted, off, cnt, (uint32_t)(m * k), (uint32_t)n_local, sl, inv);
@@ -299,17 +299,17 @@ __global__ void __launch_bounds__(NW * 32)
 template <int OWN>
 __device__ __forceinline__ int router_ernie_row(const float* logits, const float* bias,
                                                 const float* scale, int* ids, float* weights,
-                                                long lp, long bp, long sp, long ip, long wp,
+                                                long long lp, long long bp, long long sp, long long ip, long long wp,
                                                 int r, int ne, int k, int norm, int lane) {
     float p[OWN];
     unsigned long long key[OWN];
 #pragma unroll
     for (int i = 0; i < OWN; ++i) {
         const int e = lane + 32 * i, s = e < ne ? e : 0;
-        const float l0 = logits[(long)r * lp + s];
-        const float l1 = logits[(long)r * lp + ne + s];
+        const float l0 = logits[(long long)r * lp + s];
+        const float l1 = logits[(long long)r * lp + ne + s];
         p[i] = 1.0f / (1.0f + expf(-l0)) + 1.0f / (1.0f + expf(-l1));
-        key[i] = e < ne ? router_rank_key(p[i] + bias[(long)s * bp], e) : 0ull;
+        key[i] = e < ne ? router_rank_key(p[i] + bias[(long long)s * bp], e) : 0ull;
     }
     unsigned long long below = ~0ull, mine = 0;
     for (int j = 0; j < k; ++j) {
@@ -334,8 +334,8 @@ __device__ __forceinline__ int router_ernie_row(const float* logits, const float
     for (int j = 0; j < k; ++j) total += __shfl(chosen, j, 32);
     if (lane < k) {
         const float base = norm ? chosen / (total + 1e-20f) : chosen;
-        ids[(long)r * ip + lane] = e;
-        weights[(long)r * wp + lane] = base * scale[(long)e * sp];
+        ids[(long long)r * ip + lane] = e;
+        weights[(long long)r * wp + lane] = base * scale[(long long)e * sp];
     }
     return e;
 }
@@ -343,7 +343,7 @@ __device__ __forceinline__ int router_ernie_row(const float* logits, const float
 template <int OWN, class CH>
 __global__ void __launch_bounds__(128)
     router_ernie_wave_kernel(const float* logits, const float* bias, const float* scale, int* ids,
-                             float* weights, long lp, long bp, long sp, long ip, long wp, int m,
+                             float* weights, long long lp, long long bp, long long sp, long long ip, long long wp, int m,
                              int ne, int k, int norm) {
     if (CH::on) gen_chain_wait();
     const int lane = threadIdx.x & 31, r = blockIdx.x * 4 + (threadIdx.x >> 5);
@@ -358,8 +358,8 @@ template <int OWN, uint32_t NW, bool INV, class CH = GenUnchained>
 __global__ void __launch_bounds__(NW * 32)
     router_ernie_scatter_kernel(const float* logits, const float* bias, const float* scale,
                                 int* ids, float* weights, int32_t* sorted, int32_t* off,
-                                int32_t* cnt, int32_t* inv, long lp, long bp, long sp, long ip,
-                                long wp, int m, int ne, int n_local, int k, int norm, int base,
+                                int32_t* cnt, int32_t* inv, long long lp, long long bp, long long sp, long long ip,
+                                long long wp, int m, int ne, int n_local, int k, int norm, int base,
                                 Protect prot) {
     if (CH::on) gen_chain_wait();
     __shared__ ScatterLds<NW> sl;
@@ -379,19 +379,19 @@ __global__ void __launch_bounds__(NW * 32)
 }
 
 __device__ __forceinline__ int router_ernie_block_row(
-    const float* logits, const float* bias, const float* scale, int* ids, float* weights, long lp,
-    long bp, long sp, long ip, long wp, int r, int ne, int k, int norm, int tid, int lane,
+    const float* logits, const float* bias, const float* scale, int* ids, float* weights, long long lp,
+    long long bp, long long sp, long long ip, long long wp, int r, int ne, int k, int norm, int tid, int lane,
     int wid, unsigned long long (*s_best)[8], float* s_chosen) {
     const int e0 = tid, e1 = tid + 256;
     const int s0 = e0 < ne ? e0 : 0, s1 = e1 < ne ? e1 : 0;
-    const float l00 = logits[(long)r * lp + s0];
-    const float l01 = logits[(long)r * lp + ne + s0];
+    const float l00 = logits[(long long)r * lp + s0];
+    const float l01 = logits[(long long)r * lp + ne + s0];
     const float p0 = 1.0f / (1.0f + expf(-l00)) + 1.0f / (1.0f + expf(-l01));
-    const unsigned long long key0 = e0 < ne ? router_rank_key(p0 + bias[(long)s0 * bp], e0) : 0ull;
-    const float l10 = logits[(long)r * lp + s1];
-    const float l11 = logits[(long)r * lp + ne + s1];
+    const unsigned long long key0 = e0 < ne ? router_rank_key(p0 + bias[(long long)s0 * bp], e0) : 0ull;
+    const float l10 = logits[(long long)r * lp + s1];
+    const float l11 = logits[(long long)r * lp + ne + s1];
     const float p1 = 1.0f / (1.0f + expf(-l10)) + 1.0f / (1.0f + expf(-l11));
-    const unsigned long long key1 = e1 < ne ? router_rank_key(p1 + bias[(long)s1 * bp], e1) : 0ull;
+    const unsigned long long key1 = e1 < ne ? router_rank_key(p1 + bias[(long long)s1 * bp], e1) : 0ull;
 
     unsigned long long below = ~0ull;
     int mine_e = 0;
@@ -416,8 +416,8 @@ __device__ __forceinline__ int router_ernie_block_row(
         for (int j = 0; j < k; ++j) total += s_chosen[j];
         if (tid < k) {
             const float base = norm ? s_chosen[tid] / (total + 1e-20f) : s_chosen[tid];
-            ids[(long)r * ip + tid] = mine_e;
-            weights[(long)r * wp + tid] = base * scale[(long)mine_e * sp];
+            ids[(long long)r * ip + tid] = mine_e;
+            weights[(long long)r * wp + tid] = base * scale[(long long)mine_e * sp];
         }
     }
     return mine_e;
@@ -426,7 +426,7 @@ __device__ __forceinline__ int router_ernie_block_row(
 template <class CH>
 __global__ void __launch_bounds__(256)
     router_ernie_block_kernel(const float* logits, const float* bias, const float* scale, int* ids,
-                              float* weights, long lp, long bp, long sp, long ip, long wp, int ne,
+                              float* weights, long long lp, long long bp, long long sp, long long ip, long long wp, int ne,
                               int k, int norm) {
     if (CH::on) gen_chain_wait();
     __shared__ unsigned long long s_best[32][8];
@@ -442,8 +442,8 @@ template <bool INV, class CH = GenUnchained>
 __global__ void __launch_bounds__(256)
     router_ernie_block_scatter_kernel(const float* logits, const float* bias, const float* scale,
                                       int* ids, float* weights, int32_t* sorted, int32_t* off,
-                                      int32_t* cnt, int32_t* inv, long lp, long bp, long sp,
-                                      long ip, long wp, int ne, int n_local, int k, int norm,
+                                      int32_t* cnt, int32_t* inv, long long lp, long long bp, long long sp,
+                                      long long ip, long long wp, int ne, int n_local, int k, int norm,
                                       int base, Protect prot) {
     if (CH::on) gen_chain_wait();
     __shared__ ScatterLds<8u> sl;
@@ -591,7 +591,7 @@ constexpr uint32_t scatter_waves(uint32_t M) { return M <= 8 ? 8u : M <= 16 ? 16
 extern "C" int gen_rad_router_sigmoid_topk(const RadArgs* a, RadStream stream) {
     if (!a || a->n_t < 4) return RAD_E_INVAL;
     const auto &lg = a->t[0], &bias = a->t[1], &ids = a->t[2], &w = a->t[3];
-    const long ne = gen_geti_or(a, "n_expert", 0), k = gen_geti_or(a, "top_k", 0);
+    const long long ne = gen_geti_or(a, "n_expert", 0), k = gen_geti_or(a, "top_k", 0);
     const float factor = (float)gen_getf(a, "route_scale", 0);
     if (lg.dtype != RAD_F32 || bias.dtype != RAD_F32 || ids.dtype != RAD_I32 || w.dtype != RAD_F32)
         return RAD_E_DTYPE;
@@ -626,7 +626,7 @@ extern "C" int gen_rad_router_sigmoid_topk(const RadArgs* a, RadStream stream) {
 extern "C" int gen_rad_router_sigmoid_group_topk(const RadArgs* a, RadStream stream) {
     if (!a || a->n_t < 4) return RAD_E_INVAL;
     const auto &lg = a->t[0], &bias = a->t[1], &ids = a->t[2], &w = a->t[3];
-    const long ne = gen_geti_or(a, "n_expert", 0), k = gen_geti_or(a, "top_k", 0),
+    const long long ne = gen_geti_or(a, "n_expert", 0), k = gen_geti_or(a, "top_k", 0),
                ng = gen_geti_or(a, "n_group", 0), kg = gen_geti_or(a, "topk_group", 0);
     const float factor = (float)gen_getf(a, "route_scale", 0);
     if (lg.dtype != RAD_F32 || bias.dtype != RAD_F32 || ids.dtype != RAD_I32 || w.dtype != RAD_F32)
@@ -656,7 +656,7 @@ extern "C" int gen_rad_router_sigmoid_group_topk(const RadArgs* a, RadStream str
 extern "C" int gen_rad_router_ernie_topk(const RadArgs* a, RadStream stream) {
     if (!a || a->n_t < 5) return RAD_E_INVAL;
     const auto &lg = a->t[0], &bias = a->t[1], &sc = a->t[2], &ids = a->t[3], &w = a->t[4];
-    const long ne = gen_geti_or(a, "n_expert", 0), k = gen_geti_or(a, "top_k", 0);
+    const long long ne = gen_geti_or(a, "n_expert", 0), k = gen_geti_or(a, "top_k", 0);
     if (lg.dtype != RAD_F32 || bias.dtype != RAD_F32 || sc.dtype != RAD_F32 ||
         ids.dtype != RAD_I32 || w.dtype != RAD_F32)
         return RAD_E_DTYPE;
@@ -701,8 +701,8 @@ extern "C" int gen_rad_router_ernie_topk_scatter(const RadArgs* a, RadStream str
     const auto &lg = a->t[0], &bias = a->t[1], &sc = a->t[2], &ids = a->t[3], &w = a->t[4];
     const RadTensor *sorted = &a->t[5], *off = &a->t[6], *cnt = &a->t[7];
     const RadTensor* inv = a->n_t > 8 ? gen_opt(a, 8) : nullptr;
-    const long ne = gen_geti_or(a, "n_expert", 0), k = gen_geti_or(a, "top_k", 0);
-    const long nl = gen_geti_or(a, "n_local", ne), base = gen_geti_or(a, "expert_base", 0);
+    const long long ne = gen_geti_or(a, "n_expert", 0), k = gen_geti_or(a, "top_k", 0);
+    const long long nl = gen_geti_or(a, "n_local", ne), base = gen_geti_or(a, "expert_base", 0);
     if (lg.dtype != RAD_F32 || bias.dtype != RAD_F32 || sc.dtype != RAD_F32 ||
         ids.dtype != RAD_I32 || w.dtype != RAD_F32 || sorted->dtype != RAD_I32 ||
         off->dtype != RAD_I32 || cnt->dtype != RAD_I32 || (inv && inv->dtype != RAD_I32))
@@ -716,8 +716,8 @@ extern "C" int gen_rad_router_ernie_topk_scatter(const RadArgs* a, RadStream str
         lg.stride[0] < 2 * ne || ids.stride[0] < k || w.stride[0] < k || bias.stride[0] < 1 ||
         sc.stride[0] < 1)
         return RAD_E_SHAPE;
-    const long m = lg.shape[0], T = m * k;
-    if (T > (long)kScatterSmall || nl < 1 || nl > ne || base < 0 || base + nl > ne ||
+    const long long m = lg.shape[0], T = m * k;
+    if (T > (long long)kScatterSmall || nl < 1 || nl > ne || base < 0 || base + nl > ne ||
         !gen_contig(sorted) || !gen_contig(off) || !gen_contig(cnt) || gen_numel(sorted) < T ||
         gen_numel(off) < nl + 1 || gen_numel(cnt) < nl ||
         (inv && (!gen_contig(inv) || gen_numel(inv) < T)))
@@ -776,8 +776,8 @@ extern "C" int gen_rad_router_sigmoid_topk_scatter(const RadArgs* a, RadStream s
     const RadTensor *sorted = &a->t[4], *off = &a->t[5], *cnt = &a->t[6];
     const RadTensor* gate = a->n_t > 7 ? gen_opt(a, 7) : nullptr;
     const RadTensor* inv  = a->n_t > 8 ? gen_opt(a, 8) : nullptr;
-    const long ne = gen_geti_or(a, "n_expert", 0), k = gen_geti_or(a, "top_k", 0);
-    const long nl = gen_geti_or(a, "n_local", ne), base = gen_geti_or(a, "expert_base", 0);
+    const long long ne = gen_geti_or(a, "n_expert", 0), k = gen_geti_or(a, "top_k", 0);
+    const long long nl = gen_geti_or(a, "n_local", ne), base = gen_geti_or(a, "expert_base", 0);
     const float factor = (float)gen_getf(a, "route_scale", 0);
     if (lg.dtype != RAD_F32 || bias.dtype != RAD_F32 || ids.dtype != RAD_I32 ||
         w.dtype != RAD_F32 || sorted->dtype != RAD_I32 || off->dtype != RAD_I32 ||
@@ -792,8 +792,8 @@ extern "C" int gen_rad_router_sigmoid_topk_scatter(const RadArgs* a, RadStream s
         ids.stride[1] != 1 || w.stride[1] != 1 || lg.stride[0] < ne || ids.stride[0] < k ||
         w.stride[0] < k || bias.stride[0] < 1)
         return RAD_E_SHAPE;
-    const long m = lg.shape[0], T = m * k;
-    if (T > (long)kScatterSmall || nl < 1 || nl > ne || base < 0 || base + nl > ne ||
+    const long long m = lg.shape[0], T = m * k;
+    if (T > (long long)kScatterSmall || nl < 1 || nl > ne || base < 0 || base + nl > ne ||
         !gen_contig(sorted) || !gen_contig(off) || !gen_contig(cnt) || gen_numel(sorted) < T ||
         gen_numel(off) < nl + 1 || gen_numel(cnt) < nl ||
         (inv && (!gen_contig(inv) || gen_numel(inv) < T)))
@@ -815,7 +815,7 @@ extern "C" int gen_rad_router_sigmoid_topk_scatter(const RadArgs* a, RadStream s
                     (int*)ids.data, (float*)w.data, (int32_t*)sorted->data, (int32_t*)off->data,   \
                     (int32_t*)cnt->data, gate ? (uint16_t*)gate->data : (uint16_t*)nullptr,        \
                     inv ? (int32_t*)inv->data : (int32_t*)nullptr, lg.stride[0], bias.stride[0],   \
-                    ids.stride[0], w.stride[0], (long)gp, (int)m, (int)ne, (int)nl, (int)k, norm,  \
+                    ids.stride[0], w.stride[0], (long long)gp, (int)m, (int)ne, (int)nl, (int)k, norm,  \
                     factor, (int)base, prot)
 #define GEN_RSS(OWN, NW)                                                                           \
     do {                                                                                           \

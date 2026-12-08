@@ -664,7 +664,7 @@ const char* anthropic_stop_reason(const OaiRequest& r, Finish f, const std::stri
         case Finish::StopString: {
             /* A client stop sequence is stop_sequence; the format's end-of-turn marker is
              * end_turn. */
-            const auto end = r.stop.begin() + (long)std::min(r.n_client_stops, r.stop.size());
+            const auto end = r.stop.begin() + (long long)std::min(r.n_client_stops, r.stop.size());
             if (!stop_word.empty() && std::find(r.stop.begin(), end, stop_word) != end)
                 return "stop_sequence";
             return "end_turn";

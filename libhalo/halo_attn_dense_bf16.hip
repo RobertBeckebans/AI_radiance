@@ -109,7 +109,7 @@ void halo_attn_dense_kernel(const uint16_t* __restrict__ gq, const uint16_t* __r
     frag16 qf[NKS];
     {
         const int qrow = live ? qpos : slen - 1;
-        const uint16_t* qp = gq + (long)(s0 + qrow) * q_ld + (long)hq * HD + dp * HDP;
+        const uint16_t* qp = gq + (long long)(s0 + qrow) * q_ld + (long long)hq * HD + dp * HDP;
         #pragma unroll
         for (int t = 0; t < NKS; ++t) {
             const uint4 u0 = *(const uint4*)(qp + 16 * t);
@@ -130,8 +130,8 @@ void halo_attn_dense_kernel(const uint16_t* __restrict__ gq, const uint16_t* __r
     for (int t = 0; t < NKS; ++t) acc[t] = (v8f){0, 0, 0, 0, 0, 0, 0, 0};
 
     const int vj = tid & 7, lgi = tid >> 3;
-    const uint16_t* kbase = gk + (long)kvh * HD;
-    const uint16_t* vbase = gv + (long)kvh * HD;
+    const uint16_t* kbase = gk + (long long)kvh * HD;
+    const uint16_t* vbase = gv + (long long)kvh * HD;
 
     const int ntiles = (ke - kb + TILE - 1) / TILE;
     for (int ti = 0; ti < ntiles; ++ti) {
@@ -152,7 +152,7 @@ void halo_attn_dense_kernel(const uint16_t* __restrict__ gq, const uint16_t* __r
             if (KITEMS % NTHR == 0 || i < KITEMS) {
                 const int key = i / DG, gg = i % DG;
                 const int kk = (k0 + key < ke) ? k0 + key : ke - 1;
-                kr[p] = *(const uint4*)(kbase + (long)(s0 + kk) * k_ld + gg * 8);
+                kr[p] = *(const uint4*)(kbase + (long long)(s0 + kk) * k_ld + gg * 8);
             }
         }
         // V transposed on load: a group's eight lanes name eight key rows at the same eight dims,
@@ -164,7 +164,7 @@ void halo_attn_dense_kernel(const uint16_t* __restrict__ gq, const uint16_t* __r
                 const int kg = u % KGRP, dg = u / KGRP;
                 const int kk0 = k0 + kg * 8 + vj;
                 const int kk = (kk0 < ke) ? kk0 : ke - 1;
-                vr[r] = __builtin_bit_cast(uint4, load_tr_b128(vbase + (long)(s0 + kk) * v_ld +
+                vr[r] = __builtin_bit_cast(uint4, load_tr_b128(vbase + (long long)(s0 + kk) * v_ld +
                                                                dg * 8));
             }
         }
@@ -302,7 +302,7 @@ void halo_attn_dense_kernel(const uint16_t* __restrict__ gq, const uint16_t* __r
     if (!live) return;
     const float ls = l_i + swap16(l_i);
     const float inv = (ls > 0.0f) ? (1.0f / ls) : 0.0f;
-    uint16_t* op = go + (long)(s0 + qpos) * o_ld + (long)hq * HD + dp * HDP;
+    uint16_t* op = go + (long long)(s0 + qpos) * o_ld + (long long)hq * HD + dp * HDP;
     // gfx1151: element e of the accumulator is head dim 2*e + (lane>>4), one value a lane, so
     // the store is a scatter of eight 16-bit values rather than one 16-byte write.
     #pragma unroll

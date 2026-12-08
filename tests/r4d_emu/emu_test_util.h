@@ -145,7 +145,7 @@ inline int launch(int (*fn)(const RadArgs*, RadStream), std::vector<RadTensor> t
 inline bool close(const char* what, const std::vector<double>& ref,
                   const std::vector<float>& got, double tol, int width = 44) {
     double se = 0, sr = 0, worst = 0, scale = 1e-30;
-    long nan = 0;
+    long long nan = 0;
     for (double r : ref) scale = std::max(scale, std::fabs(r));
     for (size_t i = 0; i < ref.size(); ++i) {
         if (std::isnan(got[i])) { ++nan; continue; }
@@ -156,7 +156,7 @@ inline bool close(const char* what, const std::vector<double>& ref,
     }
     const double rel = std::sqrt(se / std::max(sr, 1e-30));
     const bool ok = nan == 0 && rel < tol && worst < 8 * tol;
-    std::printf("  %-*s rel_l2 %.2e  worst %.2e  nan %ld  %s\n",
+    std::printf("  %-*s rel_l2 %.2e  worst %.2e  nan %lld  %s\n",
                 width, what, rel, worst, nan, ok ? "PASS" : "FAIL");
     return ok;
 }

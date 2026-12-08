@@ -562,7 +562,7 @@ inline std::string pcm16(int32_t rate, int ms, bool tone, int64_t* phase = nullp
     std::string b;
     for (int64_t i = 0; i < n; ++i, ++at) {
         const double v = tone ? 0.5 * std::sin(2.0 * M_PI * 440.0 * (double)at / rate) : 0.0;
-        const int16_t x = (int16_t)std::lround(v * 32767.0);
+        const int16_t x = (int16_t)std::llround(v * 32767.0);
         b.push_back((char)(x & 0xff));
         b.push_back((char)((x >> 8) & 0xff));
     }

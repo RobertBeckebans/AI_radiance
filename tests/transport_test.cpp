@@ -214,7 +214,7 @@ Reply read_reply(int fd, bool head_only = false) {
         for (;;) {
             while (buf.find("\r\n") == std::string::npos)
                 if (!fill()) return r;
-            const size_t n = std::strtoul(buf.c_str(), nullptr, 16);
+            const size_t n = std::strtoull(buf.c_str(), nullptr, 16);
             buf.erase(0, buf.find("\r\n") + 2);
             while (buf.size() < n + 2)
                 if (!fill()) return r;
@@ -223,7 +223,7 @@ Reply read_reply(int fd, bool head_only = false) {
             if (n == 0) break;
         }
     } else {
-        const size_t n = std::strtoul(r.header("Content-Length").c_str(), nullptr, 10);
+        const size_t n = std::strtoull(r.header("Content-Length").c_str(), nullptr, 10);
         while (buf.size() < n)
             if (!fill()) return r;
         r.body = buf.substr(0, n);

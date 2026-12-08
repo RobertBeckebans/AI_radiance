@@ -72,15 +72,15 @@ static inline int seqs_of(const RadTensor* cu, int* out) {
 
 template <int HPB, int ABF16, typename WT>
 __global__ __launch_bounds__(HPB * 32)
-void gen_gdn_conv_prep_kernel(const unsigned short* __restrict__ x, long xpitch,
+void gen_gdn_conv_prep_kernel(const unsigned short* __restrict__ x, long long xpitch,
                               const WT* __restrict__ wgt,
                               const unsigned short* __restrict__ bias,
                               unsigned short* __restrict__ cstate,
-                              long cs_seq, long cs_dim, long cs_tok,
-                              const int* __restrict__ cache_idx, long ci_stride,
+                              long long cs_seq, long long cs_dim, long long cs_tok,
+                              const int* __restrict__ cache_idx, long long ci_stride,
                               const void* __restrict__ has_init, int hi_i32,
                               const void* __restrict__ av, const void* __restrict__ bv,
-                              long ab_stride,
+                              long long ab_stride,
                               const float* __restrict__ A_log, const float* __restrict__ dt_bias,
                               unsigned short* __restrict__ q, unsigned short* __restrict__ k,
                               unsigned short* __restrict__ v,
@@ -226,10 +226,10 @@ void gen_gdn_conv_prep_kernel(const unsigned short* __restrict__ x, long xpitch,
 
 template <typename WT>
 static int cp_prep_launch(
-    const void* x, long xpitch, const void* wgt, const void* bias, void* cstate,
-    long cs_seq, long cs_dim, long cs_tok, const void* cache_idx, long ci_stride,
+    const void* x, long long xpitch, const void* wgt, const void* bias, void* cstate,
+    long long cs_seq, long long cs_dim, long long cs_tok, const void* cache_idx, long long ci_stride,
     const void* has_init, int hi_i32,
-    const void* a, const void* b, long ab_stride, int ab_is_bf16, const void* A_log,
+    const void* a, const void* b, long long ab_stride, int ab_is_bf16, const void* A_log,
     const void* dt_bias, void* q, void* k, void* v, void* g, void* beta, const void* cu,
     int N, int T, int H, int Hg, int K, int V, int width, float softplus_thr, void* stream)
 {
@@ -263,12 +263,12 @@ static int cp_prep_launch(
 
 template <int HPB, typename WT>
 __global__ __launch_bounds__(HPB * 32)
-void gen_gdn_conv_update_kernel(const unsigned short* __restrict__ x, long xpitch,
+void gen_gdn_conv_update_kernel(const unsigned short* __restrict__ x, long long xpitch,
                                 const WT* __restrict__ wgt,
                                 const unsigned short* __restrict__ bias,
                                 unsigned short* __restrict__ cstate,
-                                long cs_seq, long cs_dim, long cs_tok, int state_len_max,
-                                const int* __restrict__ cache_idx, long ci_stride,
+                                long long cs_seq, long long cs_dim, long long cs_tok, int state_len_max,
+                                const int* __restrict__ cache_idx, long long ci_stride,
                                 const int* __restrict__ naccept,
                                 unsigned short* __restrict__ q, unsigned short* __restrict__ k,
                                 unsigned short* __restrict__ v,
@@ -384,16 +384,16 @@ void gen_gdn_conv_update_kernel(const unsigned short* __restrict__ x, long xpitc
 
 template <typename WT>
 static int cu_update_launch(
-    const void* x, long xpitch, const void* wgt, const void* bias, void* cstate,
-    long cs_seq, long cs_dim, long cs_tok, int state_len_max, const void* cache_idx,
-    long ci_stride, const void* num_accepted, void* q, void* k, void* v, const void* cu,
+    const void* x, long long xpitch, const void* wgt, const void* bias, void* cstate,
+    long long cs_seq, long long cs_dim, long long cs_tok, int state_len_max, const void* cache_idx,
+    long long ci_stride, const void* num_accepted, void* q, void* k, void* v, const void* cu,
     int N, int H, int Hg, int K, int V, int width, int max_query_len, void* stream)
 {
   if (K != CP_HD || V != CP_HD || width != CP_W) return -1;
   const int units = 2 * Hg + H;
   int hpb = 8;
   while (hpb > 1 && (Hg % hpb || H % hpb)) hpb >>= 1;
-  while (hpb > 1 && (long)N * (units / hpb) < 256) hpb >>= 1;
+  while (hpb > 1 && (long long)N * (units / hpb) < 256) hpb >>= 1;
   dim3 grid(N, units / hpb), blk(hpb * 32);
 #define CU_LAUNCH(P)                                                                          \
   hipLaunchKernelGGL((gen_gdn_conv_update_kernel<P, WT>), grid, blk, 0, (hipStream_t)stream,  \
@@ -485,11 +485,11 @@ extern "C" int gen_rad_gdn_conv_prep(const RadArgs* a, RadStream s) {
     const auto prep = w->dtype == RAD_F32 ? cp_prep_launch<float> : cp_prep_launch<unsigned short>;
 
     return GEN_RAW(prep(
-        x->data, (long)xpitch, w->data, b ? b->data : nullptr, cst->data,
-        (long)cst->stride[0], (long)cst->stride[1], (long)cst->stride[2],
-        cidx->data, (long)cidx->stride[0], hin ? hin->data : nullptr,
+        x->data, (long long)xpitch, w->data, b ? b->data : nullptr, cst->data,
+        (long long)cst->stride[0], (long long)cst->stride[1], (long long)cst->stride[2],
+        cidx->data, (long long)cidx->stride[0], hin ? hin->data : nullptr,
         hin && (hin->dtype == RAD_I32 || hin->dtype == RAD_U32),
-        ta->data, tb->data, (long)ab_stride, ab_is_bf16,
+        ta->data, tb->data, (long long)ab_stride, ab_is_bf16,
         alog->data, dtb->data, q->data, k->data, v->data, g->data, beta->data,
         cu->data, N, (int)T, (int)H, (int)Hg, (int)K, (int)V, width, thr, s));
 }
@@ -539,9 +539,9 @@ extern "C" int gen_rad_gdn_conv_update(const RadArgs* a, RadStream s) {
     if (width < 2 || mql < 1) return GEN_NO(RAD_E_SHAPE);
 
     return GEN_RAW(update(
-        x->data, (long)xpitch, w->data, b ? b->data : nullptr, cst->data,
-        (long)cst->stride[0], (long)cst->stride[1], (long)cst->stride[2],
-        (int)state_len_max, sidx->data, (long)sidx->stride[0],
+        x->data, (long long)xpitch, w->data, b ? b->data : nullptr, cst->data,
+        (long long)cst->stride[0], (long long)cst->stride[1], (long long)cst->stride[2],
+        (int)state_len_max, sidx->data, (long long)sidx->stride[0],
         nacc ? nacc->data : nullptr, q->data, k->data, v->data, cu->data,
         N, (int)H, (int)Hg, (int)K, (int)V, width, (int)mql, s));
 }

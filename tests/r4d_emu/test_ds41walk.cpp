@@ -398,7 +398,7 @@ int main(int argc, char** argv) {
                         const int64_t r0 = ds41walk::step_row(l, wseqs);
                         RadTensor x = mat(kp + r0 * KC, RAD_F32, S, KC, KC), y = mat(gp + r0 * GC, RAD_F32, S, GC, GC);
                         long long dp = -1, sp = -1;
-                        const int rc = r4d_ar_gather_admit(&x, &y, W, (long)ds41walk::gather_numel(wseqs), 4,
+                        const int rc = r4d_ar_gather_admit(&x, &y, W, (long long)ds41walk::gather_numel(wseqs), 4,
                                                            ds41walk::gather_row(), &dp, &sp);
                         ++calls;
                         if (rc != RAD_OK || dp != 0 || sp != 0) {

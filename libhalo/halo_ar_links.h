@@ -83,7 +83,7 @@ inline bool halo_ar_weights_from_rates(const double* gbs, int ws, int* w) {
   }
   for (int r = 0; r < ws; ++r) {
     const double q = gbs[r] / top;
-    w[r] = (int)std::lround(4.0 * q * q);
+    w[r] = (int)std::llround(4.0 * q * q);
   }
   return true;
 }
@@ -129,6 +129,6 @@ inline bool halo_ar_weights_duplex(const double* gbs, int ws, int* w) {
     x[r] = (t * gbs[r] - 1.0) / (double)(ws - 2);
     if (x[r] > top) top = x[r];
   }
-  for (int r = 0; r < ws; ++r) w[r] = (int)std::lround(64.0 * x[r] / top);
+  for (int r = 0; r < ws; ++r) w[r] = (int)std::llround(64.0 * x[r] / top);
   return true;
 }

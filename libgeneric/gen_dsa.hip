@@ -9,13 +9,13 @@ __device__ __forceinline__ uint32_t gen_e4m3_pack4(float a, float b, float c, fl
 }
 
 namespace {
-__global__ void dsa_query_kernel(const uint16_t* x, uint8_t* q, float* scale, long xp, long qp,
-                                 long sp, int rows) {
+__global__ void dsa_query_kernel(const uint16_t* x, uint8_t* q, float* scale, long long xp, long long qp,
+                                 long long sp, int rows) {
     const int lane = threadIdx.x & 31, r = blockIdx.x * 4 + (threadIdx.x >> 5);
     if (r >= rows) return;
     float v[4];
 #pragma unroll
-    for (int d = 0; d < 4; ++d) v[d] = bf16_to_f32(x[(long)r * xp + lane * 4 + d]);
+    for (int d = 0; d < 4; ++d) v[d] = bf16_to_f32(x[(long long)r * xp + lane * 4 + d]);
     gen_fwht_wave<128>(v, lane);
     float am = 1e-4f;
 #pragma unroll
@@ -27,9 +27,9 @@ __global__ void dsa_query_kernel(const uint16_t* x, uint8_t* q, float* scale, lo
     for (int mask = 16; mask; mask >>= 1) am = fmaxf(am, __shfl_xor(am, mask, 32));
     const uint32_t bits = __float_as_uint(am * (1.0f / 448.0f));
     const float sc = __uint_as_float((bits & 0x7f800000u) + ((bits & 0x7fffffu) ? 0x800000u : 0));
-    if (!lane) scale[(long)r * sp] = sc;
+    if (!lane) scale[(long long)r * sp] = sc;
     const uint32_t packed = gen_e4m3_pack4(v[0], v[1], v[2], v[3], 1.0f / sc);
-    uint8_t* dst = q + (long)r * qp + lane * 4;
+    uint8_t* dst = q + (long long)r * qp + lane * 4;
     if (((uintptr_t)dst & 3) == 0)
         *(uint32_t*)dst = packed;
     else {
@@ -63,8 +63,8 @@ int query_body(const RadArgs* a, RadStream stream) {
 
 /* One wave per pool: all softmax channels and the full Hadamard stay in registers. */
 __global__ void dsa_pool_kernel(const uint16_t* kg, const float* ape, uint8_t* q, float* scale,
-                                const int* page, uint8_t* cache, long kp, long ap, long qp, long sp,
-                                long pp, long cp, int rows, int pages) {
+                                const int* page, uint8_t* cache, long long kp, long long ap, long long qp, long long sp,
+                                long long pp, long long cp, int rows, int pages) {
     const int lane = threadIdx.x & 31, r = blockIdx.x * 4 + (threadIdx.x >> 5);
     if (r >= rows) return;
     float v[4];
@@ -74,14 +74,14 @@ __global__ void dsa_pool_kernel(const uint16_t* kg, const float* ape, uint8_t* q
         float g[4], mx = -INFINITY;
 #pragma unroll
         for (int j = 0; j < 4; ++j) {
-            g[j] = bf16_to_f32(kg[((long)r * 4 + j) * kp + 128 + col]) + ape[(long)j * ap + col];
+            g[j] = bf16_to_f32(kg[((long long)r * 4 + j) * kp + 128 + col]) + ape[(long long)j * ap + col];
             mx = fmaxf(mx, g[j]);
         }
         float num = 0, den = 0;
 #pragma unroll
         for (int j = 0; j < 4; ++j) {
             const float p = expf(g[j] - mx);
-            num += p * bf16_to_f32(kg[((long)r * 4 + j) * kp + col]);
+            num += p * bf16_to_f32(kg[((long long)r * 4 + j) * kp + col]);
             den += p;
         }
         v[d] = bf16_to_f32(f32_to_bf16(num / den));
@@ -97,9 +97,9 @@ __global__ void dsa_pool_kernel(const uint16_t* kg, const float* ape, uint8_t* q
     for (int mask = 16; mask; mask >>= 1) am = fmaxf(am, __shfl_xor(am, mask, 32));
     const uint32_t bits = __float_as_uint(am * (1.0f / 448.0f));
     const float sc = __uint_as_float((bits & 0x7f800000u) + ((bits & 0x7fffffu) ? 0x800000u : 0));
-    if (!lane) scale[(long)r * sp] = sc;
+    if (!lane) scale[(long long)r * sp] = sc;
     const uint32_t packed = gen_e4m3_pack4(v[0], v[1], v[2], v[3], 1.0f / sc);
-    uint8_t* dst = q + (long)r * qp + lane * 4;
+    uint8_t* dst = q + (long long)r * qp + lane * 4;
     if (((uintptr_t)dst & 3) == 0)
         *(uint32_t*)dst = packed;
     else {
@@ -107,9 +107,9 @@ __global__ void dsa_pool_kernel(const uint16_t* kg, const float* ape, uint8_t* q
         for (int d = 0; d < 4; ++d) dst[d] = (uint8_t)(packed >> (8 * d));
     }
     if (cache) {
-        const int p = page[(long)r * pp];
+        const int p = page[(long long)r * pp];
         if (p >= 0 && p < pages) {
-            uint8_t* out = cache + (long)p * cp;
+            uint8_t* out = cache + (long long)p * cp;
             *(uint32_t*)(out + lane * 4) = packed;
             if (!lane) *(float*)(out + 128) = sc;
         }

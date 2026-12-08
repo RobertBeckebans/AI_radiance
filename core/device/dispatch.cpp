@@ -97,7 +97,8 @@ static DeviceBackend g_host_beside_hip;
 static const DeviceBackend* select_backend() {
 #if defined(RAD_HAVE_HIP) && RAD_HAVE_HIP
     if (const DeviceBackend* b = aql_backend_if_present()) {
-        RAD_INFO("device: AQL backend, %d device(s) [%s]", b->count(),
+        RAD_INFO("device: %s backend, %d device(s) [%s]",
+                 std::strcmp(b->name, "aql") == 0 ? "AQL" : b->name, b->count(),
                  device_inventory(b).c_str());
         warn_cwsr_off();
         return b;
@@ -216,7 +217,7 @@ int poison_byte() {
         const char* e = std::getenv("RADIANCE_DEBUG_POISON_ALLOC");
         if (!e || !*e) return -1;
         char* end = nullptr;
-        const long x = std::strtol(e, &end, 0);
+        const long long x = std::strtoll(e, &end, 0);
         if (*end || x < 0 || x > 255) {
             RAD_ERR("RADIANCE_DEBUG_POISON_ALLOC=%s is not a byte (0..255)", e);
             std::abort();
@@ -522,13 +523,13 @@ void VMem::add_extent(int64_t off, int64_t bytes) {
      * although pools grow one granule at a time. */
     size_t i = 0;
     while (i < ext_.size() && ext_[i].first < off) ++i;
-    ext_.insert(ext_.begin() + (long)i, { off, bytes });
+    ext_.insert(ext_.begin() + (long long)i, { off, bytes });
     for (size_t j = 0; j + 1 < ext_.size();) {
         if (ext_[j].first + ext_[j].second >= ext_[j + 1].first) {
             const int64_t end = std::max(ext_[j].first + ext_[j].second,
                                          ext_[j + 1].first + ext_[j + 1].second);
             ext_[j].second = end - ext_[j].first;
-            ext_.erase(ext_.begin() + (long)j + 1);
+            ext_.erase(ext_.begin() + (long long)j + 1);
         } else {
             ++j;
         }
@@ -749,9 +750,9 @@ void VMem::drop_extent(int64_t off, int64_t bytes) {
     for (size_t i = 0; i < ext_.size(); ++i) {
         const int64_t es = ext_[i].first, ee = es + ext_[i].second;
         if (off < es || off + bytes > ee) continue;
-        ext_.erase(ext_.begin() + (long)i);
-        if (off + bytes < ee) ext_.insert(ext_.begin() + (long)i, { off + bytes, ee - off - bytes });
-        if (es < off)         ext_.insert(ext_.begin() + (long)i, { es, off - es });
+        ext_.erase(ext_.begin() + (long long)i);
+        if (off + bytes < ee) ext_.insert(ext_.begin() + (long long)i, { off + bytes, ee - off - bytes });
+        if (es < off)         ext_.insert(ext_.begin() + (long long)i, { es, off - es });
         return;
     }
 }

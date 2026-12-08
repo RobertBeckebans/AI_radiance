@@ -1249,16 +1249,16 @@ TEST(truncated_file_is_refused_not_crashed) {
     FILE* fp = std::fopen(b.path.c_str(), "rb");
     CHECK(fp != nullptr);
     std::fseek(fp, 0, SEEK_END);
-    const long full = std::ftell(fp);
+    const long long full = std::ftell(fp);
     std::fclose(fp);
 
     const std::string cut = b.path + ".cut";
-    for (long keep : { (long)16, full / 3, full - 4096 }) {
+    for (long long keep : { (long long)16, full / 3, full - 4096 }) {
         FILE* in = std::fopen(b.path.c_str(), "rb");
         FILE* outf = std::fopen(cut.c_str(), "wb");
         CHECK(in && outf);
         std::vector<uint8_t> buf((size_t)keep);
-        CHECK_EQ((long)std::fread(buf.data(), 1, (size_t)keep, in), keep);
+        CHECK_EQ((long long)std::fread(buf.data(), 1, (size_t)keep, in), keep);
         std::fwrite(buf.data(), 1, (size_t)keep, outf);
         std::fclose(in);
         std::fclose(outf);

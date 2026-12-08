@@ -3500,7 +3500,7 @@ int ckpt_resolve(Checkpoint& ck, const Program& prog, const std::string& name, b
             const size_t at = n.rfind(".shard_");
             const size_t end = n.size() >= 7 ? n.size() - 7 : 0;
             if (at != std::string::npos && end > at + 7 && n.compare(end, 7, ".weight") == 0 &&
-                std::all_of(n.begin() + (long)at + 7, n.begin() + (long)end,
+                std::all_of(n.begin() + (long long)at + 7, n.begin() + (long long)end,
                             [](char c) { return c >= '0' && c <= '9'; }))
                 if ((sc = ck.find(n.substr(0, at) + ".weight_scale"))) shard_scaled = true;
         }

@@ -313,7 +313,7 @@ void IdleTiers::plan_writeback(int64_t max_entries, std::vector<TierJob>* out) {
             continue;
         }
         refused.push_back(j.key);
-        out->erase(out->begin() + (long)i);
+        out->erase(out->begin() + (long long)i);
     }
     if (want > 0 && slots.empty()) wb_stuck_ = true;
     for (size_t i = first; i < out->size(); ++i) {
@@ -593,13 +593,13 @@ void IdleTiers::note_session(uint64_t id, const std::vector<BlockHash>& chain, i
     std::vector<uint64_t>& at_root = roots_[chain[0]];
     for (size_t i = 0; i < at_root.size();) {
         auto it = sessions_.find(at_root[i]);
-        if (it == sessions_.end()) { at_root.erase(at_root.begin() + (long)i); continue; }
+        if (it == sessions_.end()) { at_root.erase(at_root.begin() + (long long)i); continue; }
         if (!chain_extends(it->second.chain, chain)) { ++i; continue; }
         if (first_seen == 0 || it->second.first_seen_ns < first_seen)
             first_seen = it->second.first_seen_ns;
         if (kept_label.empty()) kept_label = it->second.label;
         sessions_.erase(it);
-        at_root.erase(at_root.begin() + (long)i);
+        at_root.erase(at_root.begin() + (long long)i);
         absorbed = true;
     }
 

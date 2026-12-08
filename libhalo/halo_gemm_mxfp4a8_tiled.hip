@@ -440,11 +440,11 @@ __global__ __launch_bounds__(HALO_MXT_NTHR) void halo_gemm_mxfp4a8_tiled_part_ke
 
 extern "C" int halo_gemm_mxfp4a8_tiled_group(void) { return HALO_MXT_GROUP; }
 
-extern "C" long halo_mxfp4a8_tile_a_bytes(int M, int K) {
-  return M < 1 || K < 16 ? 0 : (long)((M + 15) / 16) * 16 * K;
+extern "C" long long halo_mxfp4a8_tile_a_bytes(int M, int K) {
+  return M < 1 || K < 16 ? 0 : (long long)((M + 15) / 16) * 16 * K;
 }
 
-extern "C" void halo_mxfp4a8_tile_a(long a, long at, int M, int K, long stream, int lda) {
+extern "C" void halo_mxfp4a8_tile_a(long long a, long long at, int M, int K, long long stream, int lda) {
   if (!lda) lda = K;
   if (M < 1) throw std::runtime_error("halo mxfp4a8_tile_a: M must be >= 1");
   if (K < 16 || K % 16) throw std::runtime_error("halo mxfp4a8_tile_a: K must be a multiple of 16");
@@ -454,9 +454,9 @@ extern "C" void halo_mxfp4a8_tile_a(long a, long at, int M, int K, long stream, 
                      slots, lda);
 }
 
-extern "C" void halo_gemm_mxfp4a8_tiled(long at, long ascale, long wq, long ws, long wref, long c,
+extern "C" void halo_gemm_mxfp4a8_tiled(long long at, long long ascale, long long wq, long long ws, long long wref, long long c,
                                         int M, int K, int N, int TN, int as_group, int as_rs,
-                                        long stream, int ldws, int ldc) {
+                                        long long stream, int ldws, int ldc) {
   if (!ldws) ldws = N;
   if (!ldc) ldc = N;
   if (M < 1) throw std::runtime_error("halo gemm_mxfp4a8_tiled: M must be >= 1");
@@ -466,7 +466,7 @@ extern "C" void halo_gemm_mxfp4a8_tiled(long at, long ascale, long wq, long ws, 
   // tn=0: TN=4 from the M crossover on, unless its 128-wide tile leaves fewer than 128 blocks
   // (narrow N), where TN=2's extra blocks win.
   if (TN == 0)
-    TN = M >= HALO_MXT_TN4_MIN_M && (long)((N + 127) / 128) * ((M + HALO_MXT_BMF - 1) / HALO_MXT_BMF) >= 128
+    TN = M >= HALO_MXT_TN4_MIN_M && (long long)((N + 127) / 128) * ((M + HALO_MXT_BMF - 1) / HALO_MXT_BMF) >= 128
              ? 4 : 2;
   if (TN != 2 && TN != 4) throw std::runtime_error("halo gemm_mxfp4a8_tiled: TN must be 2 or 4");
   if (as_group != 0 && as_group != 128)
@@ -859,7 +859,7 @@ static int mxt2_run(const RadArgs* a, RadStream s, const GemmOps& g, const MxPar
                     int as_group, int as_rs, int tn, int sk) {
     const long long plane = g.M * g.K * 2;
     uint16_t* adq = (a->scratch && a->scratch_bytes >= plane) ? (uint16_t*)a->scratch : nullptr;
-    const long kb = (long)((g.K + 127) / 128);
+    const long long kb = (long long)((g.K + 127) / 128);
     hipStream_t st = (hipStream_t)s;
     for (int p = 0; p < mp.n; ++p) {
         const long long n0 = mp.n0[p], np = mp.n1[p] - mp.n0[p];

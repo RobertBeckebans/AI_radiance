@@ -763,7 +763,7 @@ static inline uint8_t hc_f32_to_e4m3fn(float x) {
     if (!(ax > 0.0f)) return sign;
     if (ax >= 448.0f) return (uint8_t)(sign | 0x7Eu);
     if (ax < 0.015625f) {
-        int m = (int)std::lrintf(ax * 512.0f);
+        int m = (int)std::llrintf(ax * 512.0f);
         if (m >= 8) return (uint8_t)(sign | 0x08u);
         return (uint8_t)(sign | (uint8_t)m);
     }

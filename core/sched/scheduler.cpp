@@ -4512,14 +4512,14 @@ const RadBatch* Scheduler::serial_batch(int round, int step) {
     if (!stg) return builder_.build(serial_plan_, *kv_, step);
 
     static double acc_plan = 0.0, acc_build = 0.0;
-    static long   n_calls = 0;
+    static long long   n_calls = 0;
     const auto t1 = std::chrono::steady_clock::now();
     const RadBatch* b = builder_.build(serial_plan_, *kv_, step);
     const auto t2 = std::chrono::steady_clock::now();
     acc_plan  += std::chrono::duration<double, std::micro>(t1 - t_stage0).count();
     acc_build += std::chrono::duration<double, std::micro>(t2 - t1).count();
     if (++n_calls % 400 == 0)
-        RAD_INFO("stage: %ld draft batches; plan %.1f us, build %.1f us a call",
+        RAD_INFO("stage: %lld draft batches; plan %.1f us, build %.1f us a call",
                  n_calls, acc_plan / (double)n_calls, acc_build / (double)n_calls);
     return b;
 }

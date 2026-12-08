@@ -11,6 +11,7 @@
  * AVX-512 needs F, BW, DQ and VL together: BW for the byte and word shuffles of the bf16 pack, DQ
  * for the 64-bit integer forms, VL for the 128/256-bit encodings.
  */
+#include "rad_port.h"
 #include "avx_isa.h"
 #include "avx_common.h"
 
@@ -156,14 +157,14 @@ namespace {
 struct Arena {
     void*  p = nullptr;
     size_t bytes = 0;
-    ~Arena() { std::free(p); }
+    ~Arena() { rad_aligned_free(p); }
     void* get(size_t want) {
         if (want <= bytes) return p;
         /* Grow geometrically so increasing sizes do not realloc every call. A request past half
          * the address space is taken as asked, so the doubling cannot wrap to zero and spin. */
         size_t nb = bytes ? bytes : 4096;
         while (nb < want) nb = nb > SIZE_MAX / 2 ? want : nb * 2;
-        void* q = nb <= SIZE_MAX - 63 ? std::aligned_alloc(64, (nb + 63) & ~(size_t)63) : nullptr;
+        void* q = nb <= SIZE_MAX - 63 ? rad_aligned_alloc(64, (nb + 63) & ~(size_t)63) : nullptr;
         /* Allocation failure aborts. Callers do not check the result (most run inside an OpenMP
          * body that cannot return a status), so returning the old smaller buffer would overflow
          * the heap and returning null would fault with no diagnostic. */
@@ -171,7 +172,7 @@ struct Arena {
             std::fprintf(stderr, "libavx: could not allocate %zu bytes of kernel scratch\n", want);
             std::abort();
         }
-        std::free(p);
+        rad_aligned_free(p);
         p = q; bytes = nb;
         return p;
     }

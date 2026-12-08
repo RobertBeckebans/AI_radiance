@@ -56,7 +56,7 @@ NarrowWiden narrow_widen(const float* src, uint32_t dt, int64_t n) {
 }
 
 /* Overwrites `n` bytes of the file at `off`; false when it cannot be opened. */
-bool poke(const std::string& path, long off, const void* bytes, size_t n) {
+bool poke(const std::string& path, long long off, const void* bytes, size_t n) {
     FILE* f = std::fopen(path.c_str(), "r+b");
     if (!f) return false;
     std::fseek(f, off, SEEK_SET);
@@ -753,7 +753,7 @@ TEST(a_truncated_fixture_is_refused) {
     FILE* f = std::fopen(path.c_str(), "rb");
     REQUIRE(f != nullptr);
     std::fseek(f, 0, SEEK_END);
-    const long n = std::ftell(f);
+    const long long n = std::ftell(f);
     std::fclose(f);
     CHECK(n > 24);
     CHECK_EQ(truncate(path.c_str(), n - 8), 0);
@@ -1270,7 +1270,7 @@ TEST(a_weight_tables_experts_are_each_laid_out_by_the_kernel) {
     std::vector<std::vector<uint8_t>> pl;
     for (int64_t e = 0; e < 3; ++e) {
         kf_draw_entry_planes(codes, 2, e, &pl);
-        CHECK(std::equal(out.begin() + (long)(per * e), out.begin() + (long)(per * (e + 1)),
+        CHECK(std::equal(out.begin() + (long long)(per * e), out.begin() + (long long)(per * (e + 1)),
                          pl[0].rbegin()));
     }
     /* The entries the kernel reads are the ones the oracle decodes. */
@@ -1278,7 +1278,7 @@ TEST(a_weight_tables_experts_are_each_laid_out_by_the_kernel) {
     std::string why;
     REQUIRE_EQ(kf_draw_table(codes, 2, &logical, &why), RAD_OK);
     kf_draw_entry_planes(codes, 2, 1, &pl);
-    CHECK(std::equal(logical.begin() + (long)per, logical.begin() + (long)(2 * per),
+    CHECK(std::equal(logical.begin() + (long long)per, logical.begin() + (long long)(2 * per),
                      pl[0].begin()));
     /* Laid out to a size the declared expert does not stride by. */
     ki.layout = [](const RadParam*, int, int, const RadEncoding*, const int*,

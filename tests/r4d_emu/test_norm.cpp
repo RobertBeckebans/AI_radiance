@@ -71,7 +71,7 @@ static std::vector<float> gains(int n) {
 /* Difference from the host arm in units of the row's RMS. A different summation order moves the
  * norm factor by an f32 ulp, which flips the odd bf16 rounding; where the residual add cancels,
  * one ulp of the addend is many ulps of the small sum, so output ulps are the wrong yardstick. */
-struct Tally { long chain_bad = 0, host_diff = 0, host_bad = 0, pad = 0; double worst = 0.0; };
+struct Tally { long long chain_bad = 0, host_diff = 0, host_bad = 0, pad = 0; double worst = 0.0; };
 static void cmp(const uint16_t* got, const uint16_t* chain, const uint16_t* host, int n, Tally& t) {
     double ss = 0.0;
     for (int i = 0; i < n; ++i) ss += (double)b2f(host[i]) * b2f(host[i]);
@@ -119,8 +119,8 @@ static int case_nan(int M, int n, int pad, int extra_rows) {
         cmp(&yd[o], cy.data(), &yh[o], n, ty);
     }
     const bool ok = tx.chain_bad == 0 && ty.chain_bad == 0 && tx.host_bad == 0 && ty.host_bad == 0 && tx.pad == 0;
-    std::printf("norm_add_norm  M %3d n %4d pitch %4d: vs chain x %ld y %ld differ; vs host arm %ld/%ld differ, worst "
-                "%.1e of the row rms; padding touched %ld -> %s\n", M, n, ld, tx.chain_bad, ty.chain_bad, tx.host_diff,
+    std::printf("norm_add_norm  M %3d n %4d pitch %4d: vs chain x %lld y %lld differ; vs host arm %lld/%lld differ, worst "
+                "%.1e of the row rms; padding touched %lld -> %s\n", M, n, ld, tx.chain_bad, ty.chain_bad, tx.host_diff,
                 ty.host_diff, tx.worst > ty.worst ? tx.worst : ty.worst, tx.pad, ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
 }
@@ -156,7 +156,7 @@ static int case_route(int M, int n, int pad, int extra_rows, bool zero_group = f
     t[2].data = xh.data(); t[4].data = yh.data(); t[6].data = rh.data(); t[8].data = qh.data(); t[9].data = sh.data();
     if (host_norm_add_norm_route(&ar) != RAD_OK) { std::puts("norm_add_norm_route: host launch failed"); return 1; }
     Tally tx, ty, tr;
-    long q_chain = 0, s_chain = 0, q_host_bad = 0, touched = 0;
+    long long q_chain = 0, s_chain = 0, q_host_bad = 0, touched = 0;
     for (int m = 0; m < R; ++m) {
         const size_t o = (size_t)m * ld, oq = (size_t)m * ldq, os = (size_t)m * lds;
         if (m >= M) {
@@ -214,8 +214,8 @@ static int case_route(int M, int n, int pad, int extra_rows, bool zero_group = f
     }
     const bool ok = tx.chain_bad == 0 && ty.chain_bad == 0 && tr.chain_bad == 0 && q_chain == 0 && s_chain == 0 &&
                     tx.host_bad == 0 && ty.host_bad == 0 && tr.host_bad == 0 && q_host_bad == 0 && touched == 0;
-    std::printf("norm_add_norm_route%s M %3d n %4d pitch %4d%s: vs chain x %ld y %ld r %ld q %ld scale %ld differ; vs host "
-                "arm %ld/%ld/%ld differ, %ld codes past a step; padding touched %ld -> %s\n", i8 ? "_i8g" : "", M, n, ld,
+    std::printf("norm_add_norm_route%s M %3d n %4d pitch %4d%s: vs chain x %lld y %lld r %lld q %lld scale %lld differ; vs host "
+                "arm %lld/%lld/%lld differ, %lld codes past a step; padding touched %lld -> %s\n", i8 ? "_i8g" : "", M, n, ld,
                 zero_group ? " (a zero group)" : "", tx.chain_bad, ty.chain_bad, tr.chain_bad, q_chain, s_chain,
                 tx.host_diff, ty.host_diff, tr.host_diff, q_host_bad, touched, ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
@@ -264,8 +264,8 @@ static int case_jas(int M, int n, int pad, int extra_rows, bool next = false) {
         }
     }
     const bool ok = tx.chain_bad == 0 && ty.chain_bad == 0 && tx.host_bad == 0 && ty.host_bad == 0 && tx.pad == 0;
-    std::printf("join_add_scale%s M %3d n %4d pitch %4d: vs chain %ld/%ld differ; vs host arm %ld/%ld differ, worst %.1e "
-                "of the row rms; padding touched %ld -> %s\n", next ? "+next" : "     ", M, n, ld, tx.chain_bad,
+    std::printf("join_add_scale%s M %3d n %4d pitch %4d: vs chain %lld/%lld differ; vs host arm %lld/%lld differ, worst %.1e "
+                "of the row rms; padding touched %lld -> %s\n", next ? "+next" : "     ", M, n, ld, tx.chain_bad,
                 ty.chain_bad, tx.host_diff, ty.host_diff, tx.worst > ty.worst ? tx.worst : ty.worst, tx.pad,
                 ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;

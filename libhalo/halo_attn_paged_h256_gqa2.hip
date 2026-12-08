@@ -89,7 +89,7 @@ extern "C" int halo_rad_attn_prefill_h256_gqa2_i8(const RadArgs* a, RadStream s)
 #define B_TILE HALO_D_TILE
 #define B_OPT  HALO_D_OPT
 
-extern "C" long halo_attn_decode_h256_gqa2_scratch_bytes(const HaloArgs* a) {
+extern "C" long long halo_attn_decode_h256_gqa2_scratch_bytes(const HaloArgs* a) {
     return decode_scratch_bytes<B_OPT, 1>(a);
 }
 

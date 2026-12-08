@@ -200,9 +200,9 @@ __global__ void r4d_gemm_mxfp4a8_nt_m64_kernel(
 extern "C" int r4d_gemm_mxfp4a8_nt_m64_max_m(void) { return R4D_GEMM_MXFP4_MAX_M; }
 extern "C" int r4d_gemm_mxfp4a8_nt_m64_group(void) { return R4D_GEMM_MXFP4_GROUP; }
 
-extern "C" void r4d_gemm_mxfp4a8_nt_m64(long a, long ascale, long wq, long ws, long wref, long c,
+extern "C" void r4d_gemm_mxfp4a8_nt_m64(long long a, long long ascale, long long wq, long long ws, long long wref, long long c,
                                         int M, int K, int N, int WV, int SK, int MB, int NPW,
-                                        int as_group, int as_rs, long stream,
+                                        int as_group, int as_rs, long long stream,
                                         int lda, int ldws, int ldc) {
   // A part of a partitioned weight (ParoQuant) reads windows of larger planes: activation rows of
   // lda bytes, exponent rows of ldws, output rows of ldc. 0 means the plane's own width.
@@ -288,11 +288,11 @@ extern "C" int r4d_rad_gemm_mxfp4a8_m64(const RadArgs* a, RadStream s) {
         const long long n0 = mp.n0[p], np = mp.n1[p] - mp.n0[p];
         R4D_TRY("gemm_mxfp4a8_nt_m64",
             r4d_gemm_mxfp4a8_nt_m64(r4d_addr(g.a) + p * g.K,
-                                    r4d_addr(g.ascale) + (long)(p * kb * 4),
+                                    r4d_addr(g.ascale) + (long long)(p * kb * 4),
                                     r4d_addr(g.b) + n0 * g.K / 2, r4d_addr(g.bscale) + n0,
                                     r4d_addr(g.bref) + n0, r4d_addr(g.y) + n0 * 2,
                                     (int)g.M, (int)g.K, (int)np, c.wv, c.sk, c.mb, c.npw,
-                                    as_group, as_rs, (long)(uintptr_t)s,
+                                    as_group, as_rs, (long long)(uintptr_t)s,
                                     (int)(mp.lda ? mp.lda : g.K), (int)g.N, (int)g.N));
     }
     return RAD_OK;

@@ -244,8 +244,8 @@ __global__ __launch_bounds__(1024) void r4dchain_gemm_bf16x12_nt_m64(
 // grid = ceil(ceil(N/16)/WV) x ceil(ceil(M/16)/MB) blocks; block = WV*SK waves, as in
 // r4d_gemm_bf16_nt_m64. `pre` picks the PRE form, which exists at MB <= 2. `chain` the chained
 // form: the grid covers every row in one launch, so a chained op publishes one completion.
-static void x12_launch(long a, long sm, long d, long e, long esc, long c, int M, int K, int N,
-                       int WV, int SK, int MB, bool pre, bool chain, long stream) {
+static void x12_launch(long long a, long long sm, long long d, long long e, long long esc, long long c, int M, int K, int N,
+                       int WV, int SK, int MB, bool pre, bool chain, long long stream) {
   if (M < 1 || M > R4D_X12_MAX_M)
     throw std::runtime_error("r4d gemm_bf16x12_nt_m64: M out of range");
   if (SK < 1 || K % (SK * 32))
@@ -313,7 +313,7 @@ __global__ __launch_bounds__(256) void r4d_bf16x12_unpack_kernel(
 }
 
 // grid = ceil(nblk / 256) blocks of 256 threads. The launch's HIP error.
-static int x12_unpack(long sm, long d, long e, long esc, long w, long long nblk, long stream) {
+static int x12_unpack(long long sm, long long d, long long e, long long esc, long long w, long long nblk, long long stream) {
   hipLaunchKernelGGL(r4d_bf16x12_unpack_kernel, dim3((unsigned)((nblk + 255) / 256)), dim3(256), 0,
                      (hipStream_t)stream, (const unsigned char*)sm, (const unsigned char*)d,
                      (const unsigned char*)e, (const unsigned char*)esc, (x12_u4*)w,
@@ -356,11 +356,11 @@ extern "C" int r4d_rad_gemm_bf16x12_m64(const RadArgs* a, RadStream s) {
   // runs as the plain one there.
   const bool chain = r4d_geti_or(a, "chain", 0) != 0 && g.M <= 64;
   const R4dX12Regions rg = r4d_x12_regions(g.N, g.K, 0);
-  const long w = r4d_addr(g.b);
+  const long long w = r4d_addr(g.b);
   R4D_TRY("gemm_bf16x12_nt_m64",
       x12_launch(r4d_addr(g.a), w + rg.sm, w + rg.d, w + rg.e, w + rg.esc, r4d_addr(g.y),
                  (int)g.M, (int)g.K, (int)g.N, c.wv, c.sk, c.mb, pre, chain,
-                 (long)(uintptr_t)s));
+                 (long long)(uintptr_t)s));
   return RAD_OK;
 }
 
@@ -392,7 +392,7 @@ extern "C" int r4d_rad_gemm_bf16x12_tiled(const RadArgs* a, RadStream s) {
   if (tile == 0) tile = r4d_gemm_bf16_nt_tiled_arm((int)g.M, (int)g.N);
   if (tile != 1 && tile != 2) return R4D_NO(RAD_E_SHAPE);
   const R4dX12Regions rg = r4d_x12_regions(g.N, g.K, 0);
-  const long w = r4d_addr(g.b), wb = (long)(uintptr_t)a->scratch, st = (long)(uintptr_t)s;
+  const long long w = r4d_addr(g.b), wb = (long long)(uintptr_t)a->scratch, st = (long long)(uintptr_t)s;
   if (x12_unpack(w + rg.sm, w + rg.d, w + rg.e, w + rg.esc, wb, g.N * (g.K / R4D_X12_BLOCK), st))
     return R4D_NO(RAD_E_DEVICE);
   const int e = r4d_gemm_bf16_nt_tiled(r4d_addr(g.a), wb, r4d_addr(g.y), (int)g.M, (int)g.K,

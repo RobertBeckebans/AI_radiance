@@ -46,7 +46,7 @@
 static int ring_probe() {
     io_uring_params p{};
     p.flags = IORING_SETUP_SINGLE_ISSUER | IORING_SETUP_DEFER_TASKRUN;
-    const long ring = syscall(__NR_io_uring_setup, 4096, &p);
+    const long long ring = syscall(__NR_io_uring_setup, 4096, &p);
     if (ring < 0) return errno;
     ::close((int)ring);
     return 0;

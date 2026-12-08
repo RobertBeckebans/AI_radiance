@@ -223,7 +223,7 @@ int serve_main(int argc, char** argv) {
         const char* q = ids;
         while (*q) {
             char* end = nullptr;
-            const long v = std::strtol(q, &end, 10);
+            const long long v = std::strtoll(q, &end, 10);
             if (end == q) break;
             if (v >= 0 && v <= INT32_MAX) vb.eos_ids.push_back((int32_t)v);
             q = end;

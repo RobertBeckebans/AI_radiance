@@ -69,10 +69,10 @@ double ms_since(Clock::time_point t0) {
 }
 
 double rss_mib() {
-    long pages = 0, resident = 0;
+    long long pages = 0, resident = 0;
     FILE* f = std::fopen("/proc/self/statm", "r");
     if (!f) return 0.0;
-    if (std::fscanf(f, "%ld %ld", &pages, &resident) != 2) resident = 0;
+    if (std::fscanf(f, "%lld %lld", &pages, &resident) != 2) resident = 0;
     std::fclose(f);
     return (double)resident * (double)sysconf(_SC_PAGESIZE) / (1024.0 * 1024.0);
 }

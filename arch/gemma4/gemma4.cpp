@@ -1569,10 +1569,10 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
             auto tables = [&](const std::vector<rad_weight>& wc, const std::vector<rad_weight>& ws) {
                 const size_t h = wc.size() / 2;
                 std::vector<rad_weight> t;
-                t.insert(t.end(), wc.begin(), wc.begin() + (long)h);
-                t.insert(t.end(), ws.begin(), ws.begin() + (long)h);
-                t.insert(t.end(), wc.begin() + (long)h, wc.end());
-                t.insert(t.end(), ws.begin() + (long)h, ws.end());
+                t.insert(t.end(), wc.begin(), wc.begin() + (long long)h);
+                t.insert(t.end(), ws.begin(), ws.begin() + (long long)h);
+                t.insert(t.end(), wc.begin() + (long long)h, wc.end());
+                t.insert(t.end(), ws.begin() + (long long)h, ws.end());
                 return t;
             };
 

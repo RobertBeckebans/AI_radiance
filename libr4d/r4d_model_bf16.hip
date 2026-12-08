@@ -196,7 +196,7 @@ __global__ __launch_bounds__(64) void r4dchain_kv_store_i4r(R4D_KVR_PARAMS) {
 
 }  // namespace
 
-static int kv_store_fp8_emit(long k, long v, long slot, long kv, int M, int head_dim,
+static int kv_store_fp8_emit(long long k, long long v, long long slot, long long kv, int M, int head_dim,
                              int kv_heads, int block_size, int n_blocks,
                              int k_ld, int v_ld, float k_scale, float v_scale,
                              RadStream stream) {
@@ -605,8 +605,8 @@ __global__ __launch_bounds__(kThreads) void logits_gemm_cols_k_kernel(
 //   a  [M][K]       bf16, `a_ld` elements a row (0 = K)
 //   w  [N][K]       bf16, tight
 //   c  [M][N]       f32,  `c_ld` elements a row (0 = N)
-extern "C" int r4d_logits_gemm_bf16(long a, long w, long c, int M, int K, int N,
-                                    int a_ld, int c_ld, long stream) {
+extern "C" int r4d_logits_gemm_bf16(long long a, long long w, long long c, int M, int K, int N,
+                                    int a_ld, int c_ld, long long stream) {
     if (!a || !w || !c) return -1;
     if (M <= 0 || K <= 0 || N <= 0) return -2;
     if (K % (int)kLgVec) return -3;      // a thread owns eight columns; see the kernel
@@ -666,8 +666,8 @@ __global__ __launch_bounds__(kThreads) void logits_gemm_cols_k256_kernel(
     if (CH::on) r4d_chain_done();
 }
 
-static int logits_gemm_bf16_cols_emit(long a, long w, long c, int M, int K, int N, int a_ld,
-                                       int c_ld, long stream, bool chain) {
+static int logits_gemm_bf16_cols_emit(long long a, long long w, long long c, int M, int K, int N, int a_ld,
+                                       int c_ld, long long stream, bool chain) {
     if (!a || !w || !c) return -1;
     if (M <= 0 || N <= 0) return -2;
     if (!a_ld) a_ld = K;
@@ -700,8 +700,8 @@ static int logits_gemm_bf16_cols_emit(long a, long w, long c, int M, int K, int 
 }
 
 // The column form; n_embd must be 256, 4096, or 5120 and an activation row whole 16 bytes.
-extern "C" int r4d_logits_gemm_bf16_cols(long a, long w, long c, int M, int K, int N, int a_ld,
-                                         int c_ld, long stream) {
+extern "C" int r4d_logits_gemm_bf16_cols(long long a, long long w, long long c, int M, int K, int N, int a_ld,
+                                         int c_ld, long long stream) {
     return logits_gemm_bf16_cols_emit(a, w, c, M, K, N, a_ld, c_ld, stream, false);
 }
 
@@ -911,7 +911,7 @@ extern "C" int r4d_rad_logits_gemm(const RadArgs* a, RadStream s) {
 
     return r4d_logits_gemm_bf16(r4d_addr(x), r4d_addr(w), r4d_addr(y), (int)M, (int)n_embd,
                                 (int)n_vocab, (int)x_ld, (int)y_ld,
-                                (long)(uintptr_t)s) == 0 ? RAD_OK : RAD_E_DEVICE;
+                                (long long)(uintptr_t)s) == 0 ? RAD_OK : RAD_E_DEVICE;
 }
 
 /* logits_gemm_bf16_cols: the operands and checks above, then the column form at the n_embd of its
@@ -941,5 +941,5 @@ extern "C" int r4d_rad_logits_gemm_cols(const RadArgs* a, RadStream s) {
     const bool chain = n_embd == 256 && r4d_geti_or(a, "chain", 0) != 0 && M <= 64;
     return logits_gemm_bf16_cols_emit(r4d_addr(x), r4d_addr(w), r4d_addr(y), (int)M, (int)n_embd,
                                      (int)n_vocab, (int)x_ld, (int)y_ld,
-                                     (long)(uintptr_t)s, chain) == 0 ? RAD_OK : RAD_E_DEVICE;
+                                     (long long)(uintptr_t)s, chain) == 0 ? RAD_OK : RAD_E_DEVICE;
 }

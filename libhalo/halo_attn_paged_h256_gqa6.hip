@@ -236,7 +236,7 @@ extern "C" int halo_rad_attn_prefill_h256_k6v4_qk8pv8(const RadArgs* a, RadStrea
 // it, which does not link.
 #include "halo_attn_decode_h256_gqa6.hip"
 
-extern "C" long halo_attn_decode_h256_gqa6_scratch_bytes(const HaloArgs* a) {
+extern "C" long long halo_attn_decode_h256_gqa6_scratch_bytes(const HaloArgs* a) {
     return decode_scratch_bytes<HALO_D_OPT>(a);
 }
 

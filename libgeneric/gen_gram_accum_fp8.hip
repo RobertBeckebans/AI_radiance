@@ -119,8 +119,8 @@ __global__ __launch_bounds__(kThreads) void gram_accum_kernel(
     }
 }
 
-int gram_accum_codes(bool i8, long q, long s, long h, int M, int K, int grp, int q_ld, int s_ld,
-                     int h_ld, int upper, long stream) {
+int gram_accum_codes(bool i8, long long q, long long s, long long h, int M, int K, int grp, int q_ld, int s_ld,
+                     int h_ld, int upper, long long stream) {
     if (!q || !s || !h) return -1;
     if (M <= 0 || K <= 0) return -2;
     if (K % 4) return -3;
@@ -143,8 +143,8 @@ int gram_accum_codes(bool i8, long q, long s, long h, int M, int K, int grp, int
     return hipGetLastError() == hipSuccess ? 0 : -4;
 }
 
-int gram_accum_bf16_scalar(long a, long h, int M, int K, int a_ld, int h_ld, int upper,
-                           long stream) {
+int gram_accum_bf16_scalar(long long a, long long h, int M, int K, int a_ld, int h_ld, int upper,
+                           long long stream) {
     if (!a || !h) return -1;
     if (M <= 0 || K <= 0) return -2;
     if (K % 4) return -3;
@@ -183,7 +183,7 @@ extern "C" int gen_rad_gram_accum(const RadArgs* a, RadStream s) {
     if (qp < 0 || sp < 0 || hp < 0) return GEN_NO(RAD_E_STRIDE);
     const int e = gram_accum_codes(q->dtype == RAD_I8, gen_addr(q), gen_addr(sc), gen_addr(h),
                                    (int)M, (int)K, (int)grp, (int)qp, (int)sp, (int)hp,
-                                   (int)gen_geti_or(a, "upper", 0), (long)(uintptr_t)s);
+                                   (int)gen_geti_or(a, "upper", 0), (long long)(uintptr_t)s);
     return e == 0 ? RAD_OK : RAD_E_SHAPE;
 }
 
@@ -202,6 +202,6 @@ extern "C" int gen_rad_gram_accum_bf16(const RadArgs* a, RadStream s) {
     if (xp < 0 || hp < 0) return GEN_NO(RAD_E_STRIDE);
     const int e = gram_accum_bf16_scalar(gen_addr(x), gen_addr(h), (int)M, (int)K, (int)xp,
                                          (int)hp, (int)gen_geti_or(a, "upper", 0),
-                                         (long)(uintptr_t)s);
+                                         (long long)(uintptr_t)s);
     return e == 0 ? RAD_OK : GEN_NO(RAD_E_SHAPE);
 }

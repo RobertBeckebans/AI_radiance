@@ -125,13 +125,13 @@ void prefill(bool dyn) {
     launch_and_check(dyn ? "ragged prefill, dynamic taps" : "ragged prefill, plain (heads 0)", 8, n, k,
                      heads, x, w, cs, cu, dyn ? &d : nullptr, &ci, &hi, nullptr, 2, S, want);
     /* The window left behind: each sequence's last k-1 rows, at offset zero. */
-    long bad = 0;
+    long long bad = 0;
     for (int64_t c = 0; c < n; ++c)
         for (int64_t i = 0; i < k - 1; ++i) {
             bad += std::fabs(rad_bf16_to_f32(cs[1 * n * S + c * S + i]) - xa[i * n + c]) > 1e-6;
             bad += std::fabs(rad_bf16_to_f32(cs[0 * n * S + c * S + i]) - xb[(2 + i) * n + c]) > 1e-6;
         }
-    std::printf("  %-44s bad %ld  %s\n", "window after prefill", bad, bad ? "FAIL" : "PASS");
+    std::printf("  %-44s bad %lld  %s\n", "window after prefill", bad, bad ? "FAIL" : "PASS");
     failures += bad != 0;
 }
 

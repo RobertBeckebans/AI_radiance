@@ -325,18 +325,18 @@ void rad_narrow(const float* src, uint32_t dtype, int64_t n, void* dst) {
             for (int64_t i = 0; i < n; ++i) {
                 float v = src[i] * 32.0f;
                 v = v < -127.f ? -127.f : (v > 127.f ? 127.f : v);
-                ((int8_t*)dst)[i] = (int8_t)std::lrintf(v);
+                ((int8_t*)dst)[i] = (int8_t)std::llrintf(v);
             }
             break;
         case RAD_U8:
             for (int64_t i = 0; i < n; ++i) {
                 float v = src[i];
                 v = v < 0.f ? 0.f : (v > 255.f ? 255.f : v);
-                ((uint8_t*)dst)[i] = (uint8_t)std::lrintf(v);
+                ((uint8_t*)dst)[i] = (uint8_t)std::llrintf(v);
             }
             break;
         case RAD_I32:
-            for (int64_t i = 0; i < n; ++i) ((int32_t*)dst)[i] = (int32_t)std::lrintf(src[i]);
+            for (int64_t i = 0; i < n; ++i) ((int32_t*)dst)[i] = (int32_t)std::llrintf(src[i]);
             break;
         /* Integer types must be handled here, since `default` zeroes silently; e.g. ngram_ids
          * refuses `vocab_size <= 0`, so zeroed sizes would skip it at every geometry. Keep this
@@ -348,7 +348,7 @@ void rad_narrow(const float* src, uint32_t dtype, int64_t n, void* dst) {
             for (int64_t i = 0; i < n; ++i) ((int64_t*)dst)[i] = (int64_t)std::llrintf(src[i]);
             break;
         case RAD_I16:
-            for (int64_t i = 0; i < n; ++i) ((int16_t*)dst)[i] = (int16_t)std::lrintf(src[i]);
+            for (int64_t i = 0; i < n; ++i) ((int16_t*)dst)[i] = (int16_t)std::llrintf(src[i]);
             break;
         case RAD_U32:
             for (int64_t i = 0; i < n; ++i) {

@@ -19,16 +19,16 @@ extern "C" {
  */
 static inline int rad_prefill_splits_law(int bq, int tile, int q_len, int total_q, int num_seqs,
                                          int kv_heads, int max_ctx, int wgps) {
-    const long n = num_seqs > 1 ? (long)num_seqs : 1L;
+    const long long n = num_seqs > 1 ? (long long)num_seqs : 1LL;
     const int ql = q_len > 1 ? q_len : 1;
     const int tq = total_q > 1 ? total_q : 1;
-    const long qt1 = n * ((ql + bq - 1) / bq);
-    const long qt2 = (tq + (long)(bq - 1) * n) / bq;
-    const long qt = qt1 < qt2 ? qt1 : qt2;
-    const long kh = kv_heads > 1 ? (long)kv_heads : 1L;
-    const long units = kh * (qt > 1L ? qt : 1L);
+    const long long qt1 = n * ((ql + bq - 1) / bq);
+    const long long qt2 = (tq + (long long)(bq - 1) * n) / bq;
+    const long long qt = qt1 < qt2 ? qt1 : qt2;
+    const long long kh = kv_heads > 1 ? (long long)kv_heads : 1LL;
+    const long long units = kh * (qt > 1LL ? qt : 1LL);
     if (units >= wgps) return 1;
-    const int s1 = (int)(wgps / units), s2 = (int)(2L * wgps / units);
+    const int s1 = (int)(wgps / units), s2 = (int)(2LL * wgps / units);
     int sp = s2 > 2 * s1 ? s2 : s1;
     const int cap = ((max_ctx > 0 ? max_ctx : (1 << 30) - 1) + tile - 1) / tile / 8;
     const int cap1 = cap > 1 ? cap : 1;

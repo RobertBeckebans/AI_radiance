@@ -15,7 +15,7 @@ bool row_gather_op(const std::string& op) {
 
 int64_t row_prefetch_page() {
     static const int64_t pg = [] {
-        const long v = ::sysconf(_SC_PAGESIZE);
+        const long long v = ::sysconf(_SC_PAGESIZE);
         return v > 0 ? (int64_t)v : (int64_t)4096;
     }();
     return pg;

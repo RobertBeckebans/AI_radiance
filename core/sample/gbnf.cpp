@@ -362,7 +362,7 @@ static std::pair<uint32_t, const char*> parse_token(const VocabView* vocab, cons
     if (*pos == '[') {
         pos++;
         const char* int_end = parse_int(pos);
-        const uint32_t id = (uint32_t)std::stoul(std::string(pos, (size_t)(int_end - pos)));
+        const uint32_t id = (uint32_t)std::stoull(std::string(pos, (size_t)(int_end - pos)));
         pos = int_end;
         if (*pos != ']') throw std::runtime_error(std::string("expecting ']' at ") + where(pos));
         pos++;

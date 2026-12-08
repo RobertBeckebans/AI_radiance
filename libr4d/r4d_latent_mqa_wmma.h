@@ -51,7 +51,7 @@ struct Common {
     const uint16_t* q_rope;
     uint16_t*       out;
     const void*     sinks;   /* [heads] f32 or bf16, or null */
-    long q_r, q_h, qr_r, qr_h, o_r, o_h, sk_s;
+    long long q_r, q_h, qr_r, qr_h, o_r, o_h, sk_s;
     float scale;             /* the op's, natural-log domain */
 };
 
@@ -70,7 +70,7 @@ template <int HEADS, int ROPE> struct Geo {
 };
 
 constexpr int wmma_threads(int heads) { return (heads / 16) * 4 * 32; }
-inline bool heads_ok(long heads) {
+inline bool heads_ok(long long heads) {
     return heads == 16 || heads == 32 || heads == 48 || heads == 64;
 }
 
@@ -153,12 +153,12 @@ __global__ __launch_bounds__(wmma_threads(HEADS)) void latent_mqa_wmma(typename 
 
     v8s_t qf[QC];
     {
-        const uint16_t* qp = C.q + (long)r * C.q_r + (long)head * C.q_h + sl * kDQ + 8 * hh;
+        const uint16_t* qp = C.q + (long long)r * C.q_r + (long long)head * C.q_h + sl * kDQ + 8 * hh;
 #pragma unroll
         for (int c = 0; c < kDQ / 16; ++c)
             qf[c] = __builtin_bit_cast(v8s_t, *(const uint4*)(qp + c * 16));
         if constexpr (ROPE != 0) {
-            const uint16_t* rp = C.q_rope + (long)r * C.qr_r + (long)head * C.qr_h + sl * 16 + 8 * hh;
+            const uint16_t* rp = C.q_rope + (long long)r * C.qr_r + (long long)head * C.qr_h + sl * 16 + 8 * hh;
             qf[QC - 1] = __builtin_bit_cast(v8s_t, *(const uint4*)rp);
         }
     }
@@ -413,15 +413,15 @@ __global__ __launch_bounds__(wmma_threads(HEADS)) void latent_mqa_wmma(typename 
     float w = 1.0f, den = lt;
     if constexpr (SINK != 0) {
         const float sk = SINK == 2
-            ? bf16_to_f32(((const uint16_t*)C.sinks)[(long)head * C.sk_s])
-            : ((const float*)C.sinks)[(long)head * C.sk_s];
+            ? bf16_to_f32(((const uint16_t*)C.sinks)[(long long)head * C.sk_s])
+            : ((const float*)C.sinks)[(long long)head * C.sk_s];
         const float s2 = sk * 1.4426950408889634f;
         const float mf = __builtin_fmaxf(m, s2);
         w = ex2(m - mf);
         den = lt * w + ex2(s2 - mf);
     }
     const float inv = lt > 0.0f ? w / den : 0.0f;
-    uint16_t* op = C.out + (long)r * C.o_r + (long)head * C.o_h + sl * kDQ + 8 * hh;
+    uint16_t* op = C.out + (long long)r * C.o_r + (long long)head * C.o_h + sl * kDQ + 8 * hh;
 #pragma unroll
     for (int c = 0; c < kDQ / 16; ++c)
         *(uint4*)(op + c * 16) =
@@ -430,12 +430,12 @@ __global__ __launch_bounds__(wmma_threads(HEADS)) void latent_mqa_wmma(typename 
 }
 
 /* 16-byte alignment of a pointer and of pitches in bf16 elements */
-inline bool aligned16(const void* p, long a = 0, long b = 0, long c = 0) {
+inline bool aligned16(const void* p, long long a = 0, long long b = 0, long long c = 0) {
     return ((uintptr_t)p & 15u) == 0 && (a * 2) % 16 == 0 && (b * 2) % 16 == 0 && (c * 2) % 16 == 0;
 }
 
 /* 4-byte alignment of a pointer and of pitches in 1-byte i8 KV rows */
-inline bool aligned4_b(const void* p, long a = 0, long b = 0, long c = 0) {
+inline bool aligned4_b(const void* p, long long a = 0, long long b = 0, long long c = 0) {
     return ((uintptr_t)p & 3u) == 0 && a % 4 == 0 && b % 4 == 0 && c % 4 == 0;
 }
 

@@ -214,12 +214,12 @@ __device__ __forceinline__ float ru_act(float z, int kind) {
 // rewritten by it. Two launches sharing a counter block must not overlap; blocks are keyed on
 // (stream, output), as split_ctr in halo_gemm_fp8a8.hip.
 struct RuConv {
-  const unsigned short* x; long xpitch;   // the projection's [q | k | v] columns, row pitch
+  const unsigned short* x; long long xpitch;   // the projection's [q | k | v] columns, row pitch
   const unsigned short* w;                // [conv_dim, HALO_GDN_CONV_W]
   const unsigned short* b;                // [conv_dim] or null
   unsigned short* cs;                     // the conv state cache
-  long cs_seq, cs_dim, cs_tok;
-  const int* cidx; long ci_stride;        // conv state slot per sequence; negative is padding
+  long long cs_seq, cs_dim, cs_tok;
+  const int* cidx; long long ci_stride;        // conv state slot per sequence; negative is padding
   unsigned int* ctr;                      // one arrival counter per (sequence, key head)
 };
 // Max tokens per sequence for the folded convolution (preloaded into registers, static indices).
@@ -229,7 +229,7 @@ struct RuConv {
 // tail then this step's tokens. The launcher requires the window split to be HALO_GDN_CONV_W - 2,
 // so these are the same stores.
 __device__ __forceinline__ void ru_conv_rewrite(unsigned short* sp, const unsigned short* hist,
-                                                const unsigned short* xs, int T, long cs_tok) {
+                                                const unsigned short* xs, int T, long long cs_tok) {
   constexpr int NH = HALO_GDN_CONV_W - 2;
 #pragma unroll
   for (int i = 0; i < NH; ++i) sp[(size_t)i * cs_tok] = hist[i + 1];
@@ -255,20 +255,20 @@ __device__ __forceinline__ void halo_gdn_recurrent_update_kernel_body(const unsi
                                      const unsigned short* __restrict__ k,
                                      const unsigned short* __restrict__ v,
                                      const void* __restrict__ av,
-                                     const void* __restrict__ bv, long ab_stride,
+                                     const void* __restrict__ bv, long long ab_stride,
                                      const float* __restrict__ A_log,
                                      const float* __restrict__ dt_bias,
                                      typename ru_state<SDT>::T* __restrict__ state,
-                                     long st_slot, long st_head,
+                                     long long st_slot, long long st_head,
                                      unsigned short* __restrict__ o,
                                      unsigned char* __restrict__ oq,
-                                     float* __restrict__ os, long oq_pitch,
-                                     long os_ld,
+                                     float* __restrict__ os, long long oq_pitch,
+                                     long long os_ld,
                                      const int* __restrict__ cu,
-                                     const int* __restrict__ sidx, long sidx_stride,
+                                     const int* __restrict__ sidx, long long sidx_stride,
                                      const int* __restrict__ naccept,
                                      const unsigned short* __restrict__ zg,
-                                     long zg_pitch,
+                                     long long zg_pitch,
                                      const float* __restrict__ nw, float neps, int nact,
                                      int H, int Hg, float scale, float sp_thr,
                                      const RuConv cv) {
@@ -794,20 +794,20 @@ void halo_gdn_recurrent_update_kernel(const unsigned short* __restrict__ q,
                                      const unsigned short* __restrict__ k,
                                      const unsigned short* __restrict__ v,
                                      const void* __restrict__ av,
-                                     const void* __restrict__ bv, long ab_stride,
+                                     const void* __restrict__ bv, long long ab_stride,
                                      const float* __restrict__ A_log,
                                      const float* __restrict__ dt_bias,
                                      typename ru_state<SDT>::T* __restrict__ state,
-                                     long st_slot, long st_head,
+                                     long long st_slot, long long st_head,
                                      unsigned short* __restrict__ o,
                                      unsigned char* __restrict__ oq,
-                                     float* __restrict__ os, long oq_pitch,
-                                     long os_ld,
+                                     float* __restrict__ os, long long oq_pitch,
+                                     long long os_ld,
                                      const int* __restrict__ cu,
-                                     const int* __restrict__ sidx, long sidx_stride,
+                                     const int* __restrict__ sidx, long long sidx_stride,
                                      const int* __restrict__ naccept,
                                      const unsigned short* __restrict__ zg,
-                                     long zg_pitch,
+                                     long long zg_pitch,
                                      const float* __restrict__ nw, float neps, int nact,
                                      int H, int Hg, float scale, float sp_thr,
                                      const RuConv cv) {
@@ -856,11 +856,11 @@ static bool ru_anchor() {
 // `oq_i8` picks the folded quantiser's codes: E4M3 (0) or int8 (1); see the kernel's epilogue.
 static int ru_update_launch(
     const void* q, const void* k, const void* v, const void* a, const void* b,
-    long ab_stride, int ab_is_bf16, const void* A_log, const void* dt_bias, void* state,
-    long state_slot_stride, long state_head_stride, void* o, void* oq, void* os,
-    long oq_pitch, long os_ld, const void* cu,
-    const void* ssm_state_indices, long indices_stride, const void* num_accepted,
-    const void* z_gate, long z_pitch, const void* norm_weight, float norm_eps, int norm_act,
+    long long ab_stride, int ab_is_bf16, const void* A_log, const void* dt_bias, void* state,
+    long long state_slot_stride, long long state_head_stride, void* o, void* oq, void* os,
+    long long oq_pitch, long long os_ld, const void* cu,
+    const void* ssm_state_indices, long long indices_stride, const void* num_accepted,
+    const void* z_gate, long long z_pitch, const void* norm_weight, float norm_eps, int norm_act,
     int N, int H, int Hg, int K, int V, float scale, float softplus_thr, int state_fp16,
     void* stream, int oq_i8, bool anc)
 {
@@ -912,14 +912,14 @@ static int ru_update_launch(
   const int sdt = state_fp16 ? 1 : 0;
   // Bytes of state this launch writes: one slot per sequence under the anchor, one per candidate
   // without it.
-  const long slots_written = anc ? 1 : (long)indices_stride;
-  const long flood = (long)N * slots_written * state_slot_stride * (sdt ? 2 : 4);
-  const bool nt = flood <= (long)RU_NT_MB * 1024 * 1024;
+  const long long slots_written = anc ? 1 : (long long)indices_stride;
+  const long long flood = (long long)N * slots_written * state_slot_stride * (sdt ? 2 : 4);
+  const bool nt = flood <= (long long)RU_NT_MB * 1024 * 1024;
   // Anchor bounds: six columns are addressed (three anchor, three factor), and the factor block
   // (indices_stride tokens of RU_FSTR) must fit in one head's slice of a slot. Keep these before
   // the staged path, which returns early and is the shipped anchor path.
   if (anc && indices_stride < 6) return -4;
-  if (anc && (long)indices_stride * RU_FSTR > state_head_stride) return -3;
+  if (anc && (long long)indices_stride * RU_FSTR > state_head_stride) return -3;
   if (ab_is_bf16 && !nm0 && vs == 1 && indices_stride <= RU_TMAX) {
 #define RU_PICKSTG2(ANCC, SDTC)                                                               \
   do { if (nt) RU_LAUNCH(1, 0, 1, 1, ANCC, 1, SDTC);                                          \
@@ -942,11 +942,11 @@ static int ru_update_launch(
 
 extern "C" int halo_gdn_recurrent_update_k128_v128_bf16_fp32state(
     const void* q, const void* k, const void* v, const void* a, const void* b,
-    long ab_stride, int ab_is_bf16, const void* A_log, const void* dt_bias, void* state,
-    long state_slot_stride, long state_head_stride, void* o, void* oq, void* os,
-    long oq_pitch, long os_ld, const void* cu,
-    const void* ssm_state_indices, long indices_stride, const void* num_accepted,
-    const void* z_gate, long z_pitch, const void* norm_weight, float norm_eps, int norm_act,
+    long long ab_stride, int ab_is_bf16, const void* A_log, const void* dt_bias, void* state,
+    long long state_slot_stride, long long state_head_stride, void* o, void* oq, void* os,
+    long long oq_pitch, long long os_ld, const void* cu,
+    const void* ssm_state_indices, long long indices_stride, const void* num_accepted,
+    const void* z_gate, long long z_pitch, const void* norm_weight, float norm_eps, int norm_act,
     int N, int H, int Hg, int K, int V, float scale, float softplus_thr, int state_fp16,
     void* stream)
 {
@@ -988,20 +988,20 @@ static unsigned int* ru_conv_ctr(RadStream s, const void* out) {
 // The recurrent update with gdn_conv_update folded in, decode shape only (bf16 a/b, fused row
 // norm, one workgroup per (sequence, value head)). State contract, non-temporal choice and
 // factor-block bounds are as in ru_update_launch.
-static int ru_conv_recurrent_launch(const RuConv& cv, const void* a, const void* b, long ab_stride,
+static int ru_conv_recurrent_launch(const RuConv& cv, const void* a, const void* b, long long ab_stride,
                                     const void* A_log, const void* dt_bias, void* state,
-                                    long st_slot, long st_head, void* o, void* oq, void* os,
-                                    long oq_pitch, long os_ld, const void* cu, const void* sidx,
-                                    long sidx_stride, const void* nacc, const void* z,
-                                    long z_pitch, const void* nw, float neps, int nact, int N,
+                                    long long st_slot, long long st_head, void* o, void* oq, void* os,
+                                    long long oq_pitch, long long os_ld, const void* cu, const void* sidx,
+                                    long long sidx_stride, const void* nacc, const void* z,
+                                    long long z_pitch, const void* nw, float neps, int nact, int N,
                                     int H, int Hg, float scale, float thr, int state_fp16,
                                     RadStream stream, int oq_i8, bool anc, bool chain = false) {
   if (anc && sidx_stride < 6) return RAD_E_SHAPE;
   if (anc && sidx_stride * RU_FSTR > st_head) return RAD_E_SHAPE;
   const int sdt = state_fp16 ? 1 : 0;
-  const long slots_written = anc ? 1 : sidx_stride;
-  const long flood = (long)N * slots_written * st_slot * (sdt ? 2 : 4);
-  const bool nt = flood <= (long)RU_NT_MB * 1024 * 1024;
+  const long long slots_written = anc ? 1 : sidx_stride;
+  const long long flood = (long long)N * slots_written * st_slot * (sdt ? 2 : 4);
+  const bool nt = flood <= (long long)RU_NT_MB * 1024 * 1024;
   const dim3 grid(N, H, 1), blk(RU_V * 2);
 #define RC_LAUNCH(NTC, ANCC, SDTC)                                                            \
   do { if (oq_i8) RC_LAUNCH_NM(2, NTC, ANCC, SDTC); else RC_LAUNCH_NM(1, NTC, ANCC, SDTC); }    \
@@ -1133,13 +1133,13 @@ extern "C" int halo_rad_gdn_recurrent_update(const RadArgs* a, RadStream s) {
     /* Slot and head strides come from the tensor, so a cache with padded slots is served too
      * (see the header); the engine's own state cache is dense ([n_states, H, V, K] per layer). */
     return HALO_RAW(ru_update_launch(
-        q->data, k->data, v->data, ta->data, tb->data, (long)ab_stride, ab_is_bf16,
+        q->data, k->data, v->data, ta->data, tb->data, (long long)ab_stride, ab_is_bf16,
         alog->data, dtb->data, state->data,
-        (long)state->stride[0], (long)state->stride[1],
+        (long long)state->stride[0], (long long)state->stride[1],
         o->data, oq ? oq->data : nullptr, os ? os->data : nullptr,
-        oq ? (long)halo_row_pitch(oq) : 0, os ? (long)halo_row_pitch(os) : 0,
-        cu->data, sidx->data, (long)sidx->stride[0],
-        nacc ? nacc->data : nullptr, z ? z->data : nullptr, (long)z_row,
+        oq ? (long long)halo_row_pitch(oq) : 0, os ? (long long)halo_row_pitch(os) : 0,
+        cu->data, sidx->data, (long long)sidx->stride[0],
+        nacc ? nacc->data : nullptr, z ? z->data : nullptr, (long long)z_row,
         nw ? nw->data : nullptr,
         neps, nact, N, (int)H, (int)Hg, (int)K, (int)V, scale, thr, sfp16, s,
         oq && oq->dtype == RAD_I8 ? 1 : 0, anc != 0));
@@ -1240,21 +1240,21 @@ extern "C" int halo_rad_gdn_conv_recurrent_update(const RadArgs* a, RadStream s)
     if (z_row < 0) return HALO_NO(RAD_E_STRIDE);
 
     RuConv cv{};
-    cv.x = (const unsigned short*)x->data;  cv.xpitch = (long)xpitch;
+    cv.x = (const unsigned short*)x->data;  cv.xpitch = (long long)xpitch;
     cv.w = (const unsigned short*)cw->data; cv.b = cb ? (const unsigned short*)cb->data : nullptr;
     cv.cs = (unsigned short*)cst->data;
-    cv.cs_seq = (long)cst->stride[0]; cv.cs_dim = (long)cst->stride[1];
-    cv.cs_tok = (long)cst->stride[2];
-    cv.cidx = (const int*)cidx->data; cv.ci_stride = (long)cidx->stride[0];
+    cv.cs_seq = (long long)cst->stride[0]; cv.cs_dim = (long long)cst->stride[1];
+    cv.cs_tok = (long long)cst->stride[2];
+    cv.cidx = (const int*)cidx->data; cv.ci_stride = (long long)cidx->stride[0];
     cv.ctr = ru_conv_ctr(s, o->data);
     if (!cv.ctr) return HALO_NO(RAD_E_NOMEM);
 
     return ru_conv_recurrent_launch(
-        cv, ta->data, tb->data, (long)ab_stride, alog->data, dtb->data, state->data,
-        (long)state->stride[0], (long)state->stride[1], o->data, oq ? oq->data : nullptr,
-        os ? os->data : nullptr, oq ? (long)halo_row_pitch(oq) : 0,
-        os ? (long)halo_row_pitch(os) : 0, cu->data, sidx->data, (long)sidx->stride[0],
-        nacc ? nacc->data : nullptr, z->data, (long)z_row, nw->data, neps, nact, N, (int)H,
+        cv, ta->data, tb->data, (long long)ab_stride, alog->data, dtb->data, state->data,
+        (long long)state->stride[0], (long long)state->stride[1], o->data, oq ? oq->data : nullptr,
+        os ? os->data : nullptr, oq ? (long long)halo_row_pitch(oq) : 0,
+        os ? (long long)halo_row_pitch(os) : 0, cu->data, sidx->data, (long long)sidx->stride[0],
+        nacc ? nacc->data : nullptr, z->data, (long long)z_row, nw->data, neps, nact, N, (int)H,
         (int)Hg, scale, thr, state->dtype == RAD_F16 ? 1 : 0, s,
         oq && oq->dtype == RAD_I8 ? 1 : 0, anc != 0, halo_geti_or(a, "chain", 0) != 0);
 }

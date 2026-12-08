@@ -81,7 +81,7 @@ Cidr parse_cidr(const std::string& cidr) {
     const std::string net = cidr.substr(0, slash);
     const std::string pfx = cidr.substr(slash + 1);
     if (pfx.find_first_not_of("0123456789") != std::string::npos || pfx.size() > 3) return c;
-    const long bits = std::strtol(pfx.c_str(), nullptr, 10);
+    const long long bits = std::strtoll(pfx.c_str(), nullptr, 10);
     in_addr v4{};
     in6_addr v6{};
     if (inet_pton(AF_INET, net.c_str(), &v4) == 1) {

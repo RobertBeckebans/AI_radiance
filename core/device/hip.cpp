@@ -10,6 +10,7 @@
  *
  * Compiles to nothing without RAD_HAVE_HIP, so the source list needs no backend split.
  */
+#include "rad_port.h"
 #include "device.h"
 
 #if defined(RAD_HAVE_HIP) && RAD_HAVE_HIP
@@ -320,7 +321,7 @@ void d_free(void* p, int kind) {
     if (!p) return;
     switch (kind) {
         case RAD_MEM_DEVICE:       HIP_NOTE(hipFree(p)); break;
-        case RAD_MEM_HOST:         std::free(p); break;
+        case RAD_MEM_HOST:         rad_aligned_free(p); break;
         case RAD_MEM_HOST_PINNED:
         case RAD_MEM_HOST_MAPPED:
             RAD_WARN("rad_dev_free(%p): pinned host memory is the AQL backend's; leaked", p);

@@ -54,9 +54,9 @@ namespace {
 void hip_check(hipError_t s, const char* what) { rad_devtest::hipcheck(s, what); }
 
 struct TopkFnSig {
-    using Fn = int (*)(long lg, long params, long ci, long cv, long pairs, int M, int n_vocab,
+    using Fn = int (*)(long long lg, long long params, long long ci, long long cv, long long pairs, int M, int n_vocab,
                        int n_cand, long long lg_ld, long long ci_ld, long long cv_ld,
-                       long long pairs_ld, int vocab_off, long stream);
+                       long long pairs_ld, int vocab_off, long long stream);
 };
 
 struct Lib {
@@ -257,7 +257,7 @@ struct Case {
     long long lg_base_off;   /* elements to offset the logits base by (alignment) */
 };
 
-long g_pass = 0, g_fail = 0;
+long long g_pass = 0, g_fail = 0;
 const char* g_cur = "";
 bool g_case_bad = false;
 
@@ -325,9 +325,9 @@ void run_case(const Case& cs, const Lib& newlib, const Lib* oldlib) {
 
     const long long lg_addr = (long long)(uintptr_t)(d_lg + cs.lg_base_off);
     auto call = [&](const Lib& lib, int w) {
-        return lib.topk(lg_addr, (long)(uintptr_t)d_pr, (long)(uintptr_t)d_ci[w],
-                        (long)(uintptr_t)d_cv[w],
-                        cs.pairs ? (long)(uintptr_t)d_pp[w] : 0, M, cs.n_vocab, cs.n_cand, lg_ld,
+        return lib.topk(lg_addr, (long long)(uintptr_t)d_pr, (long long)(uintptr_t)d_ci[w],
+                        (long long)(uintptr_t)d_cv[w],
+                        cs.pairs ? (long long)(uintptr_t)d_pp[w] : 0, M, cs.n_vocab, cs.n_cand, lg_ld,
                         ci_ld, cv_ld, cs.pairs ? pairs_ld : 0, cs.vocab_off, 0);
     };
 

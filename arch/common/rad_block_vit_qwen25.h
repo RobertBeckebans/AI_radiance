@@ -98,7 +98,7 @@ struct VisionTowerQwen25 {
                     while (*p && !std::isdigit((unsigned char)*p) && *p != '-') ++p;
                     if (!*p) break;
                     char* end = nullptr;
-                    const long v = std::strtol(p, &end, 10);
+                    const long long v = std::strtoll(p, &end, 10);
                     if (end == p) break;
                     if (v == layer) return true;
                     p = end;

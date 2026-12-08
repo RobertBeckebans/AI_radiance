@@ -121,8 +121,8 @@ __global__ __launch_bounds__(kThreads) void gram_accum_bf16_wmma(
 
 //   a  [M][K]                bf16, `a_ld` elements a row (0 = K)
 //   h  [K][K]                f32,  `h_ld` elements a row (0 = K), read and written; `upper` as above
-extern "C" int r4d_gram_accum_bf16(long a, long h, int M, int K, int a_ld, int h_ld, int upper,
-                                   long stream) {
+extern "C" int r4d_gram_accum_bf16(long long a, long long h, int M, int K, int a_ld, int h_ld, int upper,
+                                   long long stream) {
     if (!a || !h) return -1;
     if (M <= 0 || K <= 0) return -2;
     if (K % 4) return -3;                       // a staging slot is four elements of one row
@@ -155,6 +155,6 @@ extern "C" int r4d_rad_gram_accum_bf16(const RadArgs* a, RadStream s) {
     const long long xp = r4d_row_pitch(x), hp = r4d_row_pitch(h);
     if (xp < 0 || hp < 0) return R4D_NO(RAD_E_STRIDE);
     const int e = r4d_gram_accum_bf16(r4d_addr(x), r4d_addr(h), (int)M, (int)K, (int)xp, (int)hp,
-                                      (int)r4d_geti_or(a, "upper", 0), (long)(uintptr_t)s);
+                                      (int)r4d_geti_or(a, "upper", 0), (long long)(uintptr_t)s);
     return e == 0 ? RAD_OK : R4D_NO(RAD_E_SHAPE);
 }

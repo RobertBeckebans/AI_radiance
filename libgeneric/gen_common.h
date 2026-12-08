@@ -354,7 +354,7 @@ static inline int gen_aligned(const void* p, unsigned bytes) {
 
 static inline const void* gen_p(const RadTensor* t)  { return t ? t->data : nullptr; }
 static inline void*       gen_wp(const RadTensor* t) { return t ? t->data : nullptr; }
-static inline long gen_addr(const RadTensor* t) { return t ? (long)(uintptr_t)t->data : 0L; }
+static inline long long gen_addr(const RadTensor* t) { return t ? (long long)(uintptr_t)t->data : 0LL; }
 
 static inline int gen_rows_of(const RadTensor* t, long long* rows, long long* width) {
     if (!t || t->rank < 1) return RAD_E_SHAPE;

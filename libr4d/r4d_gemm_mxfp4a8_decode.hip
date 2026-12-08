@@ -523,7 +523,7 @@ MxdPlan mxd_plan(int M, int K, int N, int KS, int BK, int NT) {
   // 128-wide slab always.
   const bool slab64 = tm == 4 && p.ks == 1 && nblk >= 110;
   p.bk = BK > 0 ? BK : (slab64 ? 64 : 128);
-  p.nt = NT == 1 || (NT == 0 && (long)N * K / 2 >= (4l << 20));
+  p.nt = NT == 1 || (NT == 0 && (long long)N * K / 2 >= (4ll << 20));
   if (K % p.bk) {                      // a slab may not run past K
     p.bk = 64;
     if (p.ks == 2) p.ks = 4;
@@ -531,13 +531,13 @@ MxdPlan mxd_plan(int M, int K, int N, int KS, int BK, int NT) {
   return p;
 }
 
-long mxd_partial_bytes(int M, int N, int ks) {
-  return ks > 1 ? (long)ks * M * N * (long)sizeof(float) : 0;
+long long mxd_partial_bytes(int M, int N, int ks) {
+  return ks > 1 ? (long long)ks * M * N * (long long)sizeof(float) : 0;
 }
 
-void mxd_launch(long a, long ascale, long wq, long ws, long wref, long c, int M, int K, int N,
-                int KS, int BK, int NT, int as_group, int as_rs, long stream, long scratch,
-                long scratch_bytes, int lda, int ldws, int ldc) {
+void mxd_launch(long long a, long long ascale, long long wq, long long ws, long long wref, long long c, int M, int K, int N,
+                int KS, int BK, int NT, int as_group, int as_rs, long long stream, long long scratch,
+                long long scratch_bytes, int lda, int ldws, int ldc) {
   if (M < 1 || M > R4D_MXD_MTILE * R4D_MXD_MAX_TM)
     throw std::runtime_error("r4d gemm_mxfp4a8_decode: M must be 1..128");
   if (N < 16 || N % 16 || N > R4D_MXD_MAX_N)
@@ -627,11 +627,11 @@ extern "C" int r4d_rad_gemm_mxfp4a8_decode(const RadArgs* a, RadStream s) {
     for (int p = 0; p < mp.n; ++p) {
         const long long n0 = mp.n0[p], np = mp.n1[p] - mp.n0[p];
         R4D_TRY("gemm_mxfp4a8_decode",
-            mxd_launch(r4d_addr(g.a) + p * g.K, r4d_addr(g.ascale) + (long)(p * kb * 4),
+            mxd_launch(r4d_addr(g.a) + p * g.K, r4d_addr(g.ascale) + (long long)(p * kb * 4),
                        r4d_addr(g.b) + n0 * g.K / 2, r4d_addr(g.bscale) + n0,
                        r4d_addr(g.bref) + n0, r4d_addr(g.y) + n0 * 2,
                        (int)g.M, (int)g.K, (int)np, t.ks, t.bk, t.nt, as_group, as_rs,
-                       (long)(uintptr_t)s, (long)(uintptr_t)a->scratch, (long)a->scratch_bytes,
+                       (long long)(uintptr_t)s, (long long)(uintptr_t)a->scratch, (long long)a->scratch_bytes,
                        (int)(mp.lda ? mp.lda : g.K), (int)g.N, (int)g.N));
     }
     return RAD_OK;

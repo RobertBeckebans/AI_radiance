@@ -296,7 +296,7 @@ __global__ __launch_bounds__(THR) void ar_rmsnorm_quant_i8_kernel(
     __shared__ unsigned int s_seq, s_slot;
     const int b = (int)blockIdx.x, nb = (int)gridDim.x;
     const uint32_t tid = threadIdx.x;
-    const int r0 = (int)(((long)b * M) / nb), r1 = (int)(((long)(b + 1) * M) / nb);
+    const int r0 = (int)(((long long)b * M) / nb), r1 = (int)(((long long)(b + 1) * M) / nb);
 
     halo_ar_seq_take(seq_ctrs, nbw, s_seq, s_slot);   /* device-resident, replay-safe */
     const unsigned int sq = s_seq;
@@ -387,7 +387,7 @@ __global__ __launch_bounds__(THR) void ar_rmsnorm_quant_i8_wide_kernel(
     __shared__ unsigned int s_seq, s_slot;
     const int b = (int)blockIdx.x, nb = (int)gridDim.x;
     const uint32_t tid = threadIdx.x;
-    const int r0 = (int)(((long)b * M) / nb), r1 = (int)(((long)(b + 1) * M) / nb);
+    const int r0 = (int)(((long long)b * M) / nb), r1 = (int)(((long long)(b + 1) * M) / nb);
     const long long gate_word = halo_ar_link_word(gate, tid);
 
     halo_ar_seq_take(seq_ctrs, HALO_AR_WIDE_MAX_BLOCKS, s_seq, s_slot);   /* device-resident, replay-safe */
@@ -489,7 +489,7 @@ __device__ __forceinline__ void ar_rmsnorm_quant_i8_tail_body(
         const unsigned int s = s_seq;
         const int parity = (int)s_slot;
         int4* const x4 = (int4*)x;
-        const int n16 = (int)(((long)M * n) >> 3);
+        const int n16 = (int)(((long long)M * n) >> 3);
         const int base = n16 / WS, rem = n16 % WS;
         const int sh_max = base + (rem ? 1 : 0);
 #define HALO_TT_OFF(o) ((o) * base + ((o) < rem ? (o) : rem))
@@ -823,11 +823,11 @@ __global__ __launch_bounds__(THR) void halo_r4dchain_ar_rmsnorm_quant_i8_sp(HALO
 // rest is the junction's. `x` is the message and takes no pitch; `nblocks` is clamped to M (a block
 // owns whole rows). `grp` takes quant_act_i8g's grid (ar_rmsnorm_quant_i8g): `s` is [M][n / 128]
 // and n a multiple of 128. Returns 0, or a negative code for a shape it does not serve.
-extern "C" int halo_ar_rmsnorm_quant_i8(long peer_scratch, long my_scratch, long peer_flags,
-                                       long my_flags, long seq_ctrs, long slot_stride16,
-                                       long x, long res, long w, long wp, long sc, int sc_f32,
-                                       long y, long q, long s, int M, int n, float eps, float wadd,
-                                       int w_f32, int r_ld, int y_ld, long stream, int nblocks,
+extern "C" int halo_ar_rmsnorm_quant_i8(long long peer_scratch, long long my_scratch, long long peer_flags,
+                                       long long my_flags, long long seq_ctrs, long long slot_stride16,
+                                       long long x, long long res, long long w, long long wp, long long sc, int sc_f32,
+                                       long long y, long long q, long long s, int M, int n, float eps, float wadd,
+                                       int w_f32, int r_ld, int y_ld, long long stream, int nblocks,
                                        int drain, int acq, int grp) {
     if (!x || !w || !q || !s) return -1;
     if (!peer_scratch || !my_scratch || !peer_flags || !my_flags || !seq_ctrs) return -1;
@@ -882,19 +882,19 @@ extern "C" int halo_ar_rmsnorm_quant_i8(long peer_scratch, long my_scratch, long
 // allocation's extent), returned as codes rather than thrown, for the reason this file gives.
 // The all-reduce is the one-shot. With `tail_nbt` blocks (positive) it is instead the standalone two-shot over words on that many blocks with the junction as its tail,
 // a block a row (ar_rmsnorm_quant_i8_tail_kernel), counting on the two words at `tail_ctr`.
-extern "C" int halo_ar_rmsnorm_quant_i8_4rank(long peer_scratch0, long peer_scratch1,
-                                             long peer_scratch2, long peer_flags0,
-                                             long peer_flags1, long peer_flags2, long my_scratch,
-                                             long my_flags, long seq_ctrs, long slot_stride16,
-                                             long x, long res, long w, long wp, long sc,
-                                             int sc_f32, long y, long q, long s, int M, int n,
+extern "C" int halo_ar_rmsnorm_quant_i8_4rank(long long peer_scratch0, long long peer_scratch1,
+                                             long long peer_scratch2, long long peer_flags0,
+                                             long long peer_flags1, long long peer_flags2, long long my_scratch,
+                                             long long my_flags, long long seq_ctrs, long long slot_stride16,
+                                             long long x, long long res, long long w, long long wp, long long sc,
+                                             int sc_f32, long long y, long long q, long long s, int M, int n,
                                              float eps, float wadd, int w_f32, int r_ld, int y_ld,
-                                             int rank, long stream, int nblocks, int drain, int acq,
-                                             int pub, long gate, long gate_ctr,
-                                             long tail_ctr, int tail_nbt, int chain, int sp) {
+                                             int rank, long long stream, int nblocks, int drain, int acq,
+                                             int pub, long long gate, long long gate_ctr,
+                                             long long tail_ctr, int tail_nbt, int chain, int sp) {
     constexpr int WS = 4, NPEERS = WS - 1;
-    const long ps[NPEERS] = { peer_scratch0, peer_scratch1, peer_scratch2 };
-    const long pf[NPEERS] = { peer_flags0, peer_flags1, peer_flags2 };
+    const long long ps[NPEERS] = { peer_scratch0, peer_scratch1, peer_scratch2 };
+    const long long pf[NPEERS] = { peer_flags0, peer_flags1, peer_flags2 };
     if (!x || !w || !q || !s) return -1;
     if (!my_scratch || !my_flags || !seq_ctrs) return -1;
     if (gate && !gate_ctr) return -1;   /* the release counts blocks in the instance's counter */
@@ -903,7 +903,7 @@ extern "C" int halo_ar_rmsnorm_quant_i8_4rank(long peer_scratch0, long peer_scra
     if (n % 16) return -3;
     if ((wp || sc) && !res) return -5;
     if ((size_t)n * sizeof(uint16_t) > 60 * 1024) return -6;
-    if ((long)M * n / 8 > slot_stride16) return -7;   /* the message inside one source slot */
+    if ((long long)M * n / 8 > slot_stride16) return -7;   /* the message inside one source slot */
     if (!r_ld) r_ld = n;
     if (!y_ld) y_ld = n;
 
@@ -918,11 +918,11 @@ extern "C" int halo_ar_rmsnorm_quant_i8_4rank(long peer_scratch0, long peer_scra
     if (nb > M) nb = M;                          /* a block owns whole rows */
     if (nb > HALO_AR_WIDE_MAX_BLOCKS) nb = HALO_AR_WIDE_MAX_BLOCKS;
     try {
-        const long slot_bytes = 2L * WS * slot_stride16 * 16;
-        const long flag_bytes = (long)nb * WS * (long)sizeof(unsigned int);
+        const long long slot_bytes = 2LL * WS * slot_stride16 * 16;
+        const long long flag_bytes = (long long)nb * WS * (long long)sizeof(unsigned int);
         halo_ar_check_extent(my_scratch, slot_bytes, "ar_rmsnorm_quant_i8", "my_scratch");
         halo_ar_check_extent(my_flags, flag_bytes, "ar_rmsnorm_quant_i8", "my_flags");
-        halo_ar_check_extent(seq_ctrs, 2L * HALO_AR_WIDE_MAX_BLOCKS * (long)sizeof(unsigned int),
+        halo_ar_check_extent(seq_ctrs, 2LL * HALO_AR_WIDE_MAX_BLOCKS * (long long)sizeof(unsigned int),
                             "ar_rmsnorm_quant_i8", "seq_ctrs");
         for (int i = 0; i < NPEERS; ++i) {
             halo_ar_check_extent(ps[i], slot_bytes, "ar_rmsnorm_quant_i8", "peer scratch");
@@ -945,11 +945,11 @@ extern "C" int halo_ar_rmsnorm_quant_i8_4rank(long peer_scratch0, long peer_scra
         const int ep = thr == 1024 ? (n <= 4096 ? 4 : n <= 6144 ? 6 : n <= 8192 ? 8 : 0)
                      : thr == 512  ? (n <= 4096 ? 8 : n <= 6144 ? 12 : n <= 8192 ? 16 : 0) : 0;
         const int nbs = (M + WS - 1) / WS;
-        const long need = (long)nbs * (n / 8) + (long)nbs * (n / 16 + 1 + (sp == 2 ? n / 8 : 0));
+        const long long need = (long long)nbs * (n / 8) + (long long)nbs * (n / 16 + 1 + (sp == 2 ? n / 8 : 0));
         if (ep > 0 && nbs <= HALO_AR_WIDE_MAX_BLOCKS && need <= slot_stride16 &&
             (sp != 2 || r_ld % 8 == 0)) {
             try {
-                const long fb = (long)nbs * WS * (long)sizeof(unsigned int);
+                const long long fb = (long long)nbs * WS * (long long)sizeof(unsigned int);
                 halo_ar_check_extent(my_flags, fb, "ar_rmsnorm_quant_i8", "my_flags");
                 for (int i = 0; i < NPEERS; ++i)
                     halo_ar_check_extent(pf[i], fb, "ar_rmsnorm_quant_i8", "peer flags");
@@ -985,12 +985,12 @@ extern "C" int halo_ar_rmsnorm_quant_i8_4rank(long peer_scratch0, long peer_scra
     if (tail_nbt > 0 && tail_ctr && thr == 1024 && ept > 0 && M <= HALO_ARQ8_TAIL_MAX_ROWS &&
         tail_nbt <= HALO_AR_WIDE_MAX_BLOCKS) {
         try {
-            halo_ar_check_extent(my_flags, (long)tail_nbt * WS * (long)sizeof(unsigned int),
+            halo_ar_check_extent(my_flags, (long long)tail_nbt * WS * (long long)sizeof(unsigned int),
                                 "ar_rmsnorm_quant_i8", "my_flags");
-            halo_ar_check_extent(tail_ctr, 2L * (long)sizeof(unsigned int), "ar_rmsnorm_quant_i8",
+            halo_ar_check_extent(tail_ctr, 2LL * (long long)sizeof(unsigned int), "ar_rmsnorm_quant_i8",
                                 "tail counters");
             for (int i = 0; i < NPEERS; ++i)
-                halo_ar_check_extent(pf[i], (long)tail_nbt * WS * (long)sizeof(unsigned int),
+                halo_ar_check_extent(pf[i], (long long)tail_nbt * WS * (long long)sizeof(unsigned int),
                                     "ar_rmsnorm_quant_i8", "peer flags");
         } catch (...) {
             return -8;

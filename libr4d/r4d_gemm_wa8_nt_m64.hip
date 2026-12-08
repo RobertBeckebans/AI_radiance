@@ -308,9 +308,9 @@ __global__ __launch_bounds__(R4D_W8A8_BOUNDS(MT, NPW)) void r4dchain_gemm_w8a8_n
   r4d_chain_done();
 }
 
-void r4d_gemm_w4a8_impl(long a, long ascale, long wq, long ws, long asum, long c,
+void r4d_gemm_w4a8_impl(long long a, long long ascale, long long wq, long long ws, long long asum, long long c,
                         int M, int K, int N, int WV, int SK, int MB, int NPW, int NT,
-                        bool asym, long stream, bool chain = false) {
+                        bool asym, long long stream, bool chain = false) {
   if (M < 1 || M > R4D_GEMM_W4A8_MAX_M)
     throw std::runtime_error("r4d gemm_w4a8_nt_m64: M out of range");
   if (N % 16) throw std::runtime_error("r4d gemm_w4a8_nt_m64: N must be a multiple of 16");
@@ -360,8 +360,8 @@ void r4d_gemm_w4a8_impl(long a, long ascale, long wq, long ws, long asum, long c
 #undef LAUNCH
 }
 
-void gemm_w8a8_m64_impl(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                        int WV, int SK, int MB, int NPW, int NT, long stream, bool chain) {
+void gemm_w8a8_m64_impl(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                        int WV, int SK, int MB, int NPW, int NT, long long stream, bool chain) {
   if (M < 1 || M > R4D_GEMM_W8A8_MAX_M)
     throw std::runtime_error("r4d gemm_w8a8_nt_m64: M out of range");
   if (N % 16) throw std::runtime_error("r4d gemm_w8a8_nt_m64: N must be a multiple of 16");
@@ -431,14 +431,14 @@ void multi_user_point(const RadArgs* a, long long M, long long N, long long K, C
 
 }  // namespace
 
-void r4d_gemm_w4a8_nt_m64(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                          int WV, int SK, int MB, int NPW, int NT, long stream) {
+void r4d_gemm_w4a8_nt_m64(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                          int WV, int SK, int MB, int NPW, int NT, long long stream) {
   r4d_gemm_w4a8_impl(a, ascale, wq, ws, 0, c, M, K, N, WV, SK, MB, NPW, NT, false, stream);
 }
 
-void r4d_gemm_w4a8_asym_nt_m64(long a, long ascale, long wq, long ws, long asum, long c,
+void r4d_gemm_w4a8_asym_nt_m64(long long a, long long ascale, long long wq, long long ws, long long asum, long long c,
                                int M, int K, int N, int WV, int SK, int MB, int NPW, int NT,
-                               long stream) {
+                               long long stream) {
   if (!asum) throw std::runtime_error("r4d gemm_w4a8_asym_nt_m64: asum is required");
   r4d_gemm_w4a8_impl(a, ascale, wq, ws, asum, c, M, K, N, WV, SK, MB, NPW, NT, true, stream);
 }
@@ -446,8 +446,8 @@ void r4d_gemm_w4a8_asym_nt_m64(long a, long ascale, long wq, long ws, long asum,
 int r4d_gemm_w4a8_nt_m64_max_m(void) { return R4D_GEMM_W4A8_MAX_M; }
 int r4d_gemm_w4a8_nt_m64_group(void) { return R4D_GEMM_W4A8_GROUP; }
 
-void r4d_gemm_w8a8_nt_m64(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                          int WV, int SK, int MB, int NPW, int NT, long stream) {
+void r4d_gemm_w8a8_nt_m64(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                          int WV, int SK, int MB, int NPW, int NT, long long stream) {
   gemm_w8a8_m64_impl(a, ascale, wq, ws, c, M, K, N, WV, SK, MB, NPW, NT, stream, false);
 }
 
@@ -477,14 +477,14 @@ extern "C" int r4d_rad_gemm_w4a8_m64(const RadArgs* a, RadStream s) {
             r4d_gemm_w4a8_impl(r4d_addr(g.a), r4d_addr(g.ascale), r4d_addr(g.b),
                                r4d_addr(g.bscale), r4d_addr(g.asum), r4d_addr(g.y),
                                (int)g.M, (int)g.K, (int)g.N, c.wv, c.sk, c.mb, c.npw,
-                               c.nt, true, (long)(uintptr_t)s, chain));
+                               c.nt, true, (long long)(uintptr_t)s, chain));
         return RAD_OK;
     }
     R4D_TRY("gemm_w4a8_nt_m64",
         r4d_gemm_w4a8_impl(r4d_addr(g.a), r4d_addr(g.ascale), r4d_addr(g.b),
                            r4d_addr(g.bscale), 0, r4d_addr(g.y),
                            (int)g.M, (int)g.K, (int)g.N, c.wv, c.sk, c.mb, c.npw, c.nt,
-                           false, (long)(uintptr_t)s, chain));
+                           false, (long long)(uintptr_t)s, chain));
     return RAD_OK;
 }
 
@@ -504,6 +504,6 @@ extern "C" int r4d_rad_gemm_w8a8_m64(const RadArgs* a, RadStream s) {
         gemm_w8a8_m64_impl(r4d_addr(g.a), r4d_addr(g.ascale), r4d_addr(g.b),
                            r4d_addr(g.bscale), r4d_addr(g.y),
                            (int)g.M, (int)g.K, (int)g.N, c.wv, c.sk, c.mb, c.npw, c.nt,
-                           (long)(uintptr_t)s, chain));
+                           (long long)(uintptr_t)s, chain));
     return RAD_OK;
 }

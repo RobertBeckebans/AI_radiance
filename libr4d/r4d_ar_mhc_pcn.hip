@@ -79,7 +79,7 @@ template <bool WF32, uint32_t THR, int HCM>
 __device__ __forceinline__ void ar_mhc_pcn_row(
     const uint16_t* __restrict__ xir, const uint16_t* __restrict__ hr,
     const float* __restrict__ po_r, const float* __restrict__ cb_r, uint16_t* __restrict__ orow,
-    const float* __restrict__ pr_r, long pst, uint16_t* __restrict__ xr, const void* __restrict__ w,
+    const float* __restrict__ pr_r, long long pst, uint16_t* __restrict__ xr, const void* __restrict__ w,
     uint16_t* __restrict__ yr, uint32_t n, int hc, float eps, float wadd, float mult,
     float* lds_sum) {
     // At HCM <= 4, kCols = 5 fits DeepSeek-V4.1's n = 5120 cleanly in one register pass (5 * 1024),
@@ -89,7 +89,7 @@ __device__ __forceinline__ void ar_mhc_pcn_row(
 #pragma unroll
     for (int k = 0; k < HCM; ++k) {
         const int kk = k < hc ? k : hc - 1;
-        pj[k] = pr_r[(long)kk * pst];
+        pj[k] = pr_r[(long long)kk * pst];
         pk[k] = po_r[kk];
 #pragma unroll
         for (int j = 0; j < HCM; ++j) cb[j][k] = cb_r[(j < hc ? j : hc - 1) * hc + kk];
@@ -104,7 +104,7 @@ __device__ __forceinline__ void ar_mhc_pcn_row(
         for (int c = 0; c < kCols; ++c) {
             const uint32_t i = min(i0 + (uint32_t)c * THR, n - 1);
 #pragma unroll
-            for (int j = 0; j < HCM; ++j) hv[c][j] = hr[(long)(j < hc ? j : hc - 1) * n + i];
+            for (int j = 0; j < HCM; ++j) hv[c][j] = hr[(long long)(j < hc ? j : hc - 1) * n + i];
             xi[c] = xir[i];
             gv[c] = WF32 ? ((const float*)w)[i] : bf16_to_f32(((const uint16_t*)w)[i]);
         }
@@ -121,7 +121,7 @@ __device__ __forceinline__ void ar_mhc_pcn_row(
                     if (j < hc) u += cb[j][k] * bf16_to_f32((uint16_t)hv[c][j]);
                 u += pk[k] * bf16_to_f32((uint16_t)xi[c]);
                 const uint16_t o = f32_to_bf16(u);
-                if (i < n) orow[(long)k * n + i] = o;
+                if (i < n) orow[(long long)k * n + i] = o;
                 v += pj[k] * bf16_to_f32(o);
             }
             const uint16_t b = pcn_bf16(v);
@@ -160,9 +160,9 @@ __device__ __forceinline__ void ar_mhc_pcn_row(
 }
 
 #define R4D_ARMHC_ARGS_DECL                                                                        \
-    uint16_t *__restrict__ x, const uint16_t *__restrict__ h, long hp,                             \
-    const float *__restrict__ post, long ptp, const float *__restrict__ comb, long cbp,            \
-    uint16_t *__restrict__ out, long op, const float *__restrict__ pre, long pp, long pst,         \
+    uint16_t *__restrict__ x, const uint16_t *__restrict__ h, long long hp,                             \
+    const float *__restrict__ post, long long ptp, const float *__restrict__ comb, long long cbp,            \
+    uint16_t *__restrict__ out, long long op, const float *__restrict__ pre, long long pp, long long pst,         \
     uint16_t *__restrict__ xc, uint32_t xc_ld, const void *__restrict__ w,                         \
     uint16_t *__restrict__ y, uint32_t y_ld, R4DArWidePeers<int4, WS - 1> peers,                   \
     const int4 *__restrict__ my_base, unsigned int *__restrict__ my_flags,                         \
@@ -183,7 +183,7 @@ __device__ __forceinline__ void ar_mhc_pcn_wide_body(R4D_ARMHC_ARGS_DECL) {
     __shared__ unsigned int s_seq, s_slot;
     const int b = (int)blockIdx.x, nb = (int)gridDim.x;
     const uint32_t tid = threadIdx.x;
-    const int r0 = (int)(((long)b * M) / nb), r1 = (int)(((long)(b + 1) * M) / nb);
+    const int r0 = (int)(((long long)b * M) / nb), r1 = (int)(((long long)(b + 1) * M) / nb);
     const long long gate_word = r4d_ar_link_word(gate, tid);
 
     r4d_ar_seq_take(seq_ctrs, R4D_AR_WIDE_MAX_BLOCKS, s_seq, s_slot);
@@ -220,8 +220,8 @@ __device__ __forceinline__ void ar_mhc_pcn_wide_body(R4D_ARMHC_ARGS_DECL) {
         }
         lds_barrier();
         ar_mhc_pcn_row<WF32, THR, HCM>(
-            x_lds, h + (long)row * hp, post + (long)row * ptp, comb + (long)row * cbp,
-            out + (long)row * op, pre + (long)row * pp, pst, xc + (size_t)row * xc_ld, w,
+            x_lds, h + (long long)row * hp, post + (long long)row * ptp, comb + (long long)row * cbp,
+            out + (long long)row * op, pre + (long long)row * pp, pst, xc + (size_t)row * xc_ld, w,
             y + (size_t)row * y_ld, n, hc, eps, wadd, mult, lds_sum);
         if (row + 1 < r1) __syncthreads();
     }
@@ -249,7 +249,7 @@ template <uint32_t THR, int WS>
 __device__ __forceinline__ void mhc_ti8_collect(
     uint16_t* __restrict__ x, R4DArWidePeers<int4, WS - 1> peers, const int4* __restrict__ my_base,
     unsigned int* __restrict__ my_flags, unsigned int* __restrict__ tail, int tid, int b, int nbt,
-    unsigned int s, int parity, int rank, int n_groups, long slot_stride_bytes, long b_off_bytes,
+    unsigned int s, int parity, int rank, int n_groups, long long slot_stride_bytes, long long b_off_bytes,
     int drain, int acq, int pub, long long* gate, unsigned int* gate_ctr, long long gate_word) {
     constexpr int NPEERS = WS - 1;
     constexpr int nt = (int)THR;
@@ -389,7 +389,7 @@ __device__ __forceinline__ void ar_mhc_pcn_tail_body(
         const unsigned int s = s_seq;
         const int parity = (int)s_slot;
         int4* const x4 = (int4*)x;
-        const int n16 = (int)(((long)M * n) >> 3);
+        const int n16 = (int)(((long long)M * n) >> 3);
         const int base = n16 / WS, rem = n16 % WS;
         const int sh_max = base + (rem ? 1 : 0);
 #define R4D_MPTT_OFF(o) ((o) * base + ((o) < rem ? (o) : rem))
@@ -452,8 +452,8 @@ __device__ __forceinline__ void ar_mhc_pcn_tail_body(
         __builtin_amdgcn_fence(__ATOMIC_ACQUIRE, "agent");
         for (int row = b - nbt; row < M; row += ep) {
             ar_mhc_pcn_row<WF32, THR, HCM>(
-                x + (size_t)row * n, h + (long)row * hp, post + (long)row * ptp,
-                comb + (long)row * cbp, out + (long)row * op, pre + (long)row * pp, pst,
+                x + (size_t)row * n, h + (long long)row * hp, post + (long long)row * ptp,
+                comb + (long long)row * cbp, out + (long long)row * op, pre + (long long)row * pp, pst,
                 xc + (size_t)row * xc_ld, w, y + (size_t)row * y_ld, n, hc, eps, wadd, mult,
                 lds_sum);
             if (row + ep < M) __syncthreads();
@@ -487,7 +487,7 @@ __global__ __launch_bounds__(1024) void r4dchain_ar_mhc_pcn_tail(
 template <bool WF32, int HCM, int WS>
 __device__ __forceinline__ void ar_mhc_pcn_tail_ti8_body(
     R4D_ARMHC_ARGS_DECL, unsigned int* __restrict__ tail, int nbt, int n_groups,
-    long slot_stride_bytes, long b_off_bytes) {
+    long long slot_stride_bytes, long long b_off_bytes) {
     constexpr uint32_t THR = 512;
     __shared__ float lds_sum[THR / kPcnWave];
     __shared__ unsigned int s_seq, s_slot;
@@ -514,8 +514,8 @@ __device__ __forceinline__ void ar_mhc_pcn_tail_ti8_body(
         __builtin_amdgcn_fence(__ATOMIC_ACQUIRE, "agent");
         for (int row = b - nbt; row < M; row += ep) {
             ar_mhc_pcn_row<WF32, THR, HCM>(
-                x + (size_t)row * n, h + (long)row * hp, post + (long)row * ptp,
-                comb + (long)row * cbp, out + (long)row * op, pre + (long)row * pp, pst,
+                x + (size_t)row * n, h + (long long)row * hp, post + (long long)row * ptp,
+                comb + (long long)row * cbp, out + (long long)row * op, pre + (long long)row * pp, pst,
                 xc + (size_t)row * xc_ld, w, y + (size_t)row * y_ld, n, hc, eps, wadd, mult,
                 lds_sum);
             if (row + ep < M) __syncthreads();
@@ -535,7 +535,7 @@ __device__ __forceinline__ void ar_mhc_pcn_tail_ti8_body(
 template <bool WF32, int HCM, int WS>
 __global__ __launch_bounds__(512) void ar_mhc_pcn_ti8_kernel(
     R4D_ARMHC_ARGS_DECL, unsigned int* __restrict__ tail, int nbt, int n_groups,
-    long slot_stride_bytes, long b_off_bytes) {
+    long long slot_stride_bytes, long long b_off_bytes) {
     ar_mhc_pcn_tail_ti8_body<WF32, HCM, WS>(
         R4D_ARMHC_ARGS_PASS, tail, nbt, n_groups, slot_stride_bytes, b_off_bytes);
 }
@@ -543,7 +543,7 @@ __global__ __launch_bounds__(512) void ar_mhc_pcn_ti8_kernel(
 template <bool WF32, int HCM, int WS>
 __global__ __launch_bounds__(512) void r4dchain_ar_mhc_pcn_ti8(
     R4D_ARMHC_ARGS_DECL, unsigned int* __restrict__ tail, int nbt, int n_groups,
-    long slot_stride_bytes, long b_off_bytes) {
+    long long slot_stride_bytes, long long b_off_bytes) {
     r4d_chain_wait();
     ar_mhc_pcn_tail_ti8_body<WF32, HCM, WS>(
         R4D_ARMHC_ARGS_PASS, tail, nbt, n_groups, slot_stride_bytes, b_off_bytes);
@@ -556,11 +556,11 @@ __global__ __launch_bounds__(512) void r4dchain_ar_mhc_pcn_ti8(
 }  // namespace
 
 #define R4D_AMP_REST_DECL                                                                          \
-    long my_scratch, long my_flags, long seq_ctrs, long slot_stride16, long x, long h, long hp,    \
-    long post, long ptp, long comb, long cbp, long out, long op, long pre, long pp, long pst,      \
-    long xc, long xc_ld, long w, int w_f32, long y, long y_ld, int M, int n, int hc, float eps,    \
-    float wadd, float mult, int rank, long stream, int nblocks, int drain, int acq, int pub,       \
-    long gate, long gate_ctr, long tail_ctr, int tail_nbt, int chain
+    long long my_scratch, long long my_flags, long long seq_ctrs, long long slot_stride16, long long x, long long h, long long hp,    \
+    long long post, long long ptp, long long comb, long long cbp, long long out, long long op, long long pre, long long pp, long long pst,      \
+    long long xc, long long xc_ld, long long w, int w_f32, long long y, long long y_ld, int M, int n, int hc, float eps,    \
+    float wadd, float mult, int rank, long long stream, int nblocks, int drain, int acq, int pub,       \
+    long long gate, long long gate_ctr, long long tail_ctr, int tail_nbt, int chain
 #define R4D_AMP_REST_PASS                                                                          \
     my_scratch, my_flags, seq_ctrs, slot_stride16, x, h, hp, post, ptp, comb, cbp, out, op, pre,   \
     pp, pst, xc, xc_ld, w, w_f32, y, y_ld, M, n, hc, eps, wadd, mult, rank, stream, nblocks,       \
@@ -569,7 +569,7 @@ __global__ __launch_bounds__(512) void r4dchain_ar_mhc_pcn_ti8(
 /* The exact launcher at WS ranks: `ps` / `pf` are the WS - 1 peers in ascending global rank with
  * this rank removed. */
 template <int WS>
-static int ar_mhc_pcn_launch(const long* ps, const long* pf, R4D_AMP_REST_DECL) {
+static int ar_mhc_pcn_launch(const long long* ps, const long long* pf, R4D_AMP_REST_DECL) {
     constexpr int NPEERS = WS - 1;
     if (!x || !h || !post || !comb || !out || !pre || !xc || !w || !y) return -1;
     if (!my_scratch || !my_flags || !seq_ctrs) return -1;
@@ -577,7 +577,7 @@ static int ar_mhc_pcn_launch(const long* ps, const long* pf, R4D_AMP_REST_DECL) 
     if (rank < 0 || rank >= WS) return -1;
     if (M <= 0 || M > 32 || n <= 0 || n > 16384 || hc < 2 || hc > 8) return -2;
     if (n % 16) return -3;
-    if ((long)M * n / 8 > slot_stride16) return -7;
+    if ((long long)M * n / 8 > slot_stride16) return -7;
     if (!xc_ld) xc_ld = n;
     if (!y_ld) y_ld = n;
 
@@ -593,11 +593,11 @@ static int ar_mhc_pcn_launch(const long* ps, const long* pf, R4D_AMP_REST_DECL) 
     if (nb > M) nb = M;
     if (nb > R4D_AR_WIDE_MAX_BLOCKS) nb = R4D_AR_WIDE_MAX_BLOCKS;
     try {
-        const long slot_bytes = 2L * WS * slot_stride16 * 16;
-        const long flag_bytes = (long)nb * WS * (long)sizeof(unsigned int);
+        const long long slot_bytes = 2LL * WS * slot_stride16 * 16;
+        const long long flag_bytes = (long long)nb * WS * (long long)sizeof(unsigned int);
         r4d_ar_check_extent(my_scratch, slot_bytes, "ar_mhc_post_collapse_rmsnorm", "my_scratch");
         r4d_ar_check_extent(my_flags, flag_bytes, "ar_mhc_post_collapse_rmsnorm", "my_flags");
-        r4d_ar_check_extent(seq_ctrs, 2L * R4D_AR_WIDE_MAX_BLOCKS * (long)sizeof(unsigned int),
+        r4d_ar_check_extent(seq_ctrs, 2LL * R4D_AR_WIDE_MAX_BLOCKS * (long long)sizeof(unsigned int),
                             "ar_mhc_post_collapse_rmsnorm", "seq_ctrs");
         for (int i = 0; i < NPEERS; ++i) {
             r4d_ar_check_extent(ps[i], slot_bytes, "ar_mhc_post_collapse_rmsnorm", "peer scratch");
@@ -609,17 +609,17 @@ static int ar_mhc_pcn_launch(const long* ps, const long* pf, R4D_AMP_REST_DECL) 
 
     const bool chain_ok = chain != 0 && r4d_chain_rows_ok(M);
     const int thr = r4d_act_threads(M, n);
-    const long n16 = ((long)M * n) >> 3;
-    const long sh_max = n16 / WS + (n16 % WS ? 1 : 0);
+    const long long n16 = ((long long)M * n) >> 3;
+    const long long sh_max = n16 / WS + (n16 % WS ? 1 : 0);
     if (tail_nbt > 0 && tail_ctr && thr == 1024 && M <= 32 &&
-        tail_nbt + M <= R4D_AR_WIDE_MAX_BLOCKS && 2L * sh_max <= slot_stride16) {
+        tail_nbt + M <= R4D_AR_WIDE_MAX_BLOCKS && 2LL * sh_max <= slot_stride16) {
         try {
-            r4d_ar_check_extent(my_flags, (long)tail_nbt * WS * (long)sizeof(unsigned int),
+            r4d_ar_check_extent(my_flags, (long long)tail_nbt * WS * (long long)sizeof(unsigned int),
                                 "ar_mhc_post_collapse_rmsnorm", "my_flags");
-            r4d_ar_check_extent(tail_ctr, 2L * (long)sizeof(unsigned int),
+            r4d_ar_check_extent(tail_ctr, 2LL * (long long)sizeof(unsigned int),
                                 "ar_mhc_post_collapse_rmsnorm", "tail counters");
             for (int i = 0; i < NPEERS; ++i)
-                r4d_ar_check_extent(pf[i], (long)tail_nbt * WS * (long)sizeof(unsigned int),
+                r4d_ar_check_extent(pf[i], (long long)tail_nbt * WS * (long long)sizeof(unsigned int),
                                     "ar_mhc_post_collapse_rmsnorm", "peer flags");
         } catch (...) {
             return -8;
@@ -675,42 +675,42 @@ static int ar_mhc_pcn_launch(const long* ps, const long* pf, R4D_AMP_REST_DECL) 
     return hipGetLastError() == hipSuccess ? 0 : -4;
 }
 
-extern "C" int r4d_ar_mhc_pcn_4rank(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                    long peer_flags0, long peer_flags1, long peer_flags2,
+extern "C" int r4d_ar_mhc_pcn_4rank(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                    long long peer_flags0, long long peer_flags1, long long peer_flags2,
                                     R4D_AMP_REST_DECL) {
-    const long ps[3] = { peer_scratch0, peer_scratch1, peer_scratch2 };
-    const long pf[3] = { peer_flags0, peer_flags1, peer_flags2 };
+    const long long ps[3] = { peer_scratch0, peer_scratch1, peer_scratch2 };
+    const long long pf[3] = { peer_flags0, peer_flags1, peer_flags2 };
     return ar_mhc_pcn_launch<4>(ps, pf, R4D_AMP_REST_PASS);
 }
 
-extern "C" int r4d_ar_mhc_pcn_3rank(long peer_scratch0, long peer_scratch1, long peer_flags0,
-                                    long peer_flags1, R4D_AMP_REST_DECL) {
-    const long ps[2] = { peer_scratch0, peer_scratch1 };
-    const long pf[2] = { peer_flags0, peer_flags1 };
+extern "C" int r4d_ar_mhc_pcn_3rank(long long peer_scratch0, long long peer_scratch1, long long peer_flags0,
+                                    long long peer_flags1, R4D_AMP_REST_DECL) {
+    const long long ps[2] = { peer_scratch0, peer_scratch1 };
+    const long long pf[2] = { peer_flags0, peer_flags1 };
     return ar_mhc_pcn_launch<3>(ps, pf, R4D_AMP_REST_PASS);
 }
 #undef R4D_AMP_REST_PASS
 #undef R4D_AMP_REST_DECL
 
-extern "C" int r4d_ar_mhc_pcn_4rank_ti8(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                        long peer_flags0, long peer_flags1, long peer_flags2,
-                                        long my_scratch, long my_flags, long seq_ctrs,
-                                        long slot_bytes, long x, long h, long hp, long post,
-                                        long ptp, long comb, long cbp, long out, long op,
-                                        long pre, long pp, long pst, long xc, long xc_ld,
-                                        long w, int w_f32, long y, long y_ld, int M, int n,
+extern "C" int r4d_ar_mhc_pcn_4rank_ti8(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                        long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                        long long my_scratch, long long my_flags, long long seq_ctrs,
+                                        long long slot_bytes, long long x, long long h, long long hp, long long post,
+                                        long long ptp, long long comb, long long cbp, long long out, long long op,
+                                        long long pre, long long pp, long long pst, long long xc, long long xc_ld,
+                                        long long w, int w_f32, long long y, long long y_ld, int M, int n,
                                         int hc, float eps, float wadd, float mult, int rank,
-                                        long stream, int nbt, int drain, int acq, int pub,
-                                        long gate, long gate_ctr, long tail_ctr, int chain) {
+                                        long long stream, int nbt, int drain, int acq, int pub,
+                                        long long gate, long long gate_ctr, long long tail_ctr, int chain) {
     constexpr int WS = 4, NPEERS = WS - 1;
-    const long ps[NPEERS] = { peer_scratch0, peer_scratch1, peer_scratch2 };
-    const long pf[NPEERS] = { peer_flags0, peer_flags1, peer_flags2 };
+    const long long ps[NPEERS] = { peer_scratch0, peer_scratch1, peer_scratch2 };
+    const long long pf[NPEERS] = { peer_flags0, peer_flags1, peer_flags2 };
     if (!x || !h || !post || !comb || !out || !pre || !xc || !w || !y) return -1;
     if (!my_scratch || !my_flags || !seq_ctrs || !tail_ctr) return -1;
     if (gate && !gate_ctr) return -1;
     if (rank < 0 || rank >= WS) return -1;
     if (M <= 0 || M > 32 || n < 128 || n > 16384 || hc < 2 || hc > 8) return -2;
-    if ((n % 32) != 0 || (((long)M * n) % 128) != 0) return -3;
+    if ((n % 32) != 0 || (((long long)M * n) % 128) != 0) return -3;
     if (!xc_ld) xc_ld = n;
     if (!y_ld) y_ld = n;
 
@@ -722,11 +722,11 @@ extern "C" int r4d_ar_mhc_pcn_4rank_ti8(long peer_scratch0, long peer_scratch1, 
         peers.rank[i] = i < rank ? i : i + 1;
     }
 
-    const int n_groups = (int)(((long)M * n) / TI8_GROUP);
+    const int n_groups = (int)(((long long)M * n) / TI8_GROUP);
     const int gbase = n_groups / WS, grem = n_groups % WS;
     const int sg = gbase + (grem ? 1 : 0);
-    const long b_off = ((long)TI8_GROUP_BYTES * sg + 15L) & ~15L;
-    if (2L * b_off > slot_bytes) return -7;
+    const long long b_off = ((long long)TI8_GROUP_BYTES * sg + 15LL) & ~15LL;
+    if (2LL * b_off > slot_bytes) return -7;
 
     int nb = nbt < 1 ? 1 : nbt;
     if (sg > 0 && nb > sg) nb = sg;
@@ -735,13 +735,13 @@ extern "C" int r4d_ar_mhc_pcn_4rank_ti8(long peer_scratch0, long peer_scratch1, 
     if (ep < 1) return -2;
 
     try {
-        const long total_slot_bytes = 2L * WS * slot_bytes;
-        const long flag_bytes = (long)nb * WS * (long)sizeof(unsigned int);
+        const long long total_slot_bytes = 2LL * WS * slot_bytes;
+        const long long flag_bytes = (long long)nb * WS * (long long)sizeof(unsigned int);
         r4d_ar_check_extent(my_scratch, total_slot_bytes, "ar_mhc_post_collapse_rmsnorm", "my_scratch");
         r4d_ar_check_extent(my_flags, flag_bytes, "ar_mhc_post_collapse_rmsnorm", "my_flags");
-        r4d_ar_check_extent(seq_ctrs, 2L * R4D_AR_WIDE_MAX_BLOCKS * (long)sizeof(unsigned int),
+        r4d_ar_check_extent(seq_ctrs, 2LL * R4D_AR_WIDE_MAX_BLOCKS * (long long)sizeof(unsigned int),
                             "ar_mhc_post_collapse_rmsnorm", "seq_ctrs");
-        r4d_ar_check_extent(tail_ctr, 2L * (long)sizeof(unsigned int),
+        r4d_ar_check_extent(tail_ctr, 2LL * (long long)sizeof(unsigned int),
                             "ar_mhc_post_collapse_rmsnorm", "tail counters");
         for (int i = 0; i < NPEERS; ++i) {
             r4d_ar_check_extent(ps[i], total_slot_bytes, "ar_mhc_post_collapse_rmsnorm", "peer scratch");
@@ -863,9 +863,9 @@ __device__ __forceinline__ void post_store_word8(const int4 xv, const uint16_t* 
 
 template <int HCM, uint32_t THR>
 __device__ __forceinline__ void post_epilogue_wait_and_write(
-    const uint16_t* __restrict__ x, const uint16_t* __restrict__ h, long hp,
-    const float* __restrict__ post, long ptp, const float* __restrict__ comb, long cbp,
-    uint16_t* __restrict__ out, long op, unsigned int* __restrict__ tail, int M, uint32_t n,
+    const uint16_t* __restrict__ x, const uint16_t* __restrict__ h, long long hp,
+    const float* __restrict__ post, long long ptp, const float* __restrict__ comb, long long cbp,
+    uint16_t* __restrict__ out, long long op, unsigned int* __restrict__ tail, int M, uint32_t n,
     int hc, int nbt) {
     const int b = (int)blockIdx.x, ep = (int)gridDim.x - nbt, tid = (int)threadIdx.x;
     if (tid == 0) {
@@ -882,9 +882,9 @@ __device__ __forceinline__ void post_epilogue_wait_and_write(
     const int wpr = (int)(n >> 3);
     for (int row = b - nbt; row < M; row += ep) {
         float pk[HCM], cb[HCM][HCM];
-        post_load_gates<HCM>(post + (long)row * ptp, comb + (long)row * cbp, hc, pk, cb);
-        const uint16_t* const hr = h + (long)row * hp;
-        uint16_t* const orow = out + (long)row * op;
+        post_load_gates<HCM>(post + (long long)row * ptp, comb + (long long)row * cbp, hc, pk, cb);
+        const uint16_t* const hr = h + (long long)row * hp;
+        uint16_t* const orow = out + (long long)row * op;
         const bool aligned16 = (((uintptr_t)hr | (uintptr_t)orow) & 15u) == 0;
         const int4* const xr4 = (const int4*)(x + (size_t)row * n);
         for (int k = tid; k < wpr; k += (int)THR)
@@ -902,9 +902,9 @@ __device__ __forceinline__ void post_epilogue_wait_and_write(
 }
 
 #define R4D_AMP_POST_DECL                                                                          \
-    uint16_t *__restrict__ x, const uint16_t *__restrict__ h, long hp,                             \
-    const float *__restrict__ post, long ptp, const float *__restrict__ comb, long cbp,            \
-    uint16_t *__restrict__ out, long op, R4DArWidePeers<int4, WS - 1> peers,                       \
+    uint16_t *__restrict__ x, const uint16_t *__restrict__ h, long long hp,                             \
+    const float *__restrict__ post, long long ptp, const float *__restrict__ comb, long long cbp,            \
+    uint16_t *__restrict__ out, long long op, R4DArWidePeers<int4, WS - 1> peers,                       \
     const int4 *__restrict__ my_base, unsigned int *__restrict__ my_flags,                         \
     unsigned int *__restrict__ seq_ctrs, int M, uint32_t n, int hc, int slot_stride16, int rank,   \
     int drain, int acq, int pub, long long *gate, unsigned int *gate_ctr
@@ -919,7 +919,7 @@ __device__ __forceinline__ void ar_mhc_post_wide_body(R4D_AMP_POST_DECL) {
     __shared__ unsigned int s_seq, s_slot;
     const int b = (int)blockIdx.x, nb = (int)gridDim.x;
     const uint32_t tid = threadIdx.x;
-    const int r0 = (int)(((long)b * M) / nb), r1 = (int)(((long)(b + 1) * M) / nb);
+    const int r0 = (int)(((long long)b * M) / nb), r1 = (int)(((long long)(b + 1) * M) / nb);
     const long long gate_word = r4d_ar_link_word(gate, tid);
 
     r4d_ar_seq_take(seq_ctrs, R4D_AR_WIDE_MAX_BLOCKS, s_seq, s_slot);
@@ -948,10 +948,10 @@ __device__ __forceinline__ void ar_mhc_post_wide_body(R4D_AMP_POST_DECL) {
                             : my_base + ((size_t)parity * WS + r) * (size_t)slot_stride16;
     for (int row = r0; row < r1; ++row) {
         float pk[HCM], cb[HCM][HCM];
-        post_load_gates<HCM>(post + (long)row * ptp, comb + (long)row * cbp, hc, pk, cb);
+        post_load_gates<HCM>(post + (long long)row * ptp, comb + (long long)row * cbp, hc, pk, cb);
         int4* const xr4 = (int4*)(x + (size_t)row * n);
-        const uint16_t* const hr = h + (long)row * hp;
-        uint16_t* const orow = out + (long)row * op;
+        const uint16_t* const hr = h + (long long)row * hp;
+        uint16_t* const orow = out + (long long)row * op;
         const bool aligned16 = (((uintptr_t)hr | (uintptr_t)orow) & 15u) == 0;
         for (int k = (int)tid; k < wpr; k += (int)THR) {
             const int4 o = pcn_fold_word8<WS>(src4, (size_t)row * wpr + k);
@@ -989,7 +989,7 @@ __device__ __forceinline__ void ar_mhc_post_tail_exact_body(
         const unsigned int s = s_seq;
         const int parity = (int)s_slot;
         int4* const x4 = (int4*)x;
-        const int n16 = (int)(((long)M * n) >> 3);
+        const int n16 = (int)(((long long)M * n) >> 3);
         const int base = n16 / WS, rem = n16 % WS;
         const int sh_max = base + (rem ? 1 : 0);
 #define R4D_AMPE_OFF(o) ((o) * base + ((o) < rem ? (o) : rem))
@@ -1062,7 +1062,7 @@ __global__ __launch_bounds__(1024) void r4dchain_ar_mhc_post_4rank_tail(
 template <int HCM, int WS>
 __device__ __forceinline__ void ar_mhc_post_tail_ti8_body(
     R4D_AMP_POST_DECL, unsigned int* __restrict__ tail, int nbt, int n_groups,
-    long slot_stride_bytes, long b_off_bytes) {
+    long long slot_stride_bytes, long long b_off_bytes) {
     constexpr uint32_t THR = 512;
     __shared__ unsigned int s_seq, s_slot;
     const int b = (int)blockIdx.x, tid = (int)threadIdx.x;
@@ -1084,7 +1084,7 @@ __device__ __forceinline__ void ar_mhc_post_tail_ti8_body(
 template <int HCM, int WS>
 __global__ __launch_bounds__(512) void ar_mhc_post_4rank_ti8_kernel(
     R4D_AMP_POST_DECL, unsigned int* __restrict__ tail, int nbt, int n_groups,
-    long slot_stride_bytes, long b_off_bytes) {
+    long long slot_stride_bytes, long long b_off_bytes) {
     ar_mhc_post_tail_ti8_body<HCM, WS>(R4D_AMP_POST_PASS, tail, nbt, n_groups,
                                        slot_stride_bytes, b_off_bytes);
 }
@@ -1092,7 +1092,7 @@ __global__ __launch_bounds__(512) void ar_mhc_post_4rank_ti8_kernel(
 template <int HCM, int WS>
 __global__ __launch_bounds__(512) void r4dchain_ar_mhc_post_4rank_ti8(
     R4D_AMP_POST_DECL, unsigned int* __restrict__ tail, int nbt, int n_groups,
-    long slot_stride_bytes, long b_off_bytes) {
+    long long slot_stride_bytes, long long b_off_bytes) {
     r4d_chain_wait();
     ar_mhc_post_tail_ti8_body<HCM, WS>(R4D_AMP_POST_PASS, tail, nbt, n_groups,
                                        slot_stride_bytes, b_off_bytes);
@@ -1105,19 +1105,19 @@ __global__ __launch_bounds__(512) void r4dchain_ar_mhc_post_4rank_ti8(
 }  // namespace
 
 template <int WS>
-static int ar_mhc_post_wide_impl(const long* ps, const long* pf, long my_scratch, long my_flags,
-                                 long seq_ctrs, long slot_stride16, long x, long h, long hp,
-                                 long post, long ptp, long comb, long cbp, long out, long op,
-                                 int M, int n, int hc, int rank, long stream, int nblocks,
-                                 int drain, int acq, int pub, long gate, long gate_ctr,
-                                 long tail_ctr, int tail_nbt, int chain) {
+static int ar_mhc_post_wide_impl(const long long* ps, const long long* pf, long long my_scratch, long long my_flags,
+                                 long long seq_ctrs, long long slot_stride16, long long x, long long h, long long hp,
+                                 long long post, long long ptp, long long comb, long long cbp, long long out, long long op,
+                                 int M, int n, int hc, int rank, long long stream, int nblocks,
+                                 int drain, int acq, int pub, long long gate, long long gate_ctr,
+                                 long long tail_ctr, int tail_nbt, int chain) {
     constexpr int NPEERS = WS - 1;
     if (!x || !h || !post || !comb || !out) return -1;
     if (!my_scratch || !my_flags || !seq_ctrs) return -1;
     if (gate && !gate_ctr) return -1;
     if (rank < 0 || rank >= WS) return -1;
     if (M <= 0 || M > 32 || n <= 0 || n > 16384 || (n % 16) != 0 || hc < 2 || hc > 8) return -2;
-    if ((long)M * n / 8 > slot_stride16) return -7;
+    if ((long long)M * n / 8 > slot_stride16) return -7;
 
     R4DArWidePeers<int4, NPEERS> peers{};
     for (int i = 0; i < NPEERS; ++i) {
@@ -1131,11 +1131,11 @@ static int ar_mhc_post_wide_impl(const long* ps, const long* pf, long my_scratch
     if (nb > M) nb = M;
     if (nb > R4D_AR_WIDE_MAX_BLOCKS) nb = R4D_AR_WIDE_MAX_BLOCKS;
     try {
-        const long slot_bytes = 2L * WS * slot_stride16 * 16;
-        const long flag_bytes = (long)nb * WS * (long)sizeof(unsigned int);
+        const long long slot_bytes = 2LL * WS * slot_stride16 * 16;
+        const long long flag_bytes = (long long)nb * WS * (long long)sizeof(unsigned int);
         r4d_ar_check_extent(my_scratch, slot_bytes, "ar_mhc_post", "my_scratch");
         r4d_ar_check_extent(my_flags, flag_bytes, "ar_mhc_post", "my_flags");
-        r4d_ar_check_extent(seq_ctrs, 2L * R4D_AR_WIDE_MAX_BLOCKS * (long)sizeof(unsigned int),
+        r4d_ar_check_extent(seq_ctrs, 2LL * R4D_AR_WIDE_MAX_BLOCKS * (long long)sizeof(unsigned int),
                             "ar_mhc_post", "seq_ctrs");
         for (int i = 0; i < NPEERS; ++i) {
             r4d_ar_check_extent(ps[i], slot_bytes, "ar_mhc_post", "peer_scratch");
@@ -1146,20 +1146,20 @@ static int ar_mhc_post_wide_impl(const long* ps, const long* pf, long my_scratch
     }
 
     const bool chain_ok = chain != 0 && r4d_chain_rows_ok(M);
-    const long words16 = ((long)M * n) >> 3;
-    const long sh_max = words16 / WS + (words16 % WS ? 1L : 0L);
+    const long long words16 = ((long long)M * n) >> 3;
+    const long long sh_max = words16 / WS + (words16 % WS ? 1LL : 0LL);
     if (tail_nbt > 0 && tail_ctr && M >= 5 && M <= 32 && tail_nbt < R4D_AR_WIDE_MAX_BLOCKS &&
-        2L * sh_max <= slot_stride16) {
+        2LL * sh_max <= slot_stride16) {
         const int ep = (tail_nbt + M <= R4D_AR_WIDE_MAX_BLOCKS) ? M
                                                                  : (R4D_AR_WIDE_MAX_BLOCKS - tail_nbt);
         if (ep < 1) return -2;
         try {
-            r4d_ar_check_extent(my_flags, (long)tail_nbt * WS * (long)sizeof(unsigned int),
+            r4d_ar_check_extent(my_flags, (long long)tail_nbt * WS * (long long)sizeof(unsigned int),
                                 "ar_mhc_post", "my_flags");
-            r4d_ar_check_extent(tail_ctr, 2L * (long)sizeof(unsigned int),
+            r4d_ar_check_extent(tail_ctr, 2LL * (long long)sizeof(unsigned int),
                                 "ar_mhc_post", "tail counters");
             for (int i = 0; i < NPEERS; ++i)
-                r4d_ar_check_extent(pf[i], (long)tail_nbt * WS * (long)sizeof(unsigned int),
+                r4d_ar_check_extent(pf[i], (long long)tail_nbt * WS * (long long)sizeof(unsigned int),
                                     "ar_mhc_post", "peer_flags");
         } catch (...) {
             return -8;
@@ -1207,55 +1207,55 @@ static int ar_mhc_post_wide_impl(const long* ps, const long* pf, long my_scratch
     return hipGetLastError() == hipSuccess ? 0 : -4;
 }
 
-extern "C" int r4d_ar_mhc_post_4rank(long peer_scratch0, long peer_scratch1, long peer_scratch2,
-                                     long peer_flags0, long peer_flags1, long peer_flags2,
-                                     long my_scratch, long my_flags, long seq_ctrs,
-                                     long slot_stride16, long x, long h, long hp, long post,
-                                     long ptp, long comb, long cbp, long out, long op, int M,
-                                     int n, int hc, int rank, long stream, int nblocks,
-                                     int drain, int acq, int pub, long gate, long gate_ctr,
-                                     long tail_ctr, int tail_nbt, int chain) {
-    const long ps[3] = { peer_scratch0, peer_scratch1, peer_scratch2 };
-    const long pf[3] = { peer_flags0, peer_flags1, peer_flags2 };
+extern "C" int r4d_ar_mhc_post_4rank(long long peer_scratch0, long long peer_scratch1, long long peer_scratch2,
+                                     long long peer_flags0, long long peer_flags1, long long peer_flags2,
+                                     long long my_scratch, long long my_flags, long long seq_ctrs,
+                                     long long slot_stride16, long long x, long long h, long long hp, long long post,
+                                     long long ptp, long long comb, long long cbp, long long out, long long op, int M,
+                                     int n, int hc, int rank, long long stream, int nblocks,
+                                     int drain, int acq, int pub, long long gate, long long gate_ctr,
+                                     long long tail_ctr, int tail_nbt, int chain) {
+    const long long ps[3] = { peer_scratch0, peer_scratch1, peer_scratch2 };
+    const long long pf[3] = { peer_flags0, peer_flags1, peer_flags2 };
     return ar_mhc_post_wide_impl<4>(ps, pf, my_scratch, my_flags, seq_ctrs, slot_stride16, x, h,
                                     hp, post, ptp, comb, cbp, out, op, M, n, hc, rank, stream,
                                     nblocks, drain, acq, pub, gate, gate_ctr, tail_ctr, tail_nbt,
                                     chain);
 }
 
-extern "C" int r4d_ar_mhc_post_3rank(long peer_scratch0, long peer_scratch1, long peer_flags0,
-                                     long peer_flags1, long my_scratch, long my_flags,
-                                     long seq_ctrs, long slot_stride16, long x, long h, long hp,
-                                     long post, long ptp, long comb, long cbp, long out, long op,
-                                     int M, int n, int hc, int rank, long stream, int nblocks,
-                                     int drain, int acq, int pub, long gate, long gate_ctr,
-                                     long tail_ctr, int tail_nbt, int chain) {
-    const long ps[2] = { peer_scratch0, peer_scratch1 };
-    const long pf[2] = { peer_flags0, peer_flags1 };
+extern "C" int r4d_ar_mhc_post_3rank(long long peer_scratch0, long long peer_scratch1, long long peer_flags0,
+                                     long long peer_flags1, long long my_scratch, long long my_flags,
+                                     long long seq_ctrs, long long slot_stride16, long long x, long long h, long long hp,
+                                     long long post, long long ptp, long long comb, long long cbp, long long out, long long op,
+                                     int M, int n, int hc, int rank, long long stream, int nblocks,
+                                     int drain, int acq, int pub, long long gate, long long gate_ctr,
+                                     long long tail_ctr, int tail_nbt, int chain) {
+    const long long ps[2] = { peer_scratch0, peer_scratch1 };
+    const long long pf[2] = { peer_flags0, peer_flags1 };
     return ar_mhc_post_wide_impl<3>(ps, pf, my_scratch, my_flags, seq_ctrs, slot_stride16, x, h,
                                     hp, post, ptp, comb, cbp, out, op, M, n, hc, rank, stream,
                                     nblocks, drain, acq, pub, gate, gate_ctr, tail_ctr, tail_nbt,
                                     chain);
 }
 
-extern "C" int r4d_ar_mhc_post_4rank_ti8(long peer_scratch0, long peer_scratch1,
-                                         long peer_scratch2, long peer_flags0,
-                                         long peer_flags1, long peer_flags2, long my_scratch,
-                                         long my_flags, long seq_ctrs, long slot_bytes, long x,
-                                         long h, long hp, long post, long ptp, long comb,
-                                         long cbp, long out, long op, int M, int n, int hc,
-                                         int rank, long stream, int nbt, int drain, int acq,
-                                         int pub, long gate, long gate_ctr, long tail_ctr,
+extern "C" int r4d_ar_mhc_post_4rank_ti8(long long peer_scratch0, long long peer_scratch1,
+                                         long long peer_scratch2, long long peer_flags0,
+                                         long long peer_flags1, long long peer_flags2, long long my_scratch,
+                                         long long my_flags, long long seq_ctrs, long long slot_bytes, long long x,
+                                         long long h, long long hp, long long post, long long ptp, long long comb,
+                                         long long cbp, long long out, long long op, int M, int n, int hc,
+                                         int rank, long long stream, int nbt, int drain, int acq,
+                                         int pub, long long gate, long long gate_ctr, long long tail_ctr,
                                          int chain) {
     constexpr int WS = 4, NPEERS = WS - 1;
-    const long ps[NPEERS] = { peer_scratch0, peer_scratch1, peer_scratch2 };
-    const long pf[NPEERS] = { peer_flags0, peer_flags1, peer_flags2 };
+    const long long ps[NPEERS] = { peer_scratch0, peer_scratch1, peer_scratch2 };
+    const long long pf[NPEERS] = { peer_flags0, peer_flags1, peer_flags2 };
     if (!x || !h || !post || !comb || !out) return -1;
     if (!my_scratch || !my_flags || !seq_ctrs || !tail_ctr) return -1;
     if (gate && !gate_ctr) return -1;
     if (rank < 0 || rank >= WS) return -1;
     if (M <= 0 || M > 32 || n < 128 || n > 16384 || (n % 32) != 0 ||
-        (((long)M * n) % 128) != 0 || hc < 2 || hc > 8)
+        (((long long)M * n) % 128) != 0 || hc < 2 || hc > 8)
         return -2;
 
     R4DArWidePeers<int4, NPEERS> peers{};
@@ -1266,11 +1266,11 @@ extern "C" int r4d_ar_mhc_post_4rank_ti8(long peer_scratch0, long peer_scratch1,
         peers.rank[i] = i < rank ? i : i + 1;
     }
 
-    const int n_groups = (int)(((long)M * n) / TI8_GROUP);
+    const int n_groups = (int)(((long long)M * n) / TI8_GROUP);
     const int gbase = n_groups / WS, grem = n_groups % WS;
     const int sg = gbase + (grem ? 1 : 0);
-    const long b_off = ((long)TI8_GROUP_BYTES * sg + 15L) & ~15L;
-    if (2L * b_off > slot_bytes) return -7;
+    const long long b_off = ((long long)TI8_GROUP_BYTES * sg + 15LL) & ~15LL;
+    if (2LL * b_off > slot_bytes) return -7;
 
     int nb = nbt < 1 ? 1 : nbt;
     if (sg > 0 && nb > sg) nb = sg;
@@ -1279,13 +1279,13 @@ extern "C" int r4d_ar_mhc_post_4rank_ti8(long peer_scratch0, long peer_scratch1,
     if (ep < 1) return -2;
 
     try {
-        const long total_slot_bytes = 2L * WS * slot_bytes;
-        const long flag_bytes = (long)nb * WS * (long)sizeof(unsigned int);
+        const long long total_slot_bytes = 2LL * WS * slot_bytes;
+        const long long flag_bytes = (long long)nb * WS * (long long)sizeof(unsigned int);
         r4d_ar_check_extent(my_scratch, total_slot_bytes, "ar_mhc_post", "my_scratch");
         r4d_ar_check_extent(my_flags, flag_bytes, "ar_mhc_post", "my_flags");
-        r4d_ar_check_extent(seq_ctrs, 2L * R4D_AR_WIDE_MAX_BLOCKS * (long)sizeof(unsigned int),
+        r4d_ar_check_extent(seq_ctrs, 2LL * R4D_AR_WIDE_MAX_BLOCKS * (long long)sizeof(unsigned int),
                             "ar_mhc_post", "seq_ctrs");
-        r4d_ar_check_extent(tail_ctr, 2L * (long)sizeof(unsigned int),
+        r4d_ar_check_extent(tail_ctr, 2LL * (long long)sizeof(unsigned int),
                             "ar_mhc_post", "tail counters");
         for (int i = 0; i < NPEERS; ++i) {
             r4d_ar_check_extent(ps[i], total_slot_bytes, "ar_mhc_post", "peer_scratch");

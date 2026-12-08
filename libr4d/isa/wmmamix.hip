@@ -101,11 +101,11 @@ __global__ __launch_bounds__(256) void mix(const uint32_t* src, float* out, int 
     if (s == -1.0f) out[0] = s;
 }
 
-static long read_long(const std::string& path) {
+static long long read_long(const std::string& path) {
     FILE* f = std::fopen(path.c_str(), "r");
     if (!f) return -1;
-    long v = -1;
-    if (std::fscanf(f, "%ld", &v) != 1) v = -1;
+    long long v = -1;
+    if (std::fscanf(f, "%lld", &v) != 1) v = -1;
     std::fclose(f);
     return v;
 }
@@ -138,7 +138,7 @@ static void run(const char* name, const uint32_t* d, float* o) {
     int n = 0;
     std::thread th([&] {
         while (!stop) {
-            const long f = read_long(g_hw + "/freq1_input");
+            const long long f = read_long(g_hw + "/freq1_input");
             if (f > 0) { mhz += f / 1e6; watt += read_long(g_hw + "/power1_average") / 1e6; ++n; }
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }

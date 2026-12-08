@@ -2030,7 +2030,7 @@ int Mover::balance(HeatEngine* heat) {
              * class keeps a little more than its own share asks for. */
             const int64_t floor_ = std::min<int64_t>(cp.n_turn, std::max(cfg_.turnover_floor, 0));
             const int64_t want = turn_boost_ > 0 ? cp.n_turn : std::min<int64_t>(
-                cp.n_turn, std::max<int64_t>(floor_, (int64_t)std::lround(3.0f * demand_mean_)));
+                cp.n_turn, std::max<int64_t>(floor_, (int64_t)std::llround(3.0f * demand_mean_)));
             cp.turn_now = want >= cp.turn_now ? want : std::max(want, cp.turn_now - kTurnShrink);
         } else {
             cp.turn_now = cp.n_turn;

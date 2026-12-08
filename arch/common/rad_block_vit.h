@@ -140,7 +140,7 @@ inline int VisionTower::declare(RadBuilder* b, const RadModelMeta* m, const RadB
     for (const char* q = ds; q && *q;) {
         if (*q < '0' || *q > '9') { ++q; continue; }
         char* e = nullptr;
-        const long v = std::strtol(q, &e, 10);
+        const long long v = std::strtoll(q, &e, 10);
         q = e;
         if (!deepstack) {
             fprintf(stderr, "radiance: this vision tower has deepstack taps (%s), which this plugin "

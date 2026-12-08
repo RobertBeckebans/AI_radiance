@@ -362,7 +362,7 @@ extern "C" void r4d_qsa_score_pin_form(int form) { g_qsa_form = form; }
 //   cu   [nseq+1]        i32, cumulative query counts: which sequence a query row belongs to
 //   nc   [nseq]          i32, complete blocks a sequence; the block loop's bound
 //   out  [M][nb]         f32, `out_ld` elements a row (0 = nb)
-static int r4d_qsa_score_bf16_emit(long q, long bk, long bt, long cu, long nc, long out,
+static int r4d_qsa_score_bf16_emit(long long q, long long bk, long long bt, long long cu, long long nc, long long out,
                                   int M, int n, int heads, int nb, int nseq,
                                   int q_ld, int bk_ld, int bt_ld, int out_ld, RadStream stream,
                                   bool chain) {

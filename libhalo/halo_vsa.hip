@@ -178,7 +178,7 @@ __device__ __forceinline__ void vsa_tile_sum3(const uint16_t* __restrict__ xq, i
         uint2 uq[4], uk[4], uv[4];
         #pragma unroll
         for (int r = 0; r < 4; ++r) {
-            const long row = vsa_row(d, kk + r);
+            const long long row = vsa_row(d, kk + r);
             uq[r] = *(const uint2*)(xq + row * q_ld);
             uk[r] = *(const uint2*)(xk + row * k_ld);
             if (xv) uv[r] = *(const uint2*)(xv + row * v_ld);
@@ -191,7 +191,7 @@ __device__ __forceinline__ void vsa_tile_sum3(const uint16_t* __restrict__ xq, i
         }
     }
     for (; kk < d.size; ++kk) {
-        const long row = vsa_row(d, kk);
+        const long long row = vsa_row(d, kk);
         vsa_acc4(sq, *(const uint2*)(xq + row * q_ld));
         vsa_acc4(sk, *(const uint2*)(xk + row * k_ld));
         if (xv) vsa_acc4(sv, *(const uint2*)(xv + row * v_ld));
@@ -228,12 +228,12 @@ __global__ __launch_bounds__(128) void vsa_pool_kernel(
     const int gh = blockIdx.y * 4 + (threadIdx.x >> 5), d4 = threadIdx.x & 31;
     if (j >= g.N || gh >= G) return;
     const VsaTile d = vsa_tile(g, segs, R, j);
-    const long col = (long)(h0 + gh) * kHd + 4 * d4;
+    const long long col = (long long)(h0 + gh) * kHd + 4 * d4;
     const float n = (float)d.size;
     float4 sq, sk, sv;
     vsa_tile_sum3(gq + col, q_ld, gk + col, k_ld, vp ? gv + col : nullptr, v_ld, d, sq, sk, sv);
-    const long rw = ((long)gh * tiles_cap + j) * 32 + d4;
-    kpT[((long)gh * 32 + d4) * tiles_cap + j] = make_float4(sk.x / n, sk.y / n, sk.z / n, sk.w / n);
+    const long long rw = ((long long)gh * tiles_cap + j) * 32 + d4;
+    kpT[((long long)gh * 32 + d4) * tiles_cap + j] = make_float4(sk.x / n, sk.y / n, sk.z / n, sk.w / n);
     qp[rw] = make_float4(sq.x / n, sq.y / n, sq.z / n, sq.w / n);
     if (vp) vp[rw] = make_float4(sv.x / n, sv.y / n, sv.z / n, sv.w / n);
 }
@@ -271,13 +271,13 @@ __global__ __launch_bounds__(256) void vsa_select_kernel(
     // 1. the q means
     if (wave < QT) {
         const int i = i0 + wave;
-        sQ[wave * 32 + lane] = i < g.N ? qp[((long)gh * tiles_cap + i) * 32 + lane]
+        sQ[wave * 32 + lane] = i < g.N ? qp[((long long)gh * tiles_cap + i) * 32 + lane]
                                        : make_float4(0.0f, 0.0f, 0.0f, 0.0f);
     }
     __syncthreads();
 
     // 2. the scores
-    const float4* kb = kpT + (long)gh * 32 * tiles_cap;
+    const float4* kb = kpT + (long long)gh * 32 * tiles_cap;
     for (int j0 = 0; j0 < g.N; j0 += 256) {
         const int j = j0 + tid, jc = min(j, g.N - 1);
         float acc[QT];
@@ -287,7 +287,7 @@ __global__ __launch_bounds__(256) void vsa_select_kernel(
         for (int d0 = 0; d0 < 32; d0 += 8) {
             float4 kv[8];
             #pragma unroll
-            for (int u = 0; u < 8; ++u) kv[u] = kb[(long)(d0 + u) * tiles_cap + jc];
+            for (int u = 0; u < 8; ++u) kv[u] = kb[(long long)(d0 + u) * tiles_cap + jc];
             // A fence a step: the eight loads above are what is hoisted, not the LDS reads of
             // every step (eight query tiles' worth each).
             #pragma unroll
@@ -368,12 +368,12 @@ __global__ __launch_bounds__(256) void vsa_select_kernel(
     float acc[QT];
     #pragma unroll
     for (int q = 0; q < QT; ++q) acc[q] = 0.0f;
-    const float* vb = vp + (long)gh * tiles_cap * kHd + dim;
+    const float* vb = vp + (long long)gh * tiles_cap * kHd + dim;
     int j = half ? jm : 0;
     for (; j + 8 <= j1; j += 8) {
         float vv[8];
         #pragma unroll
-        for (int u = 0; u < 8; ++u) vv[u] = vb[(long)(j + u) * kHd];
+        for (int u = 0; u < 8; ++u) vv[u] = vb[(long long)(j + u) * kHd];
         #pragma unroll
         for (int u = 0; u < 8; ++u) {
             #pragma unroll
@@ -383,7 +383,7 @@ __global__ __launch_bounds__(256) void vsa_select_kernel(
         }
     }
     for (; j < j1; ++j) {
-        const float vv = vb[(long)j * kHd];
+        const float vv = vb[(long long)j * kHd];
         #pragma unroll
         for (int q = 0; q < QT; ++q) acc[q] = acc[q] + __uint_as_float(sS[q * NMAX + j]) * vv;
     }
@@ -542,7 +542,7 @@ void vsa_attn_kernel(
     frag16 qf[NKS];
     float qs = mul;
     {
-        const uint16_t* qp = gq + (long)qrow * q_ld + (long)hq * HD;
+        const uint16_t* qp = gq + (long long)qrow * q_ld + (long long)hq * HD;
         if constexpr (I8) {
             float am = 0.0f;
 #pragma unroll
@@ -636,10 +636,10 @@ void vsa_attn_kernel(
     static_assert(KW == 2 * KP && VP == KW / 2 && (KW == 8 || KW == 16), "a wave's keys");
     const int kw0 = KW * warp, lg = lane >> 3, vj = lane & 7;
     const int vkg = kw0 / 8 + lg % (KW / 8), vdg = lg / (KW / 8);
-    const uint16_t* kbase = gk + (long)hq * HD + (lane & 15) * 8;
-    const int8_t* k8base = I8 ? gk8 + (long)hq * HD + (lane & 7) * 16 : nullptr;
-    const uint16_t* vbase = gv + (long)hq * HD;
-    const uint8_t* vbase8 = (const uint8_t*)gv + (long)hq * HD;
+    const uint16_t* kbase = gk + (long long)hq * HD + (lane & 15) * 8;
+    const int8_t* k8base = I8 ? gk8 + (long long)hq * HD + (lane & 7) * 16 : nullptr;
+    const uint16_t* vbase = gv + (long long)hq * HD;
+    const uint8_t* vbase8 = (const uint8_t*)gv + (long long)hq * HD;
     // ext_vector_type staging registers: an array of HIP's uint4 carried across the loop is kept
     // in scratch (halo_common.h).
     halo_u32x4 kr[I8 ? K8P : KP], vr[PV8 ? VP8 : VP];
@@ -648,13 +648,13 @@ void vsa_attn_kernel(
         const int kk = kw0 + lane % KW;
         const int row = vsa_row(kd, kk < kd.size ? kk : kd.size - 1);
         if constexpr (PV8) {
-            const uint8_t* v0 = vbase8 + (long)row * v_ld;
+            const uint8_t* v0 = vbase8 + (long long)row * v_ld;
 #pragma unroll
             for (int r = 0; r < VP8; ++r)
                 vr[r] = __builtin_bit_cast(halo_u32x4,
                                            load_tr_b128(v0 + (vdg + (32 / KW) * r) * 16));
         } else {
-            const uint16_t* v0 = vbase + (long)row * v_ld;
+            const uint16_t* v0 = vbase + (long long)row * v_ld;
 #pragma unroll
             for (int r = 0; r < VP; ++r)
                 vr[r] = __builtin_bit_cast(halo_u32x4, load_tr_b128(v0 + (vdg + (32 / KW) * r) * 8));
@@ -663,14 +663,14 @@ void vsa_attn_kernel(
 #pragma unroll
             for (int p = 0; p < K8P; ++p) {
                 const int krow = __shfl(row, (lane >> 3) + 4 * p);
-                kr[p] = *(const halo_u32x4*)(k8base + (long)krow * k8_ld);
+                kr[p] = *(const halo_u32x4*)(k8base + (long long)krow * k8_ld);
             }
-            if (lane < KW) ksr = gks[(long)row * ks_ld + hq];
+            if (lane < KW) ksr = gks[(long long)row * ks_ld + hq];
         } else {
 #pragma unroll
             for (int p = 0; p < KP; ++p) {
                 const int krow = __shfl(row, (lane >> 4) + 2 * p);
-                kr[p] = *(const halo_u32x4*)(kbase + (long)krow * k_ld);
+                kr[p] = *(const halo_u32x4*)(kbase + (long long)krow * k_ld);
             }
         }
     };
@@ -888,9 +888,9 @@ void vsa_attn_kernel(
     if (!live) return;
     const float ls = l_i + swap16(l_i);
     const float inv = (ls > 0.0f) ? (1.0f / ls) : 0.0f;
-    uint16_t* op = go + (long)qrow * o_ld + (long)hq * HD;
+    uint16_t* op = go + (long long)qrow * o_ld + (long long)hq * HD;
     const uint16_t* cp = gc ? gc + (long long)hq * c_hs + (long long)i * c_ts : nullptr;
-    const uint16_t* gp = gg ? gg + (long)qrow * g_ld + (long)hq * HD : nullptr;
+    const uint16_t* gp = gg ? gg + (long long)qrow * g_ld + (long long)hq * HD : nullptr;
     // Element e of the accumulator is head dim t*16 + 2*e + h, so dword e of a 16-dim tile holds
     // this lane's two parities for element e and the store is one 16-bit value a lane.
 #pragma unroll
@@ -908,7 +908,7 @@ void vsa_attn_kernel(
         for (int e = 0; e < 8; ++e) {
             const int d = 2 * e + h;
             float v = acc[t][e];
-            if constexpr (PV8) v *= gvs[(long)hq * HD + t * 16 + d];   // the column scale
+            if constexpr (PV8) v *= gvs[(long long)hq * HD + t * 16 + d];   // the column scale
             v *= inv;
             if (cp) {
                 // The epilogue's addcmul: o rounded to bf16, plus coarse * gate (exact in f32),

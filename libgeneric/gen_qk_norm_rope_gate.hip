@@ -31,7 +31,7 @@ enum { QK_KV_NONE = 0, QK_KV_FP8 = 1, QK_KV_BF16 = 2,
     __hip_bfloat16* __restrict__ QO, __hip_bfloat16* __restrict__ KO,                           \
     __hip_bfloat16* __restrict__ GO, const void* __restrict__ WQ,                               \
     const void* __restrict__ WK, const void* __restrict__ CS, const void* __restrict__ POS,     \
-    long cs_rows, int nq, int nkv, int rot, float eps, float wadd, int qg_pitch,                \
+    long long cs_rows, int nq, int nkv, int rot, float eps, float wadd, int qg_pitch,                \
     int k_pitch, int cs_f32, int pos_i64, int w_f32, QkKvStore kvs
 
 template <int HD, int KV = QK_KV_NONE>
@@ -40,7 +40,7 @@ __device__ __forceinline__ void gen_qk_norm_rope_gate_body(GEN_QK_NORM_ROPE_GATE
   __shared__ float lds[THR / 32];
   const int tok = blockIdx.x, h = blockIdx.y;
   const int t = threadIdx.x;
-  const long p = pos_i64 ? ((const long*)POS)[tok] : (long)((const int*)POS)[tok];
+  const long long p = pos_i64 ? ((const long long*)POS)[tok] : (long long)((const int*)POS)[tok];
   const int half = rot >> 1;
   const bool isk = h >= nq;
   const int lh = isk ? h - nq : h;
@@ -219,12 +219,12 @@ void gen_qk_norm_rope_gate_kernel(GEN_QK_NORM_ROPE_GATE_PARAMS) {
 #undef GEN_QK_NORM_ROPE_GATE_PARAMS
 
 #define GEN_QK_ROPE_TABLE_PARAMS                                                                \
-    const void* __restrict__ POS, void* __restrict__ CS, long rows, int rot, int den,           \
+    const void* __restrict__ POS, void* __restrict__ CS, long long rows, int rot, int den,           \
     float theta, float rscale, int cs_f32, int pos_i64, RadYarn yarn
 
 __device__ __forceinline__ void gen_qk_rope_table_body(GEN_QK_ROPE_TABLE_PARAMS) {
   const int m = blockIdx.x;
-  const long pp = pos_i64 ? ((const long*)POS)[m] : (long)((const int*)POS)[m];
+  const long long pp = pos_i64 ? ((const long long*)POS)[m] : (long long)((const int*)POS)[m];
   if (pp < 0 || pp >= rows) return;
   const int half = rot >> 1;
   const float p = (float)pp / (rscale != 0.0f ? rscale : 1.0f);
@@ -304,7 +304,7 @@ int qk_body(const RadArgs* args, RadStream stream, const QkKvStore& kvs) {
 #define GEN_QKG_E(H, CH_) emit_rc = GEN_EMIT(stream, (gen_qk_norm_rope_gate_kernel<H, KVF, CH_>), \
     dim3((int)M, nh), dim3(256), 0, (const __hip_bfloat16*)gen_p(qg), \
     (const __hip_bfloat16*)gen_p(k), (__hip_bfloat16*)gen_wp(qo), (__hip_bfloat16*)gen_wp(ko), \
-    (__hip_bfloat16*)gen_wp(go), gen_p(wq), gen_p(wk), gen_p(cs), gen_p(po), (long)cs_rows, \
+    (__hip_bfloat16*)gen_wp(go), gen_p(wq), gen_p(wk), gen_p(cs), gen_p(po), (long long)cs_rows, \
     (int)nq, (int)nkv, (int)rot, eps, wadd, (int)qg_pitch, (int)k_pitch, cs_f32, pos_i64, w_f32, \
     kvs)
 #define GEN_QKG_L(H) \
@@ -464,7 +464,7 @@ extern "C" int gen_rad_rope_table(const RadArgs* args, RadStream stream) {
   if (!rad_yarn_valid(yarn) || (yarn.factor != 0.0f && rscale != 1.0f)) return GEN_NO(RAD_E_INVAL);
 #define GEN_RT(CH_)                                                                              \
   GEN_EMIT(stream, gen_qk_rope_table_kernel<CH_>, dim3((int)M), dim3(64), 0,                     \
-           gen_p(po), gen_wp(cs), (long)(gen_numel(cs) / rot), (int)rot, (int)den, theta,        \
+           gen_p(po), gen_wp(cs), (long long)(gen_numel(cs) / rot), (int)rot, (int)den, theta,        \
            rscale, cs->dtype == RAD_F32 ? 1 : 0, po->dtype == RAD_I64 ? 1 : 0, yarn)
   const int rc = gen_geti_or(args, "chain", 0) != 0 && M <= 64 ? GEN_RT(r4dchain)
                                                                : GEN_RT(GenUnchained);

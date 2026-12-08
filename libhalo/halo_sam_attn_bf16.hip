@@ -565,7 +565,7 @@ int launch_sam_attn(const uint16_t* q, const uint16_t* k, const uint16_t* v, uin
                     const int* cu, const uint16_t* rh, const uint16_t* rw,
                     int rh_rows, int rw_rows,
                     int q_ld, int k_ld, int v_ld, int o_ld, int nseq, int nhead, int gh, int gw,
-                    int win, float scale, long stream) {
+                    int win, float scale, long long stream) {
     const int th = win > 0 ? win : gh, tw = win > 0 ? win : gw;
     const int nth = (gh + th - 1) / th, ntw = (gw + tw - 1) / tw;
     /* The 16-byte row loads are legal only when every q/k/v/out row starts on a 16-byte
@@ -679,5 +679,5 @@ extern "C" int halo_rad_sam_attn(const RadArgs* a, RadStream s) {
                            (const uint16_t*)halo_addr(rw), (int)rhrows, (int)rwrows,
                            (int)qld, (int)kld, (int)vld, (int)old,
                            (int)nseq, (int)nh, (int)gh, (int)gw, (int)win, scale,
-                           (long)(uintptr_t)s);
+                           (long long)(uintptr_t)s);
 }

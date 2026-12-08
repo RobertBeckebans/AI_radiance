@@ -356,8 +356,8 @@ void r3dh_attn_prefill_kernel(const HaloArgs a)
         if (ne > 1 && live && h == 0) { pML[0] = -3.0e38f; pML[1] = 0.0f; }
         return;
     }
-    const int tstart = tstart_cta + (int)(((long)nt_cta * sp) / ne);
-    const int ntiles = tstart_cta + (int)(((long)nt_cta * (sp + 1)) / ne);
+    const int tstart = tstart_cta + (int)(((long long)nt_cta * sp) / ne);
+    const int ntiles = tstart_cta + (int)(((long long)nt_cta * (sp + 1)) / ne);
 
     // ---- staging, split into a global fetch (registers) and an LDS store ------------------------
     // The split lets GPREV move the fetch out from between the barriers.

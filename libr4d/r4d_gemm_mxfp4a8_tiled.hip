@@ -352,11 +352,11 @@ __global__ __launch_bounds__(R4D_MXT_NTHR) void r4d_gemm_mxfp4a8_tiled_part_kern
                                                              ldws, ldc, sW, sMag, sR);
 }
 
-extern "C" long r4d_mxfp4a8_tile_a_bytes(int M, int K) {
-  return M < 1 || K < 16 ? 0 : (long)((M + 15) / 16) * 16 * K;
+extern "C" long long r4d_mxfp4a8_tile_a_bytes(int M, int K) {
+  return M < 1 || K < 16 ? 0 : (long long)((M + 15) / 16) * 16 * K;
 }
 
-extern "C" void r4d_mxfp4a8_tile_a(long a, long at, int M, int K, long stream, int lda) {
+extern "C" void r4d_mxfp4a8_tile_a(long long a, long long at, int M, int K, long long stream, int lda) {
   if (!lda) lda = K;
   if (M < 1) throw std::runtime_error("r4d mxfp4a8_tile_a: M must be >= 1");
   if (K < 16 || K % 16) throw std::runtime_error("r4d mxfp4a8_tile_a: K must be a multiple of 16");
@@ -365,9 +365,9 @@ extern "C" void r4d_mxfp4a8_tile_a(long a, long at, int M, int K, long stream, i
                      (hipStream_t)stream, (const unsigned char*)a, (unsigned char*)at, M, K, slots, lda);
 }
 
-extern "C" void r4d_gemm_mxfp4a8_tiled(long at, long ascale, long wq, long ws, long wref, long c,
+extern "C" void r4d_gemm_mxfp4a8_tiled(long long at, long long ascale, long long wq, long long ws, long long wref, long long c,
                                        int M, int K, int N, int TN, int as_group, int as_rs,
-                                       long stream, int ldws, int ldc) {
+                                       long long stream, int ldws, int ldc) {
   if (!ldws) ldws = N;
   if (!ldc) ldc = N;
   if (M < 1) throw std::runtime_error("r4d gemm_mxfp4a8_tiled: M must be >= 1");
@@ -377,7 +377,7 @@ extern "C" void r4d_gemm_mxfp4a8_tiled(long at, long ascale, long wq, long ws, l
   // tn=0: TN=4 from the M crossover on, unless its 128-wide tile leaves fewer than 128 blocks
   // (narrow N), where TN=2's extra blocks win.
   if (TN == 0)
-    TN = M >= R4D_MXT_TN4_MIN_M && (long)((N + 127) / 128) * ((M + R4D_MXT_BMF - 1) / R4D_MXT_BMF) >= 128
+    TN = M >= R4D_MXT_TN4_MIN_M && (long long)((N + 127) / 128) * ((M + R4D_MXT_BMF - 1) / R4D_MXT_BMF) >= 128
              ? 4 : 2;
   if (TN != 2 && TN != 4) throw std::runtime_error("r4d gemm_mxfp4a8_tiled: TN must be 2 or 4");
   if (as_group != 0 && as_group != 128)
@@ -435,17 +435,17 @@ extern "C" int r4d_rad_gemm_mxfp4a8_tiled(const RadArgs* a, RadStream s) {
     if (!a->scratch || a->scratch_bytes < slab) return R4D_NO(RAD_E_INVAL);
     R4dMxTileCfg t;
     r4d_cfg_mxfp4_tiled(a, &t);
-    const long kb = (long)((g.K + 127) / 128);
-    const long at = (long)(uintptr_t)a->scratch;
+    const long long kb = (long long)((g.K + 127) / 128);
+    const long long at = (long long)(uintptr_t)a->scratch;
     for (int p = 0; p < mp.n; ++p) {
         const long long n0 = mp.n0[p], np = mp.n1[p] - mp.n0[p];
         R4D_TRY("gemm_mxfp4a8_tiled",
             r4d_mxfp4a8_tile_a(r4d_addr(g.a) + p * g.K, at, (int)g.M, (int)g.K,
-                               (long)(uintptr_t)s, (int)(mp.lda ? mp.lda : g.K));
+                               (long long)(uintptr_t)s, (int)(mp.lda ? mp.lda : g.K));
             r4d_gemm_mxfp4a8_tiled(at, r4d_addr(g.ascale) + p * kb * 4, r4d_addr(g.b) + n0 * g.K / 2,
                                    r4d_addr(g.bscale) + n0, r4d_addr(g.bref) + n0,
                                    r4d_addr(g.y) + n0 * 2, (int)g.M, (int)g.K, (int)np, t.tn,
-                                   as_group, as_rs, (long)(uintptr_t)s, (int)g.N, (int)g.N));
+                                   as_group, as_rs, (long long)(uintptr_t)s, (int)g.N, (int)g.N));
     }
     return RAD_OK;
 }

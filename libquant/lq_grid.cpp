@@ -366,7 +366,7 @@ int grid_parse(const RadParam* o, int n_o, Grid* g, std::string* why) {
             char* p = line;
             for (;;) {
                 char* end = nullptr;
-                const long v = std::strtol(p, &end, 10);
+                const long long v = std::strtoll(p, &end, 10);
                 if (end == p) break;
                 row.push_back((float)v);
                 p = end;
@@ -475,7 +475,7 @@ int grid_parse(const RadParam* o, int n_o, Grid* g, std::string* why) {
                 if (why) *why = fmt("tcq_lut=%s cannot be opened", lf);
                 return RAD_E_INVAL;
             }
-            long v = 0;
+            long long v = 0;
             char tok[64];
             while (std::fscanf(f, "%63s", tok) == 1) {
                 if (tok[0] == '#') {
@@ -487,7 +487,7 @@ int grid_parse(const RadParam* o, int n_o, Grid* g, std::string* why) {
                         // finite positive names a unit; "inf"/"nan" fall back to the entries' rms
                     continue;
                 }
-                v = std::strtol(tok, nullptr, 10);
+                v = std::strtoll(tok, nullptr, 10);
                 g->tcq_lut.push_back((float)(v < -127 ? -127 : v > 127 ? 127 : v));
             }
             std::fclose(f);

@@ -1735,6 +1735,11 @@ int config_parse(int argc, char** argv, Config* c) {
         const char* h = getenv("RADIANCE_HOME");
         const bool set = h && *h;
         c->radiance_home = set ? h : RAD_DEFAULT_HOME;
+#if defined(_WIN32)
+        /* A Windows tree is relocatable: its home is found from where the executable is. */
+        if (!set)
+            if (const char* d = rad_w32_default_home()) c->radiance_home = d;
+#endif
         if (set) c->given["--radiance-home"] = "environment (RADIANCE_HOME)";
     }
     if (c->kernel_hierarchy.empty()) {

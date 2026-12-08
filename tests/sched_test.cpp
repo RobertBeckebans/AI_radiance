@@ -29,7 +29,7 @@ using namespace rad;
 /* The step path must not allocate. Counting through a replaced global operator new is the only
  * reliable check: review can miss a vector that grows on the ten-thousandth request, which shows
  * up as an unreproducible latency spike. */
-static long g_allocs = 0;
+static long long g_allocs = 0;
 static bool g_counting = false;
 
 /* malloc/free is a matched pair for a replaced global new/delete, but GCC's
@@ -7073,7 +7073,7 @@ TEST(the_step_path_does_not_allocate) {
     g_counting = false;
 
     /* Zero, not "few": an allocator call here is a declare-phase bug (IMPLEMENTATION.md). */
-    CHECK_EQ(g_allocs, 0L);
+    CHECK_EQ(g_allocs, 0LL);
 }
 
 /* The same for a mixed step: decode rows beside a prefill chunk, which the step reorders (decode
@@ -7107,7 +7107,7 @@ TEST(a_mixed_step_does_not_allocate) {
     }
     g_counting = false;
     CHECK_EQ(mixed, 8);
-    CHECK_EQ(g_allocs, 0L);
+    CHECK_EQ(g_allocs, 0LL);
 }
 
 /* The card's block tables are staged as changed entries, so they are checked whole after every
@@ -10711,7 +10711,7 @@ TEST(a_control_vector_slot_request_is_admitted_only_with_a_claim_on_a_real_slot)
     CHECK(f.add(cvec_request(f, 16, 8, &c, 0)) != 0);
     CHECK(f.add(cvec_request(f, 16, 8, &c, 1)) != 0);
     CHECK(f.add(f.request(16, 8)) != 0);                      /* the stock model's */
-    const long held = c.use_count();
+    const long long held = c.use_count();
     {
         auto r = cvec_request(f, 16, 8, &c);
         r->cvec_hold.reset();
@@ -10761,12 +10761,12 @@ TEST(a_finished_or_cancelled_request_drops_its_slot_claim) {
     CHECK(done.use_count() > 1);
     CHECK(waiting.use_count() > 1);
     CHECK_OK(f.sch.cancel(w));                       /* never admitted */
-    CHECK_EQ(waiting.use_count(), 1L);
+    CHECK_EQ(waiting.use_count(), 1LL);
     CHECK_OK(f.sch.cancel(b));                       /* cancelled with its step in flight */
-    CHECK_EQ(running.use_count(), 1L);
+    CHECK_EQ(running.use_count(), 1LL);
     f.commit_plain();
     CHECK_EQ((int)f.sch.find(a)->state, (int)ReqState::Finished);
-    CHECK_EQ(done.use_count(), 1L);
+    CHECK_EQ(done.use_count(), 1LL);
     CHECK(f.sch.find(a)->cvec_salt != 0);
 }
 
@@ -10783,7 +10783,7 @@ TEST(a_preempted_request_keeps_its_slot_claim_until_cancelled) {
     CHECK_EQ((int)f.sch.find(last)->state, (int)ReqState::Preempted);
     CHECK(c.use_count() > 1);
     CHECK_OK(f.sch.cancel(last));
-    CHECK_EQ(c.use_count(), 1L);
+    CHECK_EQ(c.use_count(), 1LL);
 }
 
 TEST(a_request_no_pool_can_hold_drops_its_slot_claim) {
@@ -10798,7 +10798,7 @@ TEST(a_request_no_pool_can_hold_drops_its_slot_claim) {
         f.commit_plain();
     }
     CHECK_EQ(f.sch.find(a)->finish_reason, std::string("kv_exhausted"));
-    CHECK_EQ(c.use_count(), 1L);
+    CHECK_EQ(c.use_count(), 1LL);
 }
 
 TEST(admission_failures_drop_the_slot_claim) {
@@ -10811,7 +10811,7 @@ TEST(admission_failures_drop_the_slot_claim) {
         REQUIRE(a != 0);
         CHECK(f.sch.step() == nullptr);
         CHECK_EQ(f.sch.find(a)->finish_reason, std::string("context_length_exceeded"));
-        CHECK_EQ(c.use_count(), 1L);
+        CHECK_EQ(c.use_count(), 1LL);
     }
     {   /* the allocator refuses an idle engine's admission */
         Fixture f;
@@ -10823,7 +10823,7 @@ TEST(admission_failures_drop_the_slot_claim) {
         f.kv.ensure_error = RAD_E_STATE;
         CHECK(f.sch.step() == nullptr);
         CHECK_EQ((int)f.sch.find(a)->state, (int)ReqState::Failed);
-        CHECK_EQ(c.use_count(), 1L);
+        CHECK_EQ(c.use_count(), 1LL);
     }
     {   /* an idle engine that still cannot fit it after reclaiming */
         Fixture f(/*blocks=*/20, /*states=*/64);
@@ -10838,7 +10838,7 @@ TEST(admission_failures_drop_the_slot_claim) {
         CHECK(c.use_count() > 1);                    /* still waiting for the reclaim */
         CHECK(f.sch.step() == nullptr);
         CHECK_EQ((int)f.sch.find(a)->state, (int)ReqState::Failed);
-        CHECK_EQ(c.use_count(), 1L);
+        CHECK_EQ(c.use_count(), 1LL);
     }
 }
 
@@ -10861,7 +10861,7 @@ TEST(a_two_slot_request_validates_and_releases_both_claims) {
     REQUIRE(id != 0);
     CHECK(c1.use_count() > 1);
     CHECK(c2.use_count() > 1);
-    const long h1 = c1.use_count(), h2 = c2.use_count();
+    const long long h1 = c1.use_count(), h2 = c2.use_count();
 
     /* Malformed second-slot fields are refused without leaking either claim. */
     { auto r = make_two(); r->cvec_hold2.reset(); CHECK_EQ(f.add(std::move(r)), (uint64_t)0); }
@@ -10886,8 +10886,8 @@ TEST(a_two_slot_request_validates_and_releases_both_claims) {
     /* Finishing the request drops both slot holds. */
     f.step_commit();
     CHECK_EQ((int)f.sch.find(id)->state, (int)ReqState::Finished);
-    CHECK_EQ(c1.use_count(), 1L);
-    CHECK_EQ(c2.use_count(), 1L);
+    CHECK_EQ(c1.use_count(), 1LL);
+    CHECK_EQ(c2.use_count(), 1LL);
 }
 
 TEST(a_failed_prefill_and_a_shutdown_drop_slot_claims) {
@@ -10900,13 +10900,13 @@ TEST(a_failed_prefill_and_a_shutdown_drop_slot_claims) {
     CHECK(prefill.use_count() > 1);
     CHECK_EQ(f.sch.fail_prefilling("test overflow"), 1);
     CHECK_EQ((int)f.sch.find(a)->state, (int)ReqState::Failed);
-    CHECK_EQ(prefill.use_count(), 1L);
+    CHECK_EQ(prefill.use_count(), 1LL);
 
     f.add(cvec_request(f, 64, 8, &queued));
     f.sch.shutdown("stopped");
-    CHECK_EQ(queued.use_count(), 1L);
+    CHECK_EQ(queued.use_count(), 1LL);
     CHECK_EQ(f.add(cvec_request(f, 16, 8, &late)), (uint64_t)0);
-    CHECK_EQ(late.use_count(), 1L);
+    CHECK_EQ(late.use_count(), 1LL);
 }
 
 RAD_TEST_MAIN()
@@ -11548,7 +11548,7 @@ TEST(a_fresh_prefill_no_eviction_can_seat_is_refused_before_its_restore) {
     }
     CHECK_EQ((int)f.sch.find(a)->state, (int)ReqState::Running);
     CHECK_EQ((int)f.sch.find(b)->state, (int)ReqState::Waiting);
-    CHECK(std::find(f.pc.restores.begin() + (long)restores, f.pc.restores.end(), b) ==
+    CHECK(std::find(f.pc.restores.begin() + (long long)restores, f.pc.restores.end(), b) ==
           f.pc.restores.end());
     CHECK_EQ(f.pc.evict_calls, evicts);      /* nor pushes the cache out for it */
     CHECK_EQ(f.sch.metrics().preemptions, 0);
@@ -11574,7 +11574,7 @@ TEST(a_fresh_prefill_an_eviction_could_seat_still_restores) {
         (void)f.sch.step();
         f.commit_plain();
     }
-    CHECK(std::find(f.pc.restores.begin() + (long)restores, f.pc.restores.end(), b) !=
+    CHECK(std::find(f.pc.restores.begin() + (long long)restores, f.pc.restores.end(), b) !=
           f.pc.restores.end());
     (void)a;
 }

@@ -161,14 +161,14 @@ static int test_factor() {
     P.i("M", M); P.i("L", L); P.i("n", N); P.str("dtype", "bf16");
     RadArgs a{}; a.t = t; a.n_t = 3; a.p = P.p.data(); a.n_p = (int)P.p.size();
     if (gen_rad_lili_factor(&a, nullptr) != RAD_OK) { std::printf("  lili_factor launch failed\n"); return 1; }
-    long bad = 0;
+    long long bad = 0;
     for (int i = 0; i < M; ++i) for (int c = 0; c < N; ++c) {
         const uint16_t* r = &y[(size_t)i * 3 * N];
         bad += r[c] != h[(size_t)i * N + c];
         bad += r[N + c] != an[(size_t)(i / L) * N + c];
         bad += r[2 * N + c] != rad_f32_to_bf16(hf[(size_t)i * N + c] * af[(size_t)(i / L) * N + c]);
     }
-    std::printf("  %-34s bad %ld  %s\n", "lili_factor (bit for bit)", bad, bad ? "FAIL" : "PASS");
+    std::printf("  %-34s bad %lld  %s\n", "lili_factor (bit for bit)", bad, bad ? "FAIL" : "PASS");
     return bad ? 1 : 0;
 }
 
@@ -187,7 +187,7 @@ static int test_walk() {
     RadArgs a{}; a.t = t; a.n_t = 5; a.p = P.p.data(); a.n_p = (int)P.p.size();
     if (gen_rad_lili_walk(&a, nullptr) != RAD_OK) { std::printf("  lili_walk launch failed\n"); return 1; }
     std::vector<double> ref((size_t)M * S * K * K);
-    long tbad = 0, near = 0;
+    long long tbad = 0, near = 0;
     for (int m = 0; m < M; ++m) {
         auto vec = [&](const float* p, std::vector<double>& v) {
             double ss = 0;
@@ -226,7 +226,7 @@ static int test_walk() {
             prev = best;
         }
     }
-    std::printf("  %-34s bad %ld  near-ties %ld  %s\n", "lili_walk tokens", tbad, near, tbad ? "FAIL" : "PASS");
+    std::printf("  %-34s bad %lld  near-ties %lld  %s\n", "lili_walk tokens", tbad, near, tbad ? "FAIL" : "PASS");
     const bool ok = close("lili_walk scores", ref, scores, 1e-4) && tbad == 0;
     return ok ? 0 : 1;
 }

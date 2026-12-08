@@ -1886,7 +1886,7 @@ static int declare_venc(RadBuilder* b, const RadModelMeta* meta, Model& m) {
                                       nm.ckpt("%s.resnets.%lld", src, (long long)r), Dn.cin, vin,
                                       "causal", gx, m.b_ea, m.b_eb, m.b_ec));
         /* The residual's group mean into b, the convolution into c, its space to depth added. */
-        const int64_t tpre = Dn.st - 1, sm = (int64_t)std::lround(std::sqrt((double)Ahw));
+        const int64_t tpre = Dn.st - 1, sm = (int64_t)std::llround(std::sqrt((double)Ahw));
         Dn.op_mean = rw(b, RAD_OP(b, "s2d3d",
                                   RAD_PARAMS(RAD_RANGE("M", 1, vin), RAD_INT("C", Dn.cin),
                                              RAD_INT("st", Dn.st), RAD_INT("sh", Dn.sh),

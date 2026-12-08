@@ -14,10 +14,12 @@
 #include <cstdlib>
 #include <cstring>
 #include <immintrin.h>
+#if !defined(_WIN32)
 #include <linux/futex.h>
+#include <sys/syscall.h>
+#endif
 #include <pthread.h>
 #include <sched.h>
-#include <sys/syscall.h>
 #include <unistd.h>
 
 #if !(defined(RAD_HAVE_HIP) && RAD_HAVE_HIP)
@@ -58,13 +60,18 @@ __attribute__((target("mwaitx"))) void ct_arm(const volatile void* line) {
 }
 __attribute__((target("mwaitx"))) void ct_nap() { _mm_mwaitx(2, 0, kNapCycles); }
 
-void futex_wait(std::atomic<uint32_t>* w, uint32_t v, long ms) {
-    timespec ts{ ms / 1000, (ms % 1000) * 1000000L };
+#if defined(_WIN32)
+void futex_wait(std::atomic<uint32_t>* w, uint32_t v, long long ms) { rad_w32_futex_wait(w, v, ms); }
+void futex_wake_all(std::atomic<uint32_t>* w) { rad_w32_futex_wake_all(w); }
+#else
+void futex_wait(std::atomic<uint32_t>* w, uint32_t v, long long ms) {
+    timespec ts{ ms / 1000, (ms % 1000) * 1000000LL };
     syscall(SYS_futex, (uint32_t*)w, FUTEX_WAIT_PRIVATE, v, &ts, nullptr, 0);
 }
 void futex_wake_all(std::atomic<uint32_t>* w) {
     syscall(SYS_futex, (uint32_t*)w, FUTEX_WAKE_PRIVATE, INT_MAX, nullptr, nullptr, 0);
 }
+#endif
 
 /* Waits until done() or *stop; spins a while, then naps with MWAITX on `line` (a store there wakes
  * it). Every ~1 ms of naps it asks idle(), which may block the thread on a futex (and must return

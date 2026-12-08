@@ -12,6 +12,7 @@
  * No allocation on the step path: the queue is a fixed-capacity ring of POD tasks, not
  * std::function, which would heap-allocate inside rad_memcpy_async.
  */
+#include "rad_port.h"
 #include "device.h"
 #include "cvt.h"
 #include "../rad_internal.h"
@@ -331,7 +332,7 @@ int host_count() {
 thread_local int t_device = 0;
 
 int64_t physical_ram() {
-    long pages = sysconf(_SC_PHYS_PAGES), page = sysconf(_SC_PAGESIZE);
+    long long pages = sysconf(_SC_PHYS_PAGES), page = sysconf(_SC_PAGESIZE);
     if (pages <= 0 || page <= 0) return 8ll << 30;
     return (int64_t)pages * (int64_t)page;
 }
@@ -457,7 +458,7 @@ void h_free(void* p, int kind) {
     if (r.kind != kind)
         RAD_WARN("rad_dev_free(%p): freed as kind %d, allocated as kind %d", p, kind, r.kind);
     if (r.kind == RAD_MEM_DEVICE) g_used[r.device].fetch_sub(r.bytes, std::memory_order_relaxed);
-    std::free(p);
+    rad_aligned_free(p);
 }
 
 /* Host and device views are the same pointer (spec §5.1 zero-copy is trivial here). Null for a

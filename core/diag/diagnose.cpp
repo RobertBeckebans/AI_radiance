@@ -1104,7 +1104,7 @@ std::string render_markdown(const json& rep) {
 
     if (rep.contains("categories") && !rep["categories"].empty()) {
         m += "## Decode by category (1 stream)\n\n"
-             "| Category | Runs | Stream tok/s | ms/step | Tok/step | Draft acceptance | TTFT ms | 1% low tok/s | Ended on EOS |\n"
+             "| Category | Runs | Stream tok/s | ms/step | Tok/step | Draft acceptance | TTFT ms | 1% llow tok/s | Ended on EOS |\n"
              "|---|---|---|---|---|---|---|---|---|\n";
         for (const auto& c : rep["categories"]) {
             const json s = c.value("summary", json::object());
@@ -1128,7 +1128,7 @@ std::string render_markdown(const json& rep) {
     if (rep.contains("concurrency") && !rep["concurrency"].empty()) {
         m += "## Concurrency sweep (streams submitted together)\n\n"
              "| Streams | Runs | Aggregate tok/s | Per stream tok/s | ms/step | Tok/step | Draft acceptance | "
-             "Emission p50 ms | Emission p99/p50 | 1% low tok/s |\n|---|---|---|---|---|---|---|---|---|---|\n";
+             "Emission p50 ms | Emission p99/p50 | 1% llow tok/s |\n|---|---|---|---|---|---|---|---|---|---|\n";
         for (const auto& c : rep["concurrency"]) {
             const json s = c.value("summary", json::object());
             m += "| " + num(c.value("streams", json())) + " | " + num(s.value("runs", json())) + " | " + cell(s, "requests.aggregate_tok_s") +

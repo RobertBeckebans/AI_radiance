@@ -769,7 +769,7 @@ std::vector<uint8_t> pack(const char* f, const std::vector<uint64_t>& vals) {
 std::vector<uint8_t> from_hex(const char* h) {
     std::vector<uint8_t> out;
     for (size_t i = 0; h[i] && h[i + 1]; i += 2)
-        out.push_back((uint8_t)std::strtoul(std::string(h + i, 2).c_str(), nullptr, 16));
+        out.push_back((uint8_t)std::strtoull(std::string(h + i, 2).c_str(), nullptr, 16));
     return out;
 }
 

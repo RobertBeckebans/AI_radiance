@@ -28,11 +28,19 @@ Fn dl_fn(void* h, const char* name) {
     return reinterpret_cast<Fn>(dlsym(h, name));
 }
 
+/* What a plugin file ends in. */
+#if defined(_WIN32)
+const std::string kPluginExt = ".dll";
+#else
+const std::string kPluginExt = ".so";
+#endif
+
 std::string stem_of(const std::string& path) {
-    size_t slash = path.find_last_of('/');
+    size_t slash = path.find_last_of("/\\");
     std::string base = slash == std::string::npos ? path : path.substr(slash + 1);
-    if (base.size() > 3 && base.compare(base.size() - 3, 3, ".so") == 0)
-        base.resize(base.size() - 3);
+    if (base.size() > kPluginExt.size() &&
+        base.compare(base.size() - kPluginExt.size(), kPluginExt.size(), kPluginExt) == 0)
+        base.resize(base.size() - kPluginExt.size());
     if (base.compare(0, 3, "lib") == 0 && base.size() > 3) base.erase(0, 3);
     return base;
 }
@@ -786,7 +794,9 @@ int Registry::load_dirs(const std::vector<std::string>& dirs,
         std::vector<std::string> here;
         while (const dirent* e = readdir(d)) {
             const std::string n = e->d_name;
-            if (n.size() < 4 || n.compare(n.size() - 3, 3, ".so") != 0) continue;
+            if (n.size() <= kPluginExt.size() ||
+                n.compare(n.size() - kPluginExt.size(), kPluginExt.size(), kPluginExt) != 0)
+                continue;
             const std::string path = dir + "/" + n;
             struct stat st {};
             if (stat(path.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) continue;

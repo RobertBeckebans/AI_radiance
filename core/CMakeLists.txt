@@ -35,7 +35,15 @@ list(APPEND RAD_CORE_SRC ${CMAKE_SOURCE_DIR}/libquant/lq_ggml_planes.cpp
 list(REMOVE_ITEM RAD_CORE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/util/simd.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/util/simd_kernels.cpp
                               ${CMAKE_CURRENT_SOURCE_DIR}/util/json.cpp)
+if(WIN32)
+  # The AQL backend is HSA and the Linux driver's ioctls; Windows has neither.
+  list(REMOVE_ITEM RAD_CORE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/device/aql.cpp)
+endif()
 add_library(rad_core STATIC ${RAD_CORE_SRC})
+if(WIN32)
+  rad_win_host_abi()
+  target_link_libraries(rad_core PUBLIC ws2_32)
+endif()
 target_link_libraries(rad_core PUBLIC rad_abi ${CMAKE_DL_LIBS} Threads::Threads)
 
 add_library(rad_simd STATIC ${CMAKE_CURRENT_SOURCE_DIR}/util/simd.cpp)
@@ -85,7 +93,9 @@ if(RAD_HIP_FOUND)
   # system's libamdhip64.so.7. A linker flag instead of CMake's RPATH, because install rewrites the
   # latter and, next to ROCm 10 clang's entry, leaves an empty element (the current directory).
   get_filename_component(RAD_HIP_LIBDIR "${RAD_HIP_RUNTIME}" DIRECTORY)
-  target_link_options(rad_core INTERFACE "LINKER:-rpath,${RAD_HIP_LIBDIR}")
+  if(NOT WIN32)
+    target_link_options(rad_core INTERFACE "LINKER:-rpath,${RAD_HIP_LIBDIR}")
+  endif()
   # AQL backend kernels: the copies and fills behind rad_memcpy_async and rad_memset_async.
   target_sources(rad_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/device/aql_blit.hip)
   set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/device/aql_blit.hip PROPERTIES LANGUAGE HIP)
@@ -113,10 +123,17 @@ if(RAD_HIP_FOUND)
   # Executables linking the core export the HIP entry points the backend defines, so a dlopen'ed
   # kernel plugin binds to them instead of real HIP (which does not own the queues). aql.cpp checks
   # this at startup and refuses to run without it.
+  # (Not on Windows: there plugins call the HIP runtime itself.)
+  if(WIN32)
+    set(RAD_CORE_GPU_TARGETS ${RAD_GPU_TARGETS})
+    set_target_properties(rad_core PROPERTIES HIP_ARCHITECTURES "${RAD_CORE_GPU_TARGETS}")
+  endif()
   foreach(sym hipLaunchKernel hipMemcpy2DAsync hipMemcpyAsync hipMemsetAsync hipMemset hipStreamSynchronize
               hipEventRecord hipStreamWaitEvent hipGetLastError hipPeekAtLastError
               __hipRegisterFatBinary __hipRegisterFunction __hipUnregisterFatBinary)
-    target_link_options(rad_core INTERFACE "LINKER:--export-dynamic-symbol=${sym}")
+    if(NOT WIN32)
+      target_link_options(rad_core INTERFACE "LINKER:--export-dynamic-symbol=${sym}")
+    endif()
   endforeach()
 endif()
 
@@ -131,6 +148,9 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
     ENABLE_EXPORTS ON)
   # Installed beside the tools. RUNTIME rather than a bare DESTINATION, so the rule that carries
   # the executable also carries ENABLE_EXPORTS.
+  if(WIN32)
+    rad_export_host_abi(radiance)
+  endif()
   install(TARGETS radiance RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
 

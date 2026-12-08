@@ -143,7 +143,7 @@ int test_kv_cns(int64_t T, int64_t kvh, int64_t hd, bool is_i8, bool zero_head,
     const int rc = r4d_rad_kv_clip_norm_store(&a, nullptr);
     if (rc != RAD_OK) { std::printf("  %-52s launch %d\n", what, rc); return 1; }
 
-    long bad = 0;
+    long long bad = 0;
     double worst = 0;
     for (int64_t t = 0; t < T; ++t) {
         if (slot[t] < 0) continue;
@@ -209,7 +209,7 @@ int test_kv_cns(int64_t T, int64_t kvh, int64_t hd, bool is_i8, bool zero_head,
         if (is_i8 && kv8[skip_off] != 0x5Au) ++bad;
     }
     const bool ok = bad == 0 && (is_i8 || worst < 1e-2);
-    std::printf("  %-52s bad %ld  worst %.2e  %s\n", what, bad, worst, ok ? "PASS" : "FAIL");
+    std::printf("  %-52s bad %lld  worst %.2e  %s\n", what, bad, worst, ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
 }
 

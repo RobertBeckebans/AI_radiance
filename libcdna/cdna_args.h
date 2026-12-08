@@ -62,9 +62,9 @@ static inline void* cdna_p(const RadTensor* t)
     return t ? t->data : nullptr;
 }
 
-static inline long cdna_addr(const RadTensor* t)
+static inline long long cdna_addr(const RadTensor* t)
 {
-    return (long)(uintptr_t)cdna_p(t);
+    return (long long)(uintptr_t)cdna_p(t);
 }
 
 static inline bool cdna_aligned(const void* p, uintptr_t align)

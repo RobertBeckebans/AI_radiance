@@ -300,8 +300,8 @@ __global__ __launch_bounds__(WM * WN * 32) void halo_gemm_wa8_tiled_kernel(
 }
 
 template <int Bits, int WM, int WN, int TM, int TN, int ASYM, int UNR, bool CANPART = false>
-void halo_tiled_launch(long a, long ascale, long wq, long ws, long asum, long c, int M, int K,
-                       int N, long stream) {
+void halo_tiled_launch(long long a, long long ascale, long long wq, long long ws, long long asum, long long c, int M, int K,
+                       int N, long long stream) {
   constexpr int BM = WM * TM * 16, BN = WN * TN * 16;
   if (N % BN)
     throw std::runtime_error("r4d gemm_wa8_tiled: N is not a multiple of this variant's block");
@@ -319,8 +319,8 @@ void halo_tiled_launch(long a, long ascale, long wq, long ws, long asum, long c,
 }
 
 template <int Bits>
-void halo_gemm_wa8_tiled_impl(long a, long ascale, long wq, long ws, long asum, long c,
-                              int M, int K, int N, long stream, int variant, bool asym) {
+void halo_gemm_wa8_tiled_impl(long long a, long long ascale, long long wq, long long ws, long long asum, long long c,
+                              int M, int K, int N, long long stream, int variant, bool asym) {
   constexpr int GRP  = Bits == 4 ? HALO_GEMM_W4A8_GROUP : HALO_GEMM_W8A8_GROUP;
   constexpr int BK   = Bits == 4 ? 64 : 32;
   constexpr int UNRG = GRP / BK;
@@ -359,19 +359,19 @@ void halo_gemm_wa8_tiled_impl(long a, long ascale, long wq, long ws, long asum, 
 
 }  // namespace
 
-void halo_gemm_w4a8_tiled(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                          long stream, int variant) {
+void halo_gemm_w4a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                          long long stream, int variant) {
   halo_gemm_wa8_tiled_impl<4>(a, ascale, wq, ws, 0, c, M, K, N, stream, variant, false);
 }
 
-void halo_gemm_w4a8_asym_tiled(long a, long ascale, long wq, long ws, long asum, long c, int M,
-                               int K, int N, long stream, int variant) {
+void halo_gemm_w4a8_asym_tiled(long long a, long long ascale, long long wq, long long ws, long long asum, long long c, int M,
+                               int K, int N, long long stream, int variant) {
   if (!asum) throw std::runtime_error("r4d gemm_w4a8_asym_tiled: asum is required");
   halo_gemm_wa8_tiled_impl<4>(a, ascale, wq, ws, asum, c, M, K, N, stream, variant, true);
 }
 
-void halo_gemm_w8a8_tiled(long a, long ascale, long wq, long ws, long c, int M, int K, int N,
-                          long stream, int variant) {
+void halo_gemm_w8a8_tiled(long long a, long long ascale, long long wq, long long ws, long long c, int M, int K, int N,
+                          long long stream, int variant) {
   halo_gemm_wa8_tiled_impl<8>(a, ascale, wq, ws, 0, c, M, K, N, stream, variant, false);
 }
 
@@ -394,13 +394,13 @@ extern "C" int halo_rad_gemm_w4a8_tiled(const RadArgs* a, RadStream s) {
         HALO_TRY("gemm_w4a8_asym_tiled",
             halo_gemm_w4a8_asym_tiled(halo_addr(g.a), halo_addr(g.ascale), halo_addr(g.b),
                                       halo_addr(g.bscale), halo_addr(g.asum), halo_addr(g.y),
-                                      (int)g.M, (int)g.K, (int)g.N, (long)(uintptr_t)s,
+                                      (int)g.M, (int)g.K, (int)g.N, (long long)(uintptr_t)s,
                                       tv.variant));
         return RAD_OK;
     }
     HALO_TRY("gemm_w4a8_tiled",
         halo_gemm_w4a8_tiled(halo_addr(g.a), halo_addr(g.ascale), halo_addr(g.b), halo_addr(g.bscale),
-                             halo_addr(g.y), (int)g.M, (int)g.K, (int)g.N, (long)(uintptr_t)s,
+                             halo_addr(g.y), (int)g.M, (int)g.K, (int)g.N, (long long)(uintptr_t)s,
                              tv.variant));
     return RAD_OK;
 }
@@ -424,13 +424,13 @@ extern "C" int halo_rad_gemm_w4a8_prefill(const RadArgs* a, RadStream s) {
     else if (pv.bm == 256 && pv.bn == 128) variant = 900;
     HALO_TRY("gemm_w4a8_prefill",
         halo_gemm_w4a8_tiled(halo_addr(g.a), halo_addr(g.ascale), halo_addr(g.b), halo_addr(g.bscale),
-                             halo_addr(g.y), (int)g.M, (int)g.K, (int)g.N, (long)(uintptr_t)s,
+                             halo_addr(g.y), (int)g.M, (int)g.K, (int)g.N, (long long)(uintptr_t)s,
                              variant));
     return RAD_OK;
 }
 
-extern "C" void halo_gemm_w4a8_prefill(long a, long ascale, long wq, long ws, long c, int M,
-                                       int K, int N, long stream, int variant) {
+extern "C" void halo_gemm_w4a8_prefill(long long a, long long ascale, long long wq, long long ws, long long c, int M,
+                                       int K, int N, long long stream, int variant) {
     if (!a || !ascale || !wq || !ws || !c || M <= 0 || K <= 0 || N <= 0) return;
     if ((K % HALO_GEMM_W4A8_GROUP) || (N % 256)) return;
     int tv = 0;
@@ -458,7 +458,7 @@ extern "C" int halo_rad_gemm_w8a8_tiled(const RadArgs* a, RadStream s) {
     if (rc != RAD_OK) return rc;
     HALO_TRY("gemm_w8a8_tiled",
         halo_gemm_w8a8_tiled(halo_addr(g.a), halo_addr(g.ascale), halo_addr(g.b), halo_addr(g.bscale),
-                             halo_addr(g.y), (int)g.M, (int)g.K, (int)g.N, (long)(uintptr_t)s,
+                             halo_addr(g.y), (int)g.M, (int)g.K, (int)g.N, (long long)(uintptr_t)s,
                              tv.variant));
     return RAD_OK;
 }

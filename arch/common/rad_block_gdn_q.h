@@ -51,6 +51,12 @@ struct GdnQ {
         int64_t n_head_v   = 0;
         int64_t head_v     = 0;
         int64_t conv_width = 4;
+        /* The conv + recurrent fold also under a speculative window deeper than its eight
+         * register rows: declared, and issued for the steps whose longest decode query fits
+         * (step()), the pair for the rest. The fold's launcher takes the deeper conv cache as it
+         * is (it reads the history at the accepted offset and rewrites the same slots as
+         * gdn_conv_update). Off: such a deployment keeps the pair on every step. */
+        bool    fold_deep = false;
         int64_t chunk      = 64;
         /* The output gate's activation, a per-checkpoint property: `RMSNormGated` defaults to
          * silu (every Qwen3.5/3.6 release), while Qwen4-Exp sets `output_gate_type: "sigmoid"`.
@@ -474,8 +480,9 @@ inline int GdnQ::declare(RadBuilder* b, Names& nm, const Geom& geom, const Confi
             RAD_ARCH_TRY(rad_op_writes(b, op_cr, oq, 2));
         }
         /* The fold's window is the conv cache's depth, conv_width - 2 + 1 + max_spec, which
-         * its kernel holds in registers: a deployment drafting deeper keeps the pair. */
-        if (op_cr && g.max_spec + 1 <= hi) cr_rows = hi;
+         * its kernel holds in registers: a deployment drafting deeper keeps the pair, or with
+         * Config::fold_deep takes the fold on the steps that fit (qd <= cr_rows in step()). */
+        if (op_cr && (g.max_spec + 1 <= hi || cfg.fold_deep)) cr_rows = hi;
     }
     if (tree && g.max_spec > 0) {
         /* The chain fold's codes and `group` (cr_codes above): the rotated form where the chain's

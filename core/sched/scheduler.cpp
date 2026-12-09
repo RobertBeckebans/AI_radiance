@@ -492,6 +492,7 @@ int Scheduler::init(Program& prog, const Config& cfg, IKVManager* kv, IPrefixCac
         dp.backoff = std::clamp(cfg.draft_probe_backoff, 0, DraftController::kBackoffMax);
         hybrid_ = cfg.draft_hybrid;
         hybrid_match_ = std::clamp(cfg.draft_hybrid_match, 1, 256);
+        hybrid_agree_ = std::clamp(cfg.draft_hybrid_agree, 0, (int)RAD_SCHED_MAX_SPEC);
         if (dp.depth0 && !dp.adapt)
             RAD_WARN("--draft-depth0 on: depth 0 acts only under the adaptive window, which is off "
                      "(--draft-window)");
@@ -508,7 +509,11 @@ int Scheduler::init(Program& prog, const Config& cfg, IKVManager* kv, IPrefixCac
             RAD_INFO("--draft-hybrid on: a sequence whose prompt lookup matches %d or more tokens back "
                      "verifies the lookup's proposal instead of the head's, and its next step is "
                      "planned after the commit", hybrid_match_);
-        hybrid_lookup_ = hybrid_head_ = hybrid_unahead_ = 0;
+        if (hybrid_ && hybrid_agree_ > 0)
+            RAD_INFO("--draft-hybrid-agree %d: the lookup's proposal is taken only when its first "
+                     "%d token(s) are the head's own; otherwise the head's proposal stays",
+                     hybrid_agree_, hybrid_agree_);
+        hybrid_lookup_ = hybrid_head_ = hybrid_unahead_ = hybrid_disagree_ = 0;
     }
     RAD_TRY(draft_.configure(dp));
     /* Prompt lookup as the deployment's only drafter verifies a proposal only when it pays
@@ -2969,7 +2974,16 @@ const RadBatch* Scheduler::step(int* status) {
                 int32_t look[RAD_SCHED_MAX_SPEC];
                 int match = 0;
                 const int k = lookup_into(s, draft_.next_depth(), look, &match, hybrid_match_);
-                if (k > 0 && match >= hybrid_match_) {
+                bool take = k > 0 && match >= hybrid_match_;
+                /* --draft-hybrid-agree: the head drafted this position too, and where its first
+                 * tokens are not the lookup's the match is a look-alike, not a copy in progress. */
+                if (take && hybrid_agree_ > 0) {
+                    const int a = std::min(hybrid_agree_, std::min(k, (int)s.n_draft));
+                    for (int j = 0; j < a; ++j)
+                        if (look[j] != s.draft[j]) { take = false; break; }
+                    if (!take) ++hybrid_disagree_;
+                }
+                if (take) {
                     for (int j = 0; j < k; ++j) s.draft[j] = look[j];
                     s.n_draft = k;
                     ngram = true;

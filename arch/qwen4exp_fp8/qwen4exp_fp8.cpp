@@ -425,10 +425,20 @@ static int declare_dflash2(RadBuilder* b, const RadModelMeta* meta, const RadBui
                 ctx->max_spec, (long long)dc.block, trained, trained - 1);
         return RAD_E_UNSUPPORTED;
     }
+    /* A window wider than the trained block (--num-speculative-tokens 15 on a block-8 checkpoint):
+     * the trained block is also declared as the drafter's short block, so --draft-short-from 1
+     * runs the query pass at the length it was trained at (seven proposals) while the verify
+     * window keeps the wider rows for prompt lookup (--draft-hybrid), whose copies run longer
+     * than a block. Without --draft-short-from the full block runs, as before. */
+    if (trained >= 2 && trained < dc.block) {
+        dc.short_block = 1;
+        dc.short_rows  = trained;
+    }
     if (trained > 0 && trained != dc.block)
         rad_note(b, "DFlash2 was trained at block_size %lld (%lld draft tokens) and runs at "
-                    "%lld; it accepts less away from its trained block length",
-                 trained, trained - 1, (long long)dc.block);
+                    "%lld; it accepts less away from its trained block length%s",
+                 trained, trained - 1, (long long)dc.block,
+                 dc.short_block ? " (its trained block is the short block: --draft-short-from 1)" : "");
 
     const double escale = rad_meta_getf(meta, "draft.dflash_config.input_embedding_scale", 1.0);
     const double omul   = rad_meta_getf(meta, "draft.dflash_config.output_multiplier", 1.0);
@@ -551,6 +561,7 @@ static int declare_dflash2(RadBuilder* b, const RadModelMeta* meta, const RadBui
         return RAD_E_FORMAT;
     }
     RAD_ARCH_TRY(rad_declare_drafter(b, &drf));
+    if (m.df.block_lo > 0) RAD_ARCH_TRY(rad_drafter_short_block(b, m.df.block_lo));
 
     rad_note(b, "DFlash2 drafter: %lld layers at absolute %d..%d, %lld heads / %lld kv x %lld, "
                 "ffn %lld, %s attention with a %lld-token window, %d tap(s) of the wide stream's "
@@ -657,6 +668,10 @@ static int declare(RadBuilder* b, const RadModelMeta* meta, const RadBuildCtx* c
         gc.head_k     = meta_int2(meta, "qwen4exp.ssm.key_head_dim",   "linear_key_head_dim",   0);
         gc.head_v     = meta_int2(meta, "qwen4exp.ssm.value_head_dim", "linear_value_head_dim", 0);
         gc.conv_width = meta_int2(meta, "qwen4exp.ssm.conv_kernel",    "linear_conv_kernel_dim", 0);
+        /* A window past eight rows (DFlash2's short block under --num-speculative-tokens 15, with
+         * prompt lookup taking the wide rows) still has most of its steps at eight rows or fewer:
+         * those keep the delta net's one-launch update. */
+        gc.fold_deep  = true;
         gc.chunk      = 64;
         /* `output_gate_type` is a checkpoint property: Qwen3.5/3.6 leave it unset and mean silu,
          * Qwen4-Exp states "sigmoid". libr4d's gated norm has both. */

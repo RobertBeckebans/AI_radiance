@@ -1315,6 +1315,12 @@ struct Config {
      * scheduler's hybrid_). Off by default. */
     bool    draft_hybrid = false;
     int     draft_hybrid_match = 8;
+    /* --draft-hybrid-agree N: the hybrid takes the lookup's proposal only when its first N tokens
+     * (or as many as both proposals hold) are the head's own first N; where they differ the head's
+     * proposal stays. A long match on text that is not being copied (a context full of similar
+     * code) then no longer displaces a head that would have drafted it right. 0 (the default)
+     * takes every long match, as before. The output is the same either way. */
+    int     draft_hybrid_agree = 0;
     /* --dspark-walk: DeepSeek-V4.1's DSpark drafter walks its Markov tables over the whole
      * vocabulary (RadBuildCtx::dspark_walk). Off by default: the walk re-ranks the head's top
      * candidates. */

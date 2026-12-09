@@ -602,6 +602,8 @@ public:
     int64_t  hybrid_lookups() const { return hybrid_lookup_; }
     int64_t  hybrid_heads() const { return hybrid_head_; }
     int64_t  hybrid_unahead() const { return hybrid_unahead_; }
+    int      hybrid_agree() const { return hybrid_agree_; }
+    int64_t  hybrid_disagree() const { return hybrid_disagree_; }
     LookupGate&          lookup_gate() { return lookup_; }
     SchedMetrics         metrics() const;
 
@@ -822,6 +824,10 @@ private:
     bool    hybrid_ = false;
     int     hybrid_match_ = LookupGate::kLongMatch;
     int64_t hybrid_lookup_ = 0, hybrid_head_ = 0, hybrid_unahead_ = 0;
+    /* --draft-hybrid-agree: a long match takes the window only when its first hybrid_agree_ tokens
+     * are the head's own (0: always). hybrid_disagree_ counts the matches the head kept. */
+    int     hybrid_agree_ = 0;
+    int64_t hybrid_disagree_ = 0;
     bool    hybrid_on() const { return hybrid_ && draft_head_ && debug_oracle_.empty(); }
     /* The deployment declares a draft head (serial or block) that drafts chains. Not a tree head:
      * a tree is verified only on a step issued ahead (Engine::step_loop), and the hybrid plans the

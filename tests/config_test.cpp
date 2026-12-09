@@ -615,6 +615,7 @@ TEST(draft_depth0_hybrid_and_dspark_walk_take_their_ranges) {
     CHECK_EQ(d.draft_probe, 16);
     CHECK_EQ(d.draft_probe_backoff, 0);
     CHECK_EQ(d.draft_hybrid_match, 8);
+    CHECK_EQ(d.draft_hybrid_agree, 0);
     Config c;
     CHECK_EQ(parse({ "--draft-depth0", "on", "--draft-probe", "4096", "--draft-probe-backoff", "8",
                      "--draft-hybrid", "on", "--draft-hybrid-match", "256", "--dspark-walk", "on" },
@@ -627,6 +628,7 @@ TEST(draft_depth0_hybrid_and_dspark_walk_take_their_ranges) {
     CHECK_EQ(parse({ "--draft-probe", "1" }, &e), RAD_E_INVAL);
     CHECK_EQ(parse({ "--draft-probe-backoff", "9" }, &e), RAD_E_INVAL);
     CHECK_EQ(parse({ "--draft-hybrid-match", "0" }, &e), RAD_E_INVAL);
+    CHECK_EQ(parse({ "--draft-hybrid-agree", "65" }, &e), RAD_E_INVAL);
     CHECK_EQ(parse({ "--draft-depth0", "1" }, &e), RAD_E_INVAL);
 }
 
@@ -713,7 +715,8 @@ const std::map<std::string, std::vector<std::string>>& legal_values() {
         { "--draft-max-lanes", { "2" } }, { "--draft-min-accept", { "2.1" } },
         { "--draft-depth0", { "on" } }, { "--draft-probe", { "32" } },
         { "--draft-probe-backoff", { "3" } }, { "--draft-hybrid", { "on" } },
-        { "--draft-hybrid-match", { "12" } }, { "--dspark-walk", { "on" } },
+        { "--draft-hybrid-match", { "12" } }, { "--draft-hybrid-agree", { "2" } },
+        { "--dspark-walk", { "on" } },
         { "--draft-coupling", { "on" } }, { "--draft-verify", { "block" } },
         { "--draft-suffix", { "on" } }, { "--draft-suffix-min-match", { "5" } },
         { "--draft-suffix-max", { "6" } }, { "--draft-suffix-min-score", { "0.4" } },

@@ -1127,6 +1127,10 @@ const std::vector<ConfigOpt>& config_opts() {
         opt_int("--draft-hybrid-match", "N",
                 "the lookup match --draft-hybrid needs, in tokens (default 8,\n1 to 256)",
                 &Config::draft_hybrid_match, 1, 256),
+        opt_int("--draft-hybrid-agree", "N",
+                "--draft-hybrid takes the lookup's proposal only when its first N\n"
+                "tokens are the head's own first N (0, the default: always; at\nmost 64)",
+                &Config::draft_hybrid_agree, 0, 64),
         opt_bool("--dspark-walk", "MODE",
                 "off (default) | on -- DeepSeek-V4.1's DSpark drafter walks its\n"
                 "Markov tables over the whole vocabulary, as the reference\n"

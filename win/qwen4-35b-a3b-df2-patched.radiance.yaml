@@ -1,0 +1,21 @@
+# Qwen4-35B-A3B IQ4R-V4 with the DFlash2 drafter on one 32 GB Radeon AI PRO R9700 under Windows.
+# Container: https://huggingface.co/davetha/Qwen4-35B-A3B-Radiance-IQ4R-V4-DFlash2
+server: {host: 127.0.0.1, port: 8060}
+memory: {gpu-headroom-mib: 1024}
+models:
+  qwen4-35b-a3b-iq4r-df2:
+    model: F:/AITools/Chat/radiance-models/qwen4-35b-a3b-iq4r-v4-df2/qwen4-35b-a3b-iq4r-v4-df2.rad
+    tp: 1
+    kv-cache-dtype: i8
+    max-num-seqs: 1
+    max-model-len: 131072
+    ngram-placement: ram
+    # The settings of spizzerp/qwen4-35b-a3b-r9700-radiance (its patches 4 to 6): the drafter at its
+    # trained 8-row block under a 16-row verify window, prompt lookup taking the wide rows where the
+    # drafter's first token agrees with the copy.
+    num-speculative-tokens: 15
+    draft-window: adaptive
+    draft-short-from: 1
+    draft-hybrid: on
+    draft-hybrid-agree: 1
+    checkpoint-draft-window: true

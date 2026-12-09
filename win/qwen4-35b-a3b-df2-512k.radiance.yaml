@@ -1,0 +1,15 @@
+# Qwen4-35B-A3B IQ4R-V4 (DFlash2 drafter) on one 32 GB Radeon AI PRO R9700 under Windows: 512k context.
+# One request at a time; further ones wait their turn.
+# A full-length session takes about 5.9 GiB of KV cache (11.77 KiB a token at int8), carved once at
+# start. 3 GiB of the card stay free for the desktop.
+server: {host: 127.0.0.1, port: 8060}
+memory: {gpu-headroom-mib: 3072}
+models:
+  qwen4-35b-a3b-iq4r-df2:
+    model: F:/AITools/Chat/radiance-models/qwen4-35b-a3b-iq4r-v4-df2/qwen4-35b-a3b-iq4r-v4-df2.rad
+    tp: 1
+    kv-cache-dtype: i8
+    max-num-seqs: 1
+    max-model-len: 524288
+    ngram-placement: ram
+    draft-window: adaptive

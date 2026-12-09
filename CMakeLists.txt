@@ -19,6 +19,7 @@ set_property(CACHE RAD_WITH_HIP PROPERTY STRINGS ON OFF AUTO)
 set(RAD_WITH_FFMPEG "AUTO" CACHE STRING
     "ON | OFF | AUTO -- decode image, video and audio parts with libavformat/libavcodec/libswscale/libswresample")
 set_property(CACHE RAD_WITH_FFMPEG PROPERTY STRINGS ON OFF AUTO)
+option(RAD_WITH_STB_IMAGE "Without libav*, decode still images with the vendored stb_image" ${WIN32})
 option(RAD_BUILD_TESTS "Build the test suite"                            ON)
 option(RAD_ASAN        "Build host code with AddressSanitizer and UBSan"  OFF)
 option(RAD_TSAN        "Build host code with ThreadSanitizer"             OFF)

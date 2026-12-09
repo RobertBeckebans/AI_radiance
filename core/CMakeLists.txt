@@ -83,6 +83,11 @@ endif()
 if(RAD_FFMPEG_FOUND)
   target_compile_definitions(rad_core PRIVATE RAD_HAVE_FFMPEG=1)
   target_link_libraries(rad_core PUBLIC PkgConfig::RAD_FFMPEG)
+elseif(RAD_WITH_STB_IMAGE)
+  # Still images only, for a build without libav* (core/mm/media.cpp).
+  target_compile_definitions(rad_core PRIVATE RAD_HAVE_STB_IMAGE=1)
+  target_include_directories(rad_core PRIVATE ${CMAKE_SOURCE_DIR}/vendor)
+  message(STATUS "radiance: still images via stb_image (no video, audio or image encoding)")
 endif()
 
 if(RAD_HIP_FOUND)

@@ -279,6 +279,19 @@ vendor/shim/llama_shim.cpp                     other four declare the small macr
                    of these headers (their comments enumerate the needs); nothing is re-copied.
 
 
+vendor/stb/stb_image.h                       <- nothings/stb stb_image.h v2.30 (2024-05-31)
+
+    The single-header image decoder, unmodified. core/mm/media.cpp compiles it in (static, memory
+    API only, no stdio, no HDR) to decode still images in a build without libav*: the Windows
+    build, where RAD_WITH_STB_IMAGE defaults to ON. A build with FFmpeg does not include it.
+    Its licence, MIT or public domain at the user's choice, is at the end of the file.
+
+    Upstream tracked: the v2.30 header as carried by llama.cpp under vendor/stb/; the copy was
+    taken from a llama.cpp checkout and the nothings/stb commit it came from was not looked up.
+    To refresh: re-copy stb_image.h from nothings/stb and update the version in
+    decoder_version() in core/mm/media.cpp.
+
+
 REWRITTEN INTO core/ INSTEAD
 ----------------------------
 

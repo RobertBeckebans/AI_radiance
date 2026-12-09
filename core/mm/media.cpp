@@ -20,10 +20,87 @@ extern "C" {
 }
 #endif
 
+#if !defined(RAD_HAVE_FFMPEG) && defined(RAD_HAVE_STB_IMAGE)
+/* Private to this file; only the memory API, since bytes come from the request alone. */
+#define STB_IMAGE_IMPLEMENTATION
+#define STB_IMAGE_STATIC
+#define STBI_NO_STDIO
+#define STBI_NO_HDR
+#define STBI_NO_LINEAR
+#define STBI_FAILURE_USERMSG
+#include "stb/stb_image.h"
+#endif
+
 namespace rad {
 namespace mm {
 
 #ifndef RAD_HAVE_FFMPEG
+
+#ifdef RAD_HAVE_STB_IMAGE
+
+/* Still images through stb_image, for a build without libav*: PNG, JPEG, BMP, GIF (first frame)
+ * and the other formats stb reads; no WebP or TIFF. Video, audio and encoding stay absent. The
+ * decoder is available as far as the server is concerned, so a tower is loaded and an image part
+ * is accepted; a video or audio part is refused when it is decoded, with the reason below. */
+bool decoder_available() { return true; }
+
+std::string decoder_version() { return "stb_image 2.30 (still images only; built without libav*)"; }
+
+static int no_decoder(std::string* why) {
+    if (why) *why = "this build decodes still images only (stb_image): it was configured without "
+                    "libavformat / libavcodec / libswscale (RAD_WITH_FFMPEG)";
+    return RAD_E_UNSUPPORTED;
+}
+
+/* `ch` 3 drops alpha without compositing, as the libav path and the reference processor do; 4
+ * gives a source without alpha an opaque one. */
+static int stb_decode(const uint8_t* data, size_t n, int64_t max_pixels, int ch, int32_t* ow,
+                      int32_t* oh, std::vector<uint8_t>* px, std::string* why) {
+    std::string w;
+    if (!why) why = &w;
+    if (!data || n == 0) { *why = "empty"; return RAD_E_INVAL; }
+    if (n > (size_t)INT32_MAX) { *why = "the image file is over 2 GiB"; return RAD_E_INVAL; }
+    int iw = 0, ih = 0, comp = 0;
+    /* The header first: the pixel cap bounds what a request can make the server allocate. */
+    if (!stbi_info_from_memory(data, (int)n, &iw, &ih, &comp)) {
+        const char* r = stbi_failure_reason();
+        *why = std::string("not an image this build can decode (stb_image: ") + (r ? r : "unknown") +
+               "); it reads PNG, JPEG, BMP and GIF";
+        return RAD_E_INVAL;
+    }
+    if (iw <= 0 || ih <= 0) { *why = "the image has no size"; return RAD_E_INVAL; }
+    if ((int64_t)iw * ih > max_pixels) {
+        *why = "the image is " + std::to_string(iw) + "x" + std::to_string(ih) +
+               ", over the server's " + std::to_string(max_pixels) + "-pixel limit for a source";
+        return RAD_E_INVAL;
+    }
+    int dw = 0, dh = 0;
+    stbi_uc* p = stbi_load_from_memory(data, (int)n, &dw, &dh, &comp, ch);
+    if (!p) {
+        const char* r = stbi_failure_reason();
+        *why = std::string("the image did not decode (stb_image: ") + (r ? r : "unknown") + ")";
+        return RAD_E_INVAL;
+    }
+    if (dw != iw || dh != ih) {
+        stbi_image_free(p);
+        *why = "the decoded image is not the size its header states";
+        return RAD_E_INVAL;
+    }
+    px->assign(p, p + (size_t)dw * (size_t)dh * (size_t)ch);
+    stbi_image_free(p);
+    *ow = dw; *oh = dh;
+    return RAD_OK;
+}
+
+int decode_image(const uint8_t* data, size_t n, int64_t max_pixels, Frame* out, std::string* why) {
+    return stb_decode(data, n, max_pixels, 3, &out->w, &out->h, &out->rgb, why);
+}
+int decode_image_rgba(const uint8_t* data, size_t n, int64_t max_pixels, FrameRGBA* out,
+                      std::string* why) {
+    return stb_decode(data, n, max_pixels, 4, &out->w, &out->h, &out->rgba, why);
+}
+
+#else  /* !RAD_HAVE_STB_IMAGE */
 
 bool decoder_available() { return false; }
 
@@ -41,6 +118,9 @@ int decode_image(const uint8_t*, size_t, int64_t, Frame*, std::string* why) {
 int decode_image_rgba(const uint8_t*, size_t, int64_t, FrameRGBA*, std::string* why) {
     return no_decoder(why);
 }
+
+#endif  /* RAD_HAVE_STB_IMAGE */
+
 int encode_image(const uint8_t*, int32_t, int32_t, int32_t, const std::string&, int32_t,
                  std::vector<uint8_t>*, std::string* why) {
     return no_decoder(why);

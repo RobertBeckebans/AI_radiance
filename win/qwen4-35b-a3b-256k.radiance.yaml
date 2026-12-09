@@ -5,7 +5,7 @@
 server: {host: 127.0.0.1, port: 8060}
 memory: {gpu-headroom-mib: 3072}
 models:
-  qwen4-35b-a3b-iq4r:
+  qwen4-35b-a3b-iq4r-256k:
     model: F:/AITools/Chat/radiance-models/qwen4-35b-a3b-iq4r-v4/qwen4-35b-a3b-iq4r-v4.rad
     tp: 1
     kv-cache-dtype: i8

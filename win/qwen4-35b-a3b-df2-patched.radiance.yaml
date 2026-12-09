@@ -9,7 +9,10 @@ models:
     kv-cache-dtype: i8
     max-num-seqs: 1
     max-model-len: 131072
-    ngram-placement: ram
+    # The 19 GiB n-gram table is read from the model file as needed instead of being copied into
+    # RAM: about 19 GiB less RAM, the same speed once rows have been read, slower prefill of text
+    # the server has not seen yet. `ram` restores the copy (best throughput for batch jobs).
+    ngram-placement: disk
     # The settings of spizzerp/qwen4-35b-a3b-r9700-radiance (its patches 4 to 6): the drafter at its
     # trained 8-row block under a 16-row verify window, prompt lookup taking the wide rows where the
     # drafter's first token agrees with the copy.

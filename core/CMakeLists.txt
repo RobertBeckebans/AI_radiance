@@ -135,7 +135,8 @@ if(RAD_HIP_FOUND)
   endif()
   foreach(sym hipLaunchKernel hipMemcpy2DAsync hipMemcpyAsync hipMemsetAsync hipMemset hipStreamSynchronize
               hipEventRecord hipStreamWaitEvent hipGetLastError hipPeekAtLastError
-              __hipRegisterFatBinary __hipRegisterFunction __hipUnregisterFatBinary)
+              __hipRegisterFatBinary __hipRegisterFunction __hipUnregisterFatBinary
+              __hipRegisterVar __hipRegisterManagedVar __hipRegisterSurface __hipRegisterTexture)
     if(NOT WIN32)
       target_link_options(rad_core INTERFACE "LINKER:--export-dynamic-symbol=${sym}")
     endif()

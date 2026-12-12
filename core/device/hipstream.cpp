@@ -56,6 +56,11 @@ int chain_probe(void*, unsigned*, unsigned*, unsigned, unsigned) { return RAD_E_
 int chain_marks(void*, unsigned*, unsigned) { return RAD_E_UNSUPPORTED; }
 int chain_asks(void*, const void*, void*, uint64_t, unsigned*, unsigned) { return RAD_E_UNSUPPORTED; }
 int chains(void*) { return 0; }
+void stamps_at_exit() {}
+bool profiling_enabled() { return false; }
+int64_t signals_made() { return 0; }
+bool chain_env_off() { return false; }
+const char* chain_blocked_why() { return nullptr; }
 }  // namespace aql
 }  // namespace rad
 

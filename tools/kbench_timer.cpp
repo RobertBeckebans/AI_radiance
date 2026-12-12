@@ -2,6 +2,7 @@
 #include "rad_port.h"
 #include "kbench_timer.h"
 #include "device/device.h"
+#include "device/aql.h"
 
 #include <algorithm>
 #include <cctype>
@@ -58,10 +59,7 @@ double ms_between(RadEvent a, RadEvent b) {
     return rad_event_elapsed_ms(a, b, &ms) >= 0 ? (double)ms : -1.0;
 }
 
-double median_of(std::vector<double> v) {
-    if (v.empty()) return -1;
-    return time_stats(std::move(v)).median;
-}
+using rad::kb::median_of;
 
 /* The OpenMP threads a host library runs on, from the OpenMP runtime the libraries loaded; 0 when
  * none is loaded. */
@@ -174,7 +172,11 @@ struct DeviceTimer::Rep {
     std::string why;
 };
 
-DeviceTimer::DeviceTimer(const TimerOpts& o, RadStream s, Phases* ph) : o_(o), s_(s), ph_(ph) {}
+DeviceTimer::DeviceTimer(const TimerOpts& o, RadStream s, Phases* ph) : o_(o), s_(s), ph_(ph) {
+    /* Every device time here is two event timestamps, which the queues stamp only with CP
+     * profiling enabled (off by default). */
+    aql::set_profiling_enabled(true);
+}
 
 DeviceTimer::~DeviceTimer() {
     if (s_) (void)rad_stream_sync(s_);

@@ -85,7 +85,7 @@ and this platform's math library, not the device kernels.
   Linux; run the script again after merging upstream changes:
 
   ```
-  python win\fix_long.py abi arch core kernelcommon libavx libgeneric libquant libr4d libref plugin tools tests libhalo libr3d libv20 libcdna
+  python win\fix_long.py abi arch core kernelcommon libavx libgeneric libquant libr4d libref plugin tools tests libhalo libr3d libv20 libcdna libr2d
   ```
 
   Never over `win\`. A line marked `fix_long: keep` is left alone.

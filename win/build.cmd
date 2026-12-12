@@ -17,6 +17,7 @@ set "EXTRA=%EXTRA% %1"
 shift
 goto args
 :run
+if defined RAD_BUILD set "BUILD=%RAD_BUILD%"
 if not defined RAD_GPU_TARGETS set "RAD_GPU_TARGETS=gfx1201"
 set "HIPARGS=-DRAD_WITH_HIP=OFF"
 if "%HIP%"=="ON" set HIPARGS=-DRAD_WITH_HIP=ON -DRAD_GPU_TARGETS=%RAD_GPU_TARGETS% "-DCMAKE_HIP_COMPILER=%RAD_ROCM_F%/lib/llvm/bin/clang++.exe" "-DCMAKE_HIP_COMPILER_ROCM_ROOT=%RAD_ROCM_F%" "-DCMAKE_HIP_FLAGS=--rocm-path=%RAD_ROCM_F% --rocm-device-lib-path=%RAD_ROCM_F%/lib/llvm/amdgcn/bitcode"

@@ -20,6 +20,9 @@ target_include_directories(rad_win32 PUBLIC ${RAD_WIN_DIR}/compat/include)
 target_compile_options(rad_win32 PRIVATE -w)
 target_link_libraries(rad_win32 PUBLIC psapi synchronization)
 
+# vendor/ stays outside the shim, apart from the one POSIX time call its jinja runtime makes.
+target_compile_options(rad_vendor_llama PRIVATE "SHELL:-include ${RAD_WIN_DIR}/compat/rad_vendor_time.h")
+
 include_directories(BEFORE ${RAD_WIN_DIR}/compat/include)
 add_compile_options(-include rad_win32.h
                     -Wno-unused-function -Wno-unknown-pragmas -Wno-deprecated-declarations
